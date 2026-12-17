@@ -91,17 +91,27 @@ async function main() {
   }
 
   // ---- ページ本体 ----
-  let html = await readFile(path.join(SRC, 'index.html'), 'utf8');
+  // src/*.html はプレースホルダを置き換えて書き出す。それ以外のファイルはそのままコピー。
+  // 参考にした地図・パンフレットなどの画像を誤って公開しないよう、src に画像があれば止める。
+  const srcFiles = await readdir(SRC);
+  const images = srcFiles.filter((f) => /\.(png|jpe?g|gif|webp|svg|pdf|heic)$/i.test(f));
+  if (images.length) throw new Error(`src に画像ファイルがあります（公開されてしまうので置かないでください）: ${images.join(', ')}`);
   const replacements = {
     '{{CLOSE_DATE}}': formatCloseDate(config.closeDate),
+    '{{CLOSE_DATE_ISO}}': config.closeDate,
     '{{SITE_CONFIG}}': JSON.stringify({ salt: hex(salt), iterations: ITERATIONS, closeDate: config.closeDate }),
   };
-  for (const [k, v] of Object.entries(replacements)) html = html.split(k).join(v);
-  if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error('index.html に置換されていないプレースホルダがあります');
-  await writeFile(path.join(OUT, 'index.html'), html);
-
-  for (const f of await readdir(SRC)) {
-    if (f !== 'index.html') await cp(path.join(SRC, f), path.join(OUT, f), { recursive: true });
+  for (const f of srcFiles) {
+    if (f.endsWith('.html')) {
+      let html = await readFile(path.join(SRC, f), 'utf8');
+      // salt などの設定は手紙のページだけに入れる
+      if (f !== 'index.html' && html.includes('{{SITE_CONFIG}}')) throw new Error(`${f} に {{SITE_CONFIG}} は使えません`);
+      for (const [k, v] of Object.entries(replacements)) html = html.split(k).join(v);
+      if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error(`${f} に置換されていないプレースホルダがあります`);
+      await writeFile(path.join(OUT, f), html);
+    } else {
+      await cp(path.join(SRC, f), path.join(OUT, f), { recursive: true });
+    }
   }
   await writeFile(path.join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
   await writeFile(path.join(OUT, 'vercel.json'), JSON.stringify({
@@ -127,12 +137,17 @@ async function main() {
   }
   await scan(OUT, passwords);
   await scan(path.join(OUT, 'data'), names);
+  // 公開物に出してはいけない言葉（サークル名など）。一覧は input/ng-words.txt に置き、Git には入れない
+  const ngFile = path.join(IN, 'ng-words.txt');
+  const ngWords = (await readFile(ngFile, 'utf8').catch(() => ''))
+    .split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+  if (ngWords.length) await scan(OUT, ngWords);
   if (leaks.length) {
     console.error('✗ 平文の秘密が見つかりました。dist を公開しないでください:\n- ' + leaks.join('\n- '));
     await rm(OUT, { recursive: true, force: true });
     process.exit(1);
   }
-  console.log('✓ パスワード・宛名の平文はありません');
+  console.log(`✓ パスワード・宛名${ngWords.length ? `・NG語（${ngWords.length}件）` : ''}の平文はありません`);
   console.log(`完了: ${OUT}`);
 }
 

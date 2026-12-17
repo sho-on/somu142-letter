@@ -1,0 +1,329 @@
+// ドット絵（外部画像は使わず、起動時に一度だけ小さな canvas へ描いておく）
+
+export const T = 16; // 1 マスの大きさ（ゲーム内ピクセル）
+
+export const COLORS = {
+  mint: '#86c9bb', mintDark: '#4f9c8c', mintDeep: '#2f7d6f', mintLight: '#d3eee8',
+  pink: '#f3b6c2', pinkDark: '#d98799', pinkLight: '#fbe3e8',
+  lilac: '#beaecc', lilacDark: '#8f7aa8', lilacLight: '#ebe5f1',
+  purple: '#7b5aa6', purpleDark: '#5b3f82',
+  ink: '#3b3b44', paper: '#fffdf8',
+};
+
+// 乱数（毎回同じ模様になるように種つき）
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function canvas(w, h) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  return [c, ctx];
+}
+
+// ---------------------------------------------------------------- 地面のタイル
+export function drawTile(ctx, t, x, y, seed) {
+  const r = rng(seed);
+  const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  switch (t) {
+    case 'g': case 't': {
+      px('#a9d9a0', 0, 0, T, T);
+      for (let k = 0; k < 7; k++) px(r() < .5 ? '#93c98a' : '#bfe5b5', Math.floor(r() * 15), Math.floor(r() * 15), 1, 2);
+      if (t === 't') {
+        px('#7a5a3e', 7, 10, 2, 5);
+        px('#4f9c6a', 2, 1, 12, 10);
+        px('#4f9c6a', 1, 3, 14, 6);
+        px('#6fbb83', 3, 2, 8, 6);
+        px('#8fd29d', 5, 3, 3, 2);
+        px('#3f7d55', 3, 10, 10, 1);
+      }
+      break;
+    }
+    case 'p': case 'D': {
+      px('#efe9e0', 0, 0, T, T);
+      px('#e2dbd0', 0, 15, T, 1); px('#e2dbd0', 15, 0, 1, T);
+      if (r() < .3) px('#e6dfd4', Math.floor(r() * 12) + 2, Math.floor(r() * 12) + 2, 2, 1);
+      break;
+    }
+    case 'q': {
+      px('#f6efe6', 0, 0, T, T);
+      px('#eadfd2', 0, 7, T, 1); px('#eadfd2', 7, 0, 1, T);
+      px('#eadfd2', 0, 15, T, 1); px('#eadfd2', 15, 0, 1, T);
+      break;
+    }
+    case 'h': {
+      px('#a9d9a0', 0, 0, T, T);
+      px('#5aa86e', 0, 3, T, 12);
+      px('#78c08a', 1, 2, 14, 9);
+      for (let k = 0; k < 6; k++) px('#94d2a2', Math.floor(r() * 13) + 1, Math.floor(r() * 7) + 3, 2, 1);
+      px('#468a59', 0, 14, T, 2);
+      break;
+    }
+    case 'n': {
+      px('#cfe3dc', 0, 0, T, T);
+      for (let k = -T; k < T; k += 4) for (let i = 0; i < T; i++) { const j = i + k; if (j >= 0 && j < T) px('#b6cfc7', i, j); }
+      break;
+    }
+    case 'w': {
+      px('#bfe3f2', 0, 0, T, T);
+      px('#9bd0e6', 0, 0, T, 2);
+      for (let k = 0; k < 4; k++) px('#e8f6fb', Math.floor(r() * 12) + 2, Math.floor(r() * 12) + 2, 3, 1);
+      break;
+    }
+    // 屋内
+    case '.': case 'S': case 'E': {
+      px('#f3ede2', 0, 0, T, T);
+      px('#e7dfd1', 0, 15, T, 1); px('#e7dfd1', 15, 0, 1, T);
+      if (t === 'S') {
+        for (let k = 0; k < 4; k++) { px('#c9bfae', 1, 2 + k * 4, 14, 3); px('#a99f8e', 1, 4 + k * 4, 14, 1); }
+      }
+      if (t === 'E') { px('#cfe8e2', 2, 0, 12, T); px('#86c9bb', 2, 13, 12, 3); }
+      break;
+    }
+    case '#': {
+      px('#6d6875', 0, 0, T, T);
+      px('#837d8c', 0, 0, T, 2);
+      break;
+    }
+    case 'R': case 'd': {
+      px('#b9b0c4', 0, 0, T, T);
+      px('#a79db4', 0, 0, T, 1); px('#a79db4', 0, 0, 1, T);
+      if (t === 'R' && (x / T + y / T) % 3 === 0) px('#c8c0d2', 4, 5, 8, 6);
+      if (t === 'd') {
+        px('#b48a64', 3, 2, 10, 14);
+        px('#9a7352', 3, 2, 10, 1);
+        px('#e9d9c3', 5, 4, 6, 4);
+        px('#6d5038', 11, 10, 1, 2);
+      }
+      break;
+    }
+    case 'T': case 'C': case 'b': case 'W': case 'X': case 'K': case 'P': {
+      drawTile(ctx, '.', x, y, seed);
+      if (t === 'T') { px('#c8a77f', 0, 3, T, 10); px('#b18f68', 0, 12, T, 2); px('#dcc09b', 0, 3, T, 2); }
+      if (t === 'C') { px('#86c9bb', 0, 2, T, 12); px('#6aae9f', 0, 12, T, 2); px('#bfe6dd', 0, 2, T, 2); }
+      if (t === 'b') { px('#9b7a5a', 1, 6, 14, 5); px('#7d5f44', 1, 11, 2, 3); px('#7d5f44', 13, 11, 2, 3); }
+      if (t === 'W') { px('#fcfcfc', 0, 2, T, 10); px('#9aa0a8', 0, 12, T, 2); px('#6ea7d8', 3, 5, 7, 1); px('#e08a9a', 4, 8, 6, 1); }
+      if (t === 'X') { px('#d6b27e', 1, 3, 14, 12); px('#c19a64', 1, 8, 14, 1); px('#e8cc9e', 1, 3, 14, 2); }
+      if (t === 'K') { px('#8c8f96', 0, 1, T, 14); px('#b9bcc2', 1, 3, 14, 3); px('#b9bcc2', 1, 9, 14, 3); px('#4c4f56', 3, 4, 2, 2); px('#4c4f56', 8, 4, 2, 2); }
+      if (t === 'P') { px('#b57a52', 4, 9, 8, 6); px('#5aa86e', 3, 2, 10, 8); px('#78c08a', 5, 3, 5, 4); }
+      break;
+    }
+    default: px('#efe9e0', 0, 0, T, T);
+  }
+}
+
+// ---------------------------------------------------------------- 建物（屋上を見下ろした絵）
+const ROOF = {
+  mint: ['#86c9bb', '#6fb7a8', '#a7dbcf', '#4f9c8c'],
+  gray: ['#c9cbc8', '#b5b8b4', '#dfe1de', '#9a9d99'],
+};
+export function drawBuilding(ctx, b, ox = 0, oy = 0) {
+  const [base, shade, light, edge] = ROOF[b.color] ?? ROOF.gray;
+  const x = b.x * T - ox, y = b.y * T - oy, w = b.w * T, h = b.h * T;
+  const wallH = Math.min(T, h / 3);
+  ctx.fillStyle = base; ctx.fillRect(x, y, w, h - wallH);
+  ctx.fillStyle = light; ctx.fillRect(x, y, w, 2);
+  ctx.fillStyle = shade;
+  for (let i = x + 8; i < x + w - 4; i += 24) ctx.fillRect(i, y + 6, 10, Math.max(4, h - wallH - 12));
+  ctx.fillStyle = edge; ctx.fillRect(x, y + h - wallH - 2, w, 2);
+  // 正面の壁と窓
+  ctx.fillStyle = '#f4f1ea'; ctx.fillRect(x, y + h - wallH, w, wallH);
+  ctx.fillStyle = '#9cc7d8';
+  for (let i = x + 3; i < x + w - 6; i += 8) ctx.fillRect(i, y + h - wallH + 3, 5, Math.max(3, wallH - 7));
+  ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
+}
+
+// ---------------------------------------------------------------- 置き物
+export function drawObject(ctx, o, ox, oy, t) {
+  const x = o.x * T - ox, y = o.y * T - oy;
+  const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  switch (o.type) {
+    case 'tent': {
+      const c = { mint: [COLORS.mint, COLORS.mintDark], pink: [COLORS.pink, COLORS.pinkDark], lilac: [COLORS.lilac, COLORS.lilacDark] }[o.color];
+      px('#8a8a8a', 1, 14, 1, 17); px('#8a8a8a', 30, 14, 1, 17);
+      px('#fffaf0', 2, 18, 28, 12);
+      px('#d8cbb6', 2, 24, 28, 6);
+      for (let i = 0; i < 32; i += 8) { px(c[0], i, 2, 4, 14); px('#ffffff', i + 4, 2, 4, 14); }
+      px(c[1], 0, 14, 32, 3);
+      px(c[1], 0, 2, 32, 1);
+      // 店員さんの頭
+      px('#3b2f2f', 13, 19, 6, 3); px('#f6d2b8', 13, 22, 6, 2);
+      break;
+    }
+    case 'stage': {
+      const w = o.w * T, h = o.h * T;
+      px('#4a4458', 0, 0, w, h);
+      px('#5d566e', 2, 2, w - 4, h - 4);
+      px('#7a7290', 2, 2, w - 4, 2);
+      // ライト
+      const on = Math.floor(t / 400) % 2;
+      for (let i = 6; i < w - 4; i += 10) px(on ? '#ffe9a8' : '#f3b6c2', i, 4, 3, 3);
+      break;
+    }
+    case 'honbu': {
+      px('#8a8a8a', 1, 12, 1, 20); px('#8a8a8a', 46, 12, 1, 20);
+      px('#fffaf0', 2, 16, 44, 14);
+      px(COLORS.purple, 0, 0, 48, 14);
+      px(COLORS.purpleDark, 0, 12, 48, 3);
+      px('#ffffff', 0, 0, 48, 1);
+      px('#c8a77f', 6, 22, 36, 6);
+      break;
+    }
+    case 'vending': {
+      px('#d9534f', 2, 0, 12, 16); px('#b23f3b', 2, 13, 12, 3);
+      px('#e9f2f6', 4, 2, 8, 6); for (let i = 0; i < 4; i++) px(['#86c9bb', '#f3b6c2', '#beaecc', '#ffe08a'][i], 4 + i * 2, 3, 2, 3);
+      px('#333', 5, 10, 6, 2);
+      break;
+    }
+    case 'trash': {
+      px('#6aa6c9', 1, 4, 4, 11); px('#86c9bb', 6, 4, 4, 11); px('#e3a24f', 11, 4, 4, 11);
+      px('#2f4f5f', 1, 3, 14, 2);
+      break;
+    }
+    case 'bench': {
+      px('#9b7a5a', 1, 6, 14, 5); px('#b8977a', 1, 6, 14, 1); px('#7d5f44', 2, 11, 2, 4); px('#7d5f44', 12, 11, 2, 4);
+      break;
+    }
+    case 'door': {
+      px('#b8a48c', 3, 2, 10, 14); px('#9cc7d8', 4, 3, 3, 10); px('#9cc7d8', 9, 3, 3, 10);
+      break;
+    }
+    default: break;
+  }
+}
+
+// 飾り（ちょうちん・のぼり）
+export function drawDecor(ctx, d, ox, oy, t) {
+  const x = d.x * T - ox, y = d.y * T - oy;
+  const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  if (d.type === 'lantern') {
+    const sway = Math.round(Math.sin(t / 600 + d.x) * 1);
+    px('#6b5a4a', 0, 1, T, 1);
+    px('#e8665a', 6 + sway, 2, 5, 6); px('#ffb4a0', 7 + sway, 3, 2, 3); px('#3b3b44', 7 + sway, 8, 3, 1);
+  } else if (d.type === 'nobori') {
+    px('#8a8a8a', 4, -10, 1, 26);
+    const wave = Math.round(Math.sin(t / 500 + d.y) * 1);
+    px(COLORS.pink, 5, -9 + wave, 6, 16); px('#ffffff', 6, -7 + wave, 4, 1); px('#ffffff', 6, -3 + wave, 4, 1); px(COLORS.lilac, 5, 6 + wave, 6, 2);
+  }
+}
+
+// ---------------------------------------------------------------- 人（16×24）
+// dir: 0 下 1 左 2 右 3 上 / frame: 0 立ち 1・2 歩き
+function drawPerson(ctx, look, dir, frame) {
+  const P = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const kid = !!look.kid;
+  const oy = kid ? 5 : 0; // 子どもは背を低く
+  const bodyH = kid ? 5 : 7;
+  const legY = 12 + bodyH + oy;
+  const legH = kid ? 3 : 4;
+  const flip = dir === 2;
+  const X = (x) => (flip ? 15 - x : x);
+  const R = (c, x, y, w = 1, h = 1) => (flip ? P(c, 16 - x - w, y, w, h) : P(c, x, y, w, h));
+  const outline = '#2c2833';
+
+  // 影
+  P('rgba(0,0,0,.16)', 3, 22, 10, 2);
+
+  // 足
+  const lUp = frame === 1 ? 1 : 0, rUp = frame === 2 ? 1 : 0;
+  if (dir === 0 || dir === 3) {
+    R(look.bottom, 5, legY, 2, legH - lUp); R(look.bottom, 9, legY, 2, legH - rUp);
+    R('#3a3036', 5, legY + legH - lUp, 2, 1); R('#3a3036', 9, legY + legH - rUp, 2, 1);
+  } else {
+    const a = frame === 0 ? 0 : (frame === 1 ? -1 : 1);
+    R(look.bottom, 6 + a, legY, 2, legH); R(look.bottom, 8 - a, legY, 2, legH);
+    R('#3a3036', 6 + a, legY + legH, 3, 1); R('#3a3036', 8 - a, legY + legH, 3, 1);
+  }
+
+  // 胴体（法被は少しゆったり）
+  const by = 12 + oy;
+  const bx = look.happi ? 3 : 4, bw = look.happi ? 10 : 8;
+  if (dir === 1 || dir === 2) {
+    R(look.top, 5, by, 6, bodyH);
+    R(look.happi ? '#ffffff' : look.top, 5, by, 1, bodyH);
+    // 腕
+    const swing = frame === 0 ? 0 : (frame === 1 ? 1 : -1);
+    R(look.top, 7 + swing, by + 1, 2, bodyH - 2); R(look.skin, 7 + swing, by + bodyH - 1, 2, 1);
+  } else {
+    P(look.top, bx, by, bw, bodyH);
+    if (look.happi) {
+      P(look.happi && dir === 0 ? '#f4f1ea' : look.top, 7, by, 2, bodyH - 2);
+      if (dir === 0) { P('#ffffff', 6, by, 1, bodyH - 1); P('#ffffff', 9, by, 1, bodyH - 1); }
+      P(COLORS.purpleDark, bx, by + bodyH - 2, bw, 1); // 帯
+      if (dir === 3) {
+        // 背中の「142」（3×5 の数字）
+        const W = '#ffffff';
+        const y0 = by;
+        P(W, 4, y0, 1, 5); // 1
+        P(W, 6, y0, 1, 3); P(W, 8, y0, 1, 5); P(W, 7, y0 + 2, 1, 1); // 4
+        P(W, 10, y0, 3, 1); P(W, 12, y0 + 1, 1, 1); P(W, 10, y0 + 2, 3, 1); P(W, 10, y0 + 3, 1, 1); P(W, 10, y0 + 4, 3, 1); // 2
+      }
+    }
+    // 腕
+    const a = frame === 0 ? 0 : 1;
+    P(look.top, bx - 1, by + 1 + (frame === 1 ? a : 0), 1, bodyH - 2); P(look.top, bx + bw, by + 1 + (frame === 2 ? a : 0), 1, bodyH - 2);
+    P(look.skin, bx - 1, by + bodyH - 1 + (frame === 1 ? a : 0), 1, 1); P(look.skin, bx + bw, by + bodyH - 1 + (frame === 2 ? a : 0), 1, 1);
+  }
+
+  // 首
+  P(look.skin, 7, 11 + oy, 2, 1);
+
+  // 頭
+  const hy = 2 + oy;
+  P(look.skin, 4, hy + 2, 8, 7);
+  P(look.hair, 4, hy, 8, 3);
+  P(look.hair, 3, hy + 1, 1, 5); P(look.hair, 12, hy + 1, 1, 5);
+  if (dir === 3) {
+    P(look.hair, 4, hy, 8, 8);
+    if (look.longHair) P(look.hair, 4, hy + 8, 8, 2);
+  } else if (dir === 0) {
+    P(look.hair, 4, hy + 3, 1, 2); P(look.hair, 11, hy + 3, 1, 2);
+    P(outline, 6, hy + 5, 1, 2); P(outline, 9, hy + 5, 1, 2);
+    P('#f3a7b2', 5, hy + 7, 1, 1); P('#f3a7b2', 10, hy + 7, 1, 1);
+    if (look.longHair) { P(look.hair, 3, hy + 6, 1, 4); P(look.hair, 12, hy + 6, 1, 4); }
+  } else {
+    R(look.hair, 7, hy, 6, 7);
+    R(outline, 5, hy + 5, 1, 2);
+    R('#f3a7b2', 4, hy + 7, 1, 1);
+    if (look.longHair) R(look.hair, 9, hy + 7, 4, 3);
+  }
+  if (look.cap) { P(look.cap, 3, hy - 1, 10, 3); if (dir === 0) P(look.cap, 4, hy + 2, 8, 1); }
+  void X;
+}
+
+const personCache = new Map();
+export function personSprite(look, dir, frame) {
+  const key = `${JSON.stringify(look)}|${dir}|${frame}`;
+  let c = personCache.get(key);
+  if (!c) {
+    const [cv, ctx] = canvas(16, 24);
+    drawPerson(ctx, look, dir, frame);
+    personCache.set(key, cv);
+    c = cv;
+  }
+  return c;
+}
+
+// ---------------------------------------------------------------- マップ全体を一枚に描いておく（動かない層）
+export function renderMapLayer(map) {
+  const [c, ctx] = canvas(map.w * T, map.h * T);
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      let t = map.tiles[y][x];
+      if (t === 'B') t = 'p';
+      drawTile(ctx, t, x * T, y * T, x * 7919 + y * 104729);
+    }
+  }
+  for (const b of map.buildings) drawBuilding(ctx, b);
+  // 建物の入口（入れるもの）
+  for (const l of map.links) {
+    if (!map.outdoor) continue;
+    const x = l.x * T, y = l.y * T;
+    ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
+    ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
+  }
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash') drawObject(ctx, o, 0, 0, 0);
+  return c;
+}

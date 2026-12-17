@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja" data-close="{{CLOSE_DATE_ISO}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light only">
+  <meta name="theme-color" content="#2f2a3a">
+  <title>ハッピ・デイズ｜和泉キャンパスの3日間</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <canvas id="view" aria-label="和泉キャンパスのゲーム画面"></canvas>
+
+  <!-- 画面上部: 目的と時刻 -->
+  <div class="hud" id="hud" hidden>
+    <p class="clock" id="clock"></p>
+    <p class="objective" id="objective"></p>
+    <p class="route" id="route"></p>
+  </div>
+  <p class="place" id="place" aria-live="polite"></p>
+
+  <!-- 会話 -->
+  <div class="dialog" id="dialog" hidden>
+    <p class="who" id="who"></p>
+    <p class="line" id="line"></p>
+    <span class="next" aria-hidden="true">▼</span>
+  </div>
+
+  <!-- 階段 -->
+  <div class="floors" id="floors" hidden role="dialog" aria-label="行き先の階">
+    <p class="floors-title" id="floors-title"></p>
+    <div class="floors-list" id="floors-list"></div>
+    <button type="button" class="floors-cancel" id="floors-cancel">やめる</button>
+  </div>
+
+  <!-- タイトル -->
+  <section class="title-screen" id="title">
+    <div class="title-box">
+      <p class="title-sub">第142回明大祭</p>
+      <h1>ハッピ・デイズ</h1>
+      <p class="title-lead">和泉キャンパスの3日間</p>
+      <div class="title-buttons" id="title-buttons">
+        <button type="button" class="btn" id="btn-continue" hidden>つづきから</button>
+        <button type="button" class="btn" id="btn-day">当日編<small>1日目から</small></button>
+        <button type="button" class="btn btn-ghost" id="btn-prep" disabled>準備編<small>準備中</small></button>
+      </div>
+      <p class="title-note">紫の法被を着た実行委員になって、<wbr>明大祭の3日間を<wbr>走り回ろう。<br>行きたい場所を<wbr>タップすると<wbr>歩きます。</p>
+      <p class="closed" id="closed" hidden>公開期間は<wbr>終了しました。<br>遊んでくださって、<wbr>ありがとうございました。</p>
+      <a class="back-link" href="./">手紙のページへ</a>
+    </div>
+  </section>
+
+  <!-- 章の終わり -->
+  <section class="end-card" id="end" hidden>
+    <div class="end-box">
+      <p class="end-day" id="end-day"></p>
+      <h2>おつかれさまでした</h2>
+      <p class="end-aruaru-label">明大祭あるある</p>
+      <p class="end-aruaru" id="end-aruaru"></p>
+      <p class="end-note">2日目・3日目と準備編は、<wbr>いま準備中です。</p>
+      <button type="button" class="btn" id="btn-title">タイトルへ</button>
+    </div>
+  </section>
+
+  <div class="fade" id="fade"></div>
+  <p class="rotate">スマホを縦にして<wbr>遊んでください</p>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>

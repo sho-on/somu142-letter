@@ -244,6 +244,17 @@ button { font: inherit; color: inherit; }
 
 .notice { margin: var(--s5) 0 0; text-align: center; font-size: .84rem; color: var(--ink-soft); }
 
+/* ---------- おまけのゲームへのリンク ---------- */
+.game-link {
+  display: block; margin: var(--s4) auto 0; max-width: 320px;
+  padding: 12px var(--s3); border-radius: var(--radius);
+  border: 2px dashed var(--lilac); background: #fff;
+  color: var(--ink); text-decoration: none; text-align: center; font-weight: 700; font-size: .92rem;
+}
+.game-link small { display: block; font-weight: 500; font-size: .76rem; color: var(--ink-soft); }
+.game-link:focus-visible { outline: 3px solid var(--mint-deep); outline-offset: 3px; }
+.view-top.focus .game-link, .view-top.unlocked .game-link { display: none; }
+
 /* ---------- 手紙画面 ---------- */
 .view-letter { animation: fadein .6s ease both; }
 @keyframes fadein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

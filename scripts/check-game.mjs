@@ -1,0 +1,92 @@
+// ゲームのデータを、ブラウザなしで機械的に確かめる。
+// 使い方: node scripts/check-game.mjs
+//   - 出入口と階段の行き先が存在し、立てるマスになっている
+//   - 各ステップの開始地点から、目的の人のとなりまでたどり着ける
+//   - ストーリーの人・開始地点が、立てるマスにいる
+//   - タイムテーブルの時刻が会場ごとに重なっていない
+import { MAPS, BUILDING_FLOORS } from '../src/game-maps.js';
+import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
+import { STORY, NPCS, LOOKS } from '../src/game-story.js';
+import { TIMETABLE, toMin } from '../src/game-timetable.js';
+
+let ok = true;
+const check = (cond, msg) => { if (!cond) { ok = false; console.log(`✗ ${msg}`); } return cond; };
+let count = 0;
+const pass = () => { count += 1; };
+
+// ---- 出入口・階段
+for (const map of Object.values(MAPS)) {
+  for (const l of map.links) {
+    const to = MAPS[l.to?.map];
+    if (check(to, `${map.id} (${l.x},${l.y}) の行き先マップ ${l.to?.map} がない`)) {
+      check(walkable(to, l.to.x, l.to.y), `${map.id} (${l.x},${l.y}) → ${to.id} (${l.to.x},${l.to.y}) が立てないマス`);
+      // 着いた先から、また元のマップへ戻れる
+      const back = planRoute(MAPS, { map: to.id, x: l.to.x, y: l.to.y }, { map: map.id, x: l.x, y: l.y });
+      check(back, `${to.id} から ${map.id} へ戻れない`);
+      pass();
+    }
+    check(map.tiles[l.y][l.x] === 'D' || map.tiles[l.y][l.x] === 'E', `${map.id} (${l.x},${l.y}) は出入口のマスではない`);
+  }
+  for (const s of map.stairs) {
+    check(map.tiles[s.y][s.x] === 'S', `${map.id} の階段 (${s.x},${s.y}) が S ではない`);
+    check(walkable(map, s.spawn.x, s.spawn.y), `${map.id} の階段の降り口 (${s.spawn.x},${s.spawn.y}) が立てないマス`);
+    check(BUILDING_FLOORS[map.building]?.floors.includes(map.floor), `${map.id} の階 ${map.floor} が BUILDING_FLOORS にない`);
+    pass();
+  }
+  // 出入口のマスが、どこからもつながっていないことはないか
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const t = map.tiles[y][x];
+    if (t === 'D' || t === 'E') check(map.links.some((l) => l.x === x && l.y === y), `${map.id} (${x},${y}) の出入口に行き先がない`);
+    if (t === 'S') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
+  }
+}
+
+// ---- ストーリー
+for (const n of NPCS) {
+  const m = MAPS[n.map];
+  if (!check(m, `${n.id} のマップ ${n.map} がない`)) continue;
+  check(m.solid[n.y * m.w + n.x] === 0 && !m.trigger[n.y * m.w + n.x], `${n.id} が立てないマス (${n.x},${n.y}) にいる`);
+  check(LOOKS[n.look], `${n.id} の見た目 ${n.look} がない`);
+  pass();
+}
+for (const [id, ch] of Object.entries(STORY)) {
+  const steps = ch.steps;
+  check(steps.at(-1).goal?.end, `${id} の最後のステップが章の終わりになっていない`);
+  for (const [i, s] of steps.entries()) {
+    const m = MAPS[s.start.map];
+    if (!check(m && walkable(m, s.start.x, s.start.y), `${id} ステップ${i} の開始地点が立てないマス`)) continue;
+    if (s.goal?.talk) {
+      const npc = NPCS.find((n) => n.id === s.goal.talk);
+      if (!check(npc, `${id} ステップ${i} の相手 ${s.goal.talk} がいない`)) continue;
+      const visible = !npc.steps || (i >= npc.steps[0] && i <= npc.steps[1]);
+      check(visible, `${id} ステップ${i} で ${npc.id} が表示されていない`);
+      const route = planRoute(MAPS, s.start, npc, { adjacent: true });
+      check(route, `${id} ステップ${i}: 開始地点から ${npc.id} のところへたどり着けない`);
+      // 前のステップの終わり（相手のとなり）からも行ける
+      if (i > 0 && steps[i - 1].goal?.talk) {
+        const prev = NPCS.find((n) => n.id === steps[i - 1].goal.talk);
+        const pm = MAPS[prev.map];
+        const adj = pathToAdjacent(pm, prev.x, prev.y + 1, prev.x, prev.y)?.at ?? [prev.x, prev.y + 1];
+        check(planRoute(MAPS, { map: prev.map, x: adj[0], y: adj[1] }, npc, { adjacent: true }), `${id} ステップ${i}: 前のステップの場所から ${npc.id} へ行けない`);
+      }
+      pass();
+    }
+    if (s.follower) check(NPCS.some((n) => n.id === s.follower), `${id} ステップ${i} のついてくる人 ${s.follower} がいない`);
+    check(/^\d{2}:\d{2}$/.test(s.clock), `${id} ステップ${i} の時刻 ${s.clock} の形`);
+    if (i > 0) check(toMin(s.clock) >= toMin(steps[i - 1].clock), `${id} ステップ${i} の時刻が前より戻っている`);
+  }
+}
+
+// ---- タイムテーブル
+for (const [day, venues] of Object.entries(TIMETABLE)) {
+  for (const [venue, list] of Object.entries(venues)) {
+    for (const [i, s] of list.entries()) {
+      check(toMin(s.start) < toMin(s.end), `${day}日目 ${venue} ${s.start} の終わりが始まりより前`);
+      if (i > 0) check(toMin(list[i - 1].end) <= toMin(s.start), `${day}日目 ${venue} ${s.start} が前の演目と重なっている`);
+      pass();
+    }
+  }
+}
+
+console.log(ok ? `✓ ゲームのデータに問題はありません（${count} 項目）` : '✗ ゲームのデータに問題があります');
+process.exit(ok ? 0 : 1);
