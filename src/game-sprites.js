@@ -24,7 +24,8 @@ function canvas(w, h) {
 }
 
 // ---------------------------------------------------------------- 地面のタイル
-export function drawTile(ctx, t, x, y, seed) {
+// edges … 吹き抜け（O）のふちのうち、廊下に接している側 { up, down, left, right }
+export function drawTile(ctx, t, x, y, seed, edges = {}) {
   const r = rng(seed);
   const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
   switch (t) {
@@ -73,8 +74,21 @@ export function drawTile(ctx, t, x, y, seed) {
       break;
     }
     // 屋内
-    case 'V': { // 校舎の中庭（通れない。窓ごしに見える芝と木）
-      drawTile(ctx, r() < 0.12 ? 't' : 'g', x, y, seed);
+    case 'A': { // 吹き抜けの底のホール（1F）。天窓の光でほかの床より明るい
+      px('#faf5ec', 0, 0, T, T);
+      px('#efe7d8', 0, 15, T, 1); px('#efe7d8', 15, 0, 1, T);
+      if (((x + y) / T) % 4 === 0) { px('#fffdf7', 2, 3, 3, 10); px('#fffdf7', 6, 1, 2, 12); }
+      break;
+    }
+    case 'O': { // 吹き抜け（2F 以上）。手すりの向こうに下の階の床が見える。手すりは edges の側（廊下の側）にだけ描く
+      px('#cfc6b6', 0, 0, T, T);
+      px('#c3b9a8', 0, 15, T, 1); px('#c3b9a8', 15, 0, 1, T);
+      if (r() < .15) px('#d8d0c1', Math.floor(r() * 10) + 3, Math.floor(r() * 10) + 3, 3, 1);
+      const rail = '#7b5aa6', post = '#5e4485', top = '#a58bc6';
+      if (edges.up) { px(rail, 0, 0, T, 3); px(top, 0, 0, T, 1); px(post, 3, 3, 1, 2); px(post, 11, 3, 1, 2); }
+      if (edges.down) { px('#b3a998', 0, 10, T, 4); px(rail, 0, 13, T, 3); px(top, 0, 13, T, 1); }
+      if (edges.left) { px(rail, 0, 0, 2, T); px(top, 0, 0, 1, T); }
+      if (edges.right) { px(rail, 14, 0, 2, T); px(top, 15, 0, 1, T); }
       break;
     }
     case '.': case 'S': case 'E': {
@@ -315,7 +329,9 @@ export function renderMapLayer(map) {
     for (let x = 0; x < map.w; x++) {
       let t = map.tiles[y][x];
       if (t === 'B') t = 'p';
-      drawTile(ctx, t, x * T, y * T, x * 7919 + y * 104729);
+      const open = (i, j) => map.tiles[j]?.[i] !== undefined && map.tiles[j][i] !== 'O';
+      const edges = t === 'O' ? { up: open(x, y - 1), down: open(x, y + 1), left: open(x - 1, y), right: open(x + 1, y) } : undefined;
+      drawTile(ctx, t, x * T, y * T, x * 7919 + y * 104729, edges);
     }
   }
   for (const b of map.buildings) drawBuilding(ctx, b);

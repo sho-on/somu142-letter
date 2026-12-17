@@ -8,7 +8,7 @@
 //   屋内: . 床 / # 壁 / R 教室（中には入れない） / d 教室の扉 / S 階段 / E 出口
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
-const SOLID = new Set(['h', 'n', 't', 'w', 'B', '#', 'R', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'V']);
+const SOLID = new Set(['h', 'n', 't', 'w', 'B', '#', 'R', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O']);
 const TRIGGER = new Set(['D', 'S', 'E']);
 
 function finalize(map) {
@@ -200,7 +200,8 @@ const SHOKUDO2 = indoor({
   ],
 });
 
-// 第一校舎: 中庭を囲む「口」の字。南の長い廊下に教室が並び、西と東の棟が北へのびる。
+// 第一校舎: 中央が吹き抜けの「口」の字。1F は吹き抜けの底のホール（A）、上の階は手すりごしに見下ろす（O）。
+// 南の長い廊下に教室が並び、西と東の棟が北へのびる。
 // 教室の番号は架空で、札にはジャンルだけを書く。
 const ICHI1 = indoor({
   id: 'ichi1', name: '第一校舎 1F', building: 'ichi', floor: 1,
@@ -208,16 +209,16 @@ const ICHI1 = indoor({
     ############################
     #RRRR...............SRRRRRR#
     #RRRd................dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRd..VVVVVVVVVVVV..dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRd..VVVVVVVVVVVV..dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRRS.VVVVVVVVVVVV..RRRRRR#
+    #RRRR..AAAAAAAAAAAA..RRRRRR#
+    #RRRR..AAAAAAAAAAAA..RRRRRR#
+    #RRRR..AAAAAPAAAAAA..RRRRRR#
+    #RRRd..AAAAAAAAAAAA..dRRRRR#
+    #RRRR..AAAAAAAAAAAA..RRRRRR#
+    #RRRR..AAbbAAAAbbAA..RRRRRR#
+    #RRRR..AAAAAAAAAAAA..RRRRRR#
+    #RRRd..AAAAAAAAAAAA..dRRRRR#
+    #RRRR..AAAAAAAAAAAA..RRRRRR#
+    #RRRRS.AAAAAAAAAAAA..RRRRRR#
     #............S.............#
     #..........................#
     #RRdRRRRdRR......CCRRdRRdRR#
@@ -256,16 +257,16 @@ const ICHI3 = indoor({
     ############################
     #RRRR...............SRRRRRR#
     #RRRd................dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..dRRRRR#
-    #RRRd..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRd..VVVVVVVVVVVV..RRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRd..VVVVVVVVVVVV..dRRRRR#
-    #RRRR..VVVVVVVVVVVV..RRRRRR#
-    #RRRRS.VVVVVVVVVVVV..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..dRRRRR#
+    #RRRd..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..dRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRd..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRd..OOOOOOOOOOOO..dRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRRS.OOOOOOOOOOOO..RRRRRR#
     #............S.............#
     #..........................#
     #RdRRRdRRRdRRRdRRRdRRRdRRdR#
