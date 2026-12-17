@@ -1,6 +1,6 @@
 // ハッピ・デイズ（和泉キャンパスの3日間）本体
 import { MAPS, BUILDING_FLOORS } from './game-maps.js';
-import { findPath, nearestReachable, pathToAdjacent, planRoute, walkable } from './game-path.js';
+import { arrivalStair, findPath, nearestReachable, pathToAdjacent, planRoute, walkable } from './game-path.js';
 import { STORY, NPCS, LOOKS, AMBIENT_LINES, STAFF_LINES, SHOP_LINES, isNpcVisible } from './game-story.js';
 import { DAYS, VENUES, stageStatus, toMin } from './game-timetable.js';
 import { T, renderMapLayer } from './game-sprites.js';
@@ -187,6 +187,9 @@ const say = (lines) => dialog.say(lines);
 function openFloors() {
   const map = game.map;
   const info = BUILDING_FLOORS[map.building];
+  const p = game.player;
+  // 乗った階段（階段が何か所かある建物では、行った先も同じ位置の階段）
+  game.stairFrom = map.stairs.find((s) => s.x === p.x && s.y === p.y) ?? map.stairs[0];
   game.busy = true;
   els.floorsTitle.textContent = `${info.name}　何階へ行く？`;
   els.floorsList.replaceChildren(...info.floors.map((f) => {
@@ -206,7 +209,7 @@ function openFloors() {
     } else {
       b.addEventListener('click', () => {
         els.floors.hidden = true;
-        const s = target.stairs[0].spawn;
+        const s = arrivalStair(target, game.stairFrom).spawn;
         fadeTo(() => setMap(target.id, s.x, s.y, DIR.down));
       });
     }
@@ -220,7 +223,7 @@ function cancelFloors() {
   game.busy = false;
   // 階段の上から一歩おりる
   const p = game.player;
-  const s = game.map.stairs[0];
+  const s = game.stairFrom ?? game.map.stairs[0];
   Object.assign(p, { x: s.spawn.x, y: s.spawn.y, px: s.spawn.x * T, py: s.spawn.y * T, path: [] });
 }
 els.floorsCancel.addEventListener('click', cancelFloors);

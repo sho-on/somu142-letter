@@ -140,17 +140,17 @@ await wait(500);
 s = await state();
 check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);
 check(!!s.follower, '建物に入っても迷子の子がついてくる');
-s = await tapTile(1, 4);
+s = await tapTile(13, 13);
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(await page.isDisabled('.floor-btn[data-floor="2"]'), '用事のない階は選べない');
 await page.tap('.floor-btn[data-floor="3"]');
 await wait(500);
 s = await state();
-check(s.map === 'ichi3', `3F へ移動できる（${s.map}）`);
+check(s.map === 'ichi3' && s.x === 13 && s.y === 14, `3F の同じ位置の階段に出る（${s.map} ${s.x},${s.y}）`);
 await shot('08-ichi3');
 
 // 保護者に話しかける
-s = await tapTile(16, 4);
+s = await tapTile(6, 5);
 await wait(300);
 check((await state()).dialog, '保護者に話しかけられる');
 await readDialog();
@@ -214,14 +214,14 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press(' '); await kp.waitForTimeout(40); }
   check(!(await ks()).dialog, 'スペースでも会話を送れる');
   // 階段に乗って、Escape で階の選択をやめる
-  await kp.evaluate(() => window.__game.teleport('ichi1', 2, 4));
-  await kp.keyboard.press('ArrowLeft');
+  await kp.evaluate(() => window.__game.teleport('ichi1', 13, 14));
+  await kp.keyboard.press('ArrowUp');
   await kp.waitForTimeout(400);
   check((await ks()).floors, '矢印キーで階段に乗ると階の選択が出る');
   await kp.keyboard.press('Escape');
   await kp.waitForTimeout(100);
   k = await ks();
-  check(!k.floors && !k.busy && k.x === 2 && k.y === 4, 'Escape で階の選択をやめて階段の横に戻る');
+  check(!k.floors && !k.busy && k.x === 13 && k.y === 14, 'Escape で階の選択をやめて階段の横に戻る');
   await kctx.close();
 }
 

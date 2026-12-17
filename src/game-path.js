@@ -142,19 +142,24 @@ export function exitsOf(maps, map) {
   const list = [];
   for (const d of map.links) if (d.to && maps[d.to.map]) list.push(d);
   for (const s of map.stairs ?? []) {
-    for (const f of maps[map.id].building ? floorsOf(maps, map.building) : []) {
+    for (const f of map.building ? floorsOf(maps, map.building) : []) {
       if (f.id === map.id) continue;
-      list.push({ x: s.x, y: s.y, to: { map: f.id, x: f.stairSpawn.x, y: f.stairSpawn.y }, floor: f.floor });
+      const spawn = arrivalStair(f, s).spawn;
+      list.push({ x: s.x, y: s.y, to: { map: f.id, x: spawn.x, y: spawn.y }, floor: f.floor });
     }
   }
   return list;
 }
 
+// 階段 from を使って別の階 floorMap へ移ったときに出る階段（同じ id のもの。なければ最初の階段）
+export function arrivalStair(floorMap, from) {
+  return floorMap.stairs.find((t) => from?.id && t.id === from.id) ?? floorMap.stairs[0];
+}
+
 export function floorsOf(maps, building) {
   return Object.values(maps)
     .filter((m) => m.building === building && m.stairs?.length)
-    .sort((a, b) => a.floor - b.floor)
-    .map((m) => ({ id: m.id, floor: m.floor, stairSpawn: m.stairs[0].spawn }));
+    .sort((a, b) => a.floor - b.floor);
 }
 
 // from から to（その隣でもよい）まで、マップをまたいだ道筋を探す。

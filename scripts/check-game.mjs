@@ -34,6 +34,15 @@ for (const map of Object.values(MAPS)) {
     check(BUILDING_FLOORS[map.building]?.floors.includes(map.floor), `${map.id} の階 ${map.floor} が BUILDING_FLOORS にない`);
     pass();
   }
+  // 階段が何か所かある建物では、同じ id の階段がほかの階にもある
+  if (map.stairs.length > 1) {
+    for (const other of Object.values(MAPS)) {
+      if (other === map || other.building !== map.building) continue;
+      for (const s of map.stairs) check(other.stairs.some((t) => t.id === s.id), `${map.id} の階段 ${s.id} が ${other.id} にない`);
+    }
+    check(new Set(map.stairs.map((s) => s.id)).size === map.stairs.length && map.stairs.every((s) => s.id), `${map.id} の階段の id が空か重複している`);
+    pass();
+  }
   // 出入口のマスが、どこからもつながっていないことはないか
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     const t = map.tiles[y][x];

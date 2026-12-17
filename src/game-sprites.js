@@ -73,6 +73,10 @@ export function drawTile(ctx, t, x, y, seed) {
       break;
     }
     // 屋内
+    case 'V': { // 校舎の中庭（通れない。窓ごしに見える芝と木）
+      drawTile(ctx, r() < 0.12 ? 't' : 'g', x, y, seed);
+      break;
+    }
     case '.': case 'S': case 'E': {
       px('#f3ede2', 0, 0, T, T);
       px('#e7dfd1', 0, 15, T, 1); px('#e7dfd1', 15, 0, 1, T);
