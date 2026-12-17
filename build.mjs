@@ -1,8 +1,7 @@
 // 使い方: node build.mjs [入力フォルダ=input] [出力フォルダ=dist]
 //
 // 入力フォルダ（Git にもデプロイにも含めない）:
-//   config.json  … 差出人・公開終了日・手紙ごとの宛名/パスワード/画像
-//   common.md    … 全員へのメッセージ（空行で段落区切り）
+//   config.json  … 公開終了日・手紙ごとの宛名/パスワード/画像
 //   letters/     … 手紙の写真
 //
 // 出力: dist/ 以下に静的サイト一式。手紙は 1 通ずつ AES-256-GCM で暗号化し、
@@ -44,49 +43,6 @@ async function processImage(file) {
   return { bytes: data, w: info.width, h: info.height };
 }
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-// 日本語を文節（自立語＋後ろに続くひらがな・記号）に区切り、文節の間にだけ <wbr> を入れる。
-// CSS の word-break: keep-all と組み合わせ、「メッセ／ージ」のような単語途中の改行を防ぐ。
-const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
-const STARTS_PHRASE = /^[\p{Script=Han}\p{Script=Katakana}ーA-Za-z0-9０-９Ａ-Ｚａ-ｚ「『（(【〈《]/u;
-const NO_BREAK_BEFORE = /^[、。，．・：；？！ー」』）)】〉》…]/u;
-
-const ENDS_WITH_OPEN = /[「『（(【〈《]$/u;
-const ENDS_WITH_PUNCT = /[、。，．！？!?]$/u;
-const COMPOUND = /[\p{Script=Han}\p{Script=Katakana}ー]$/u; // 「総務」+「局」、「テスト」+「用」は1語として扱う
-
-function startsNewPhrase(prev, segment) {
-  if (prev === undefined) return true;
-  if (NO_BREAK_BEFORE.test(segment) || ENDS_WITH_OPEN.test(prev)) return false;
-  if (ENDS_WITH_PUNCT.test(prev)) return true; // 読点・句点の後は区切ってよい
-  if (COMPOUND.test(prev) && /^\p{Script=Han}/u.test(segment)) return false;
-  if (/[\p{Script=Katakana}ー]$/u.test(prev) && /^\p{Script=Katakana}/u.test(segment)) return false; // 「スマ」+「ホ」
-  return STARTS_PHRASE.test(segment);
-}
-
-function toPhrases(text) {
-  const phrases = [];
-  for (const { segment } of segmenter.segment(text)) {
-    const last = phrases.length - 1;
-    if (startsNewPhrase(phrases[last], segment)) phrases.push(segment);
-    else phrases[last] += segment;
-  }
-  return phrases;
-}
-
-function phraseHtml(text) {
-  return toPhrases(text).map(escapeHtml).join('<wbr>');
-}
-
-function commonToHtml(md) {
-  return md.trim().split(/\n\s*\n/)
-    .map((p) => `<p>${p.trim().split('\n').map(phraseHtml).join('<br>')}</p>`)
-    .join('\n          ');
-}
-
 function formatCloseDate(iso) {
   const [, m, d] = iso.split('-').map(Number);
   return `${m}月${d}日`;
@@ -94,7 +50,6 @@ function formatCloseDate(iso) {
 
 async function main() {
   const config = JSON.parse(await readFile(path.join(IN, 'config.json'), 'utf8'));
-  const common = await readFile(path.join(IN, 'common.md'), 'utf8');
 
   // ---- 入力チェック ----
   const problems = [];
@@ -138,8 +93,6 @@ async function main() {
   // ---- ページ本体 ----
   let html = await readFile(path.join(SRC, 'index.html'), 'utf8');
   const replacements = {
-    '{{COMMON_HTML}}': commonToHtml(common),
-    '{{FROM}}': escapeHtml(config.from),
     '{{CLOSE_DATE}}': formatCloseDate(config.closeDate),
     '{{SITE_CONFIG}}': JSON.stringify({ salt: hex(salt), iterations: ITERATIONS, closeDate: config.closeDate }),
   };

@@ -48,7 +48,7 @@ body {
     linear-gradient(115deg, var(--mint-light) 8%, var(--lilac-light) 50%, var(--pink-light) 92%) top / 100% 520px no-repeat,
     #fff;
   overflow-x: hidden;
-  /* 日本語は文節（ビルド時に <wbr> を挿入）でだけ折り返す */
+  /* 日本語は HTML 内の <wbr>（文節の切れ目）でだけ折り返す */
   word-break: keep-all;
   overflow-wrap: anywhere;
   line-break: strict;
@@ -239,25 +239,9 @@ button { font: inherit; color: inherit; }
 .closed { text-align: center; color: var(--ink-soft); }
 .view-top.unlocked .pw-form { display: none; }
 /* 開封中は封筒だけに注目させる */
-.view-top .title, .view-top .common, .view-top .notice { transition: opacity .4s ease; }
-.view-top.focus .title, .view-top.focus .common, .view-top.focus .notice { opacity: 0; }
+.view-top .title, .view-top .notice { transition: opacity .4s ease; }
+.view-top.focus .title, .view-top.focus .notice { opacity: 0; }
 
-/* ---------- 全員へのメッセージ ---------- */
-.common {
-  margin: var(--s6) 0 0;
-  padding: var(--s5) var(--s4) var(--s4);
-  background: #fff;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  position: relative;
-}
-.common::before { /* 上辺のテーマカラー帯 */
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: linear-gradient(90deg, var(--mint), var(--lilac), var(--pink));
-}
-.common-body p { margin: 0 0 1.1em; font-size: 1rem; line-height: 2; }
-.from { margin: var(--s3) 0 0; text-align: right; font-weight: 700; }
 .notice { margin: var(--s5) 0 0; text-align: center; font-size: .84rem; color: var(--ink-soft); }
 
 /* ---------- 手紙画面 ---------- */

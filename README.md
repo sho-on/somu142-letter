@@ -10,8 +10,7 @@
 
 ```
 input/
-  config.json   … 差出人・公開終了日・手紙ごとの宛名/パスワード/画像（形式は input.sample/config.json）
-  common.md     … 全員へのメッセージ（空行で段落）
+  config.json   … 公開終了日・手紙ごとの宛名/パスワード/画像（形式は input.sample/config.json）
   letters/      … 手紙の写真
 ```
 
