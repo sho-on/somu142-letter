@@ -11,5 +11,8 @@
   "license": "ISC",
   "dependencies": {
     "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "vercel": "^50.1.6"
   }
 }
