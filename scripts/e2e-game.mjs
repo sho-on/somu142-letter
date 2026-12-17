@@ -142,7 +142,7 @@ check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);
 check(!!s.follower, '建物に入っても迷子の子がついてくる');
 s = await tapTile(13, 13);
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
-check(await page.isDisabled('.floor-btn[data-floor="2"]'), '用事のない階は選べない');
+check(await page.isDisabled('.floor-btn[data-floor="4"]'), '用事のない階は選べない');
 await page.tap('.floor-btn[data-floor="3"]');
 await wait(500);
 s = await state();
@@ -163,9 +163,48 @@ await wait(300);
 s = await state();
 check(s.end, '1日目の終わりの画面が出る');
 await shot('09-end');
+check(await page.isVisible('#btn-next') && (await page.textContent('#btn-next')).includes('2日目'), '「2日目へ」のボタンが出る');
 await page.tap('#btn-title');
 await wait(300);
-check(await page.isVisible('#btn-day') && !(await page.isVisible('#btn-continue')), '終わったらタイトルに戻る');
+check(await page.isVisible('#btn-continue') && (await page.textContent('#btn-continue')).includes('2日目'), 'タイトルの「つづきから」が 2日目になる');
+check(await page.isVisible('#day-pick button[data-chapter="day2"]'), 'タイトルで 2日目を選べる');
+
+// ---- 2日目・3日目: 新しい建物に入れて、最後まで進める
+await page.tap('#btn-continue');
+await wait(400);
+s = await state();
+check(s.chapter === 'day2' && s.step === 0, `2日目が始まる（${s.chapter} step ${s.step}）`);
+await page.evaluate(() => window.__game.skipDialog());
+for (const m of ['gakkan2_1', 'gakkan2_2', 'ls1', 'media1', 'media5', 'ichi2']) {
+  await page.evaluate((id) => window.__game.teleport(id, ...window.__game.spawnOf(id)), m);
+  await wait(120);
+  s = await state();
+  check(s.map === m, `${m} を表示できる`);
+}
+await shot('10-day2-map');
+async function playChapter(id) {
+  for (let i = 0; i < 20; i++) {
+    s = await state();
+    if (s.end || s.chapter !== id) return;
+    await page.evaluate(() => window.__game.skipDialog());
+    await page.evaluate(() => window.__game.completeStep());
+    await wait(80);
+  }
+}
+await page.evaluate(() => window.__game.goto(0));
+await playChapter('day2');
+s = await state();
+check(s.end && (await page.textContent('#btn-next')).includes('3日目'), '2日目の終わりに「3日目へ」が出る');
+await page.tap('#btn-next');
+await wait(400);
+await playChapter('day3');
+s = await state();
+check(s.end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
+check(!(await page.isVisible('#btn-next')), '最後の日には「次へ」が出ない');
+await shot('11-final');
+await page.tap('#btn-title');
+await wait(300);
+check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pick button[data-chapter="day3"]'), '全部終えたら「つづきから」は消え、日を選べる');
 
 // 横向きでは縦にするよう案内する
 await page.setViewportSize({ width: 844, height: 390 });

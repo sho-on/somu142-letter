@@ -61,10 +61,11 @@ for (const n of NPCS) {
 }
 // 見える期間（visible.from / until）が実在するステップを指している
 for (const n of NPCS) {
-  for (const [id, ch] of Object.entries(STORY)) {
+  check(!n.chapter || STORY[n.chapter], `${n.id} の章 ${n.chapter} がない`);
+  for (const id of Object.keys(STORY)) {
     let err = null;
-    try { isNpcVisible(n, ch, 0); } catch (e) { err = e; }
-    check(!err, `${n.id} の visible が ${id} に無いステップを指している: ${err?.message}`);
+    try { isNpcVisible(n, id, 0); } catch (e) { err = e; }
+    check(!err, `${n.id} の visible が ${id} で使えない: ${err?.message}`);
   }
   pass();
 }
@@ -79,7 +80,7 @@ for (const [id, ch] of Object.entries(STORY)) {
     if (s.goal?.talk) {
       const npc = NPCS.find((n) => n.id === s.goal.talk);
       if (!check(npc, `${id} ステップ${i} の相手 ${s.goal.talk} がいない`)) continue;
-      const visible = isNpcVisible(npc, ch, i);
+      const visible = isNpcVisible(npc, id, i);
       check(visible, `${id} ステップ${i} で ${npc.id} が表示されていない`);
       const route = planRoute(MAPS, s.start, npc, { adjacent: true });
       check(route, `${id} ステップ${i}: 開始地点から ${npc.id} のところへたどり着けない`);

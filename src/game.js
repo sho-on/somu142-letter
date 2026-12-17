@@ -14,7 +14,8 @@ const els = {
   dialog: $('dialog'), who: $('who'), line: $('line'),
   floors: $('floors'), floorsTitle: $('floors-title'), floorsList: $('floors-list'), floorsCancel: $('floors-cancel'),
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
-  end: $('end'), endDay: $('end-day'), endAruaru: $('end-aruaru'), btnTitle: $('btn-title'), fade: $('fade'),
+  end: $('end'), endDay: $('end-day'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
+  btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,11 +43,15 @@ function loadSave() {
     return null; // 保存できない／壊れている環境では保存なしで遊ぶ
   }
 }
-function writeSave() {
+function writeSave(chapterId = game.chapter, step = game.step) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: game.chapter, step: game.step, cleared: game.cleared }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: chapterId, step, cleared: game.cleared }));
   } catch { /* 同上 */ }
 }
+
+// 章の順番（当日編の 1 日目 → 2 日目 → 3 日目）
+const CHAPTERS = Object.keys(STORY);
+const nextChapter = (id) => CHAPTERS[CHAPTERS.indexOf(id) + 1] ?? null;
 
 // ---------------------------------------------------------------- 画面
 const renderer = createRenderer(els.view, { hud: els.hud });
@@ -103,7 +108,7 @@ function setMap(id, x, y, dir) {
 function visibleStoryNpcs() {
   return NPCS.filter((n) => {
     if (n.map !== game.map.id) return false;
-    if (!isNpcVisible(n, chapter(), game.step)) return false;
+    if (!isNpcVisible(n, game.chapter, game.step)) return false;
     if (stepDef()?.follower === n.id) return false;
     return true;
   });
@@ -258,9 +263,18 @@ async function completeGoal() {
 
 async function endChapter() {
   game.cleared[game.chapter] = true;
-  writeSave();
+  const next = nextChapter(game.chapter);
+  // 次の章があれば、「つづきから」はその章のはじめから
+  if (next) writeSave(next, 0);
+  else writeSave();
   els.endDay.textContent = `${chapter().title}　${dayInfo().date}`;
+  els.endTitle.textContent = chapter().endTitle ?? 'おつかれさまでした';
   els.endAruaru.textContent = chapter().aruaru;
+  els.endNote.textContent = chapter().endNote ?? (next ? `つぎは${STORY[next].title}。` : '');
+  if (!next) els.endNote.textContent += ' 準備編は、いま準備中です。';
+  els.btnNext.hidden = !next;
+  if (next) els.btnNext.textContent = `${STORY[next].title}へ`;
+  els.btnNext.dataset.chapter = next ?? '';
   els.hud.hidden = true;
   els.end.hidden = false;
   game.busy = true;
@@ -596,7 +610,20 @@ function refreshTitle() {
   const canContinue = s && !s.cleared?.[s.chapter];
   els.btnContinue.hidden = !canContinue;
   if (canContinue) els.btnContinue.innerHTML = `つづきから<small>${STORY[s.chapter].title}</small>`;
+  // 前の日を終えた日は、タイトルから選んで遊び直せる
+  const open = CHAPTERS.slice(1).filter((id, i) => game.cleared[CHAPTERS[i]]);
+  els.dayPick.hidden = !open.length;
+  els.dayPick.replaceChildren(...open.map((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-ghost';
+    b.dataset.chapter = id;
+    b.textContent = `${STORY[id].title}から`;
+    b.addEventListener('click', () => begin(id, 0, true));
+    return b;
+  }));
 }
+els.btnNext.addEventListener('click', () => { const id = els.btnNext.dataset.chapter; if (id) begin(id, 0, true); });
 els.btnContinue.addEventListener('click', () => { const s = loadSave(); if (s) begin(s.chapter, s.step, true); });
 els.btnDay.addEventListener('click', () => begin('day1', 0, true));
 els.btnTitle.addEventListener('click', () => {
@@ -624,6 +651,8 @@ if (DEBUG) {
     // マス (x, y) の画面上の位置（CSS ピクセル）
     tileToScreen: (x, y) => renderer.tileToScreen(game, x, y),
     teleport(map, x, y) { setMap(map, x, y); },
+    // 屋内のマップの、階段の降り口（確認用）
+    spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },
     goto(step) { startStep(step, { resume: true }); },
     // 目的を満たしたことにして先へ進める（会話は自動で送る）
     async completeStep() {
@@ -631,9 +660,13 @@ if (DEBUG) {
       if (s.goal?.talk) {
         const npc = NPCS.find((n) => n.id === s.goal.talk);
         if (game.map.id !== npc.map) setMap(npc.map, npc.x, npc.y + 1);
-        const p = completeGoal();
-        while (dialog.isOpen()) { dialog.advance(); dialog.advance(); await new Promise((r) => setTimeout(r, 0)); }
-        await p;
+        let settled = false;
+        completeGoal().then(() => { settled = true; });
+        // 終わりのセリフと、次のステップのはじめのセリフを送りきるまで
+        for (let i = 0; i < 1000 && !settled; i++) {
+          if (dialog.isOpen()) { dialog.advance(); dialog.advance(); }
+          await new Promise((r) => setTimeout(r, 0));
+        }
       }
     },
     skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },

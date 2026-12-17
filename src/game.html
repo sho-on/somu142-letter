@@ -50,6 +50,7 @@
       <div class="title-buttons" id="title-buttons">
         <button type="button" class="btn" id="btn-continue" hidden>つづきから</button>
         <button type="button" class="btn" id="btn-day">当日編<small>1日目から</small></button>
+        <div class="day-pick" id="day-pick" hidden></div>
         <button type="button" class="btn btn-ghost" id="btn-prep" disabled>準備編<small>準備中</small></button>
       </div>
       <p class="title-note">紫の法被を着た実行委員になって、<wbr>明大祭の3日間を<wbr>走り回ろう。<br>行きたい場所を<wbr>タップすると<wbr>歩きます。<br><span class="keys">キーボードなら<wbr>矢印キーで<wbr>歩いて、<wbr>Enter で<wbr>話しかけます。</span></p>
@@ -62,11 +63,12 @@
   <section class="end-card" id="end" hidden>
     <div class="end-box">
       <p class="end-day" id="end-day"></p>
-      <h2>おつかれさまでした</h2>
+      <h2 id="end-title">おつかれさまでした</h2>
       <p class="end-aruaru-label">明大祭あるある</p>
       <p class="end-aruaru" id="end-aruaru"></p>
-      <p class="end-note">2日目・3日目と準備編は、<wbr>いま準備中です。</p>
-      <button type="button" class="btn" id="btn-title">タイトルへ</button>
+      <p class="end-note" id="end-note"></p>
+      <button type="button" class="btn" id="btn-next" hidden></button>
+      <button type="button" class="btn btn-ghost" id="btn-title">タイトルへ</button>
     </div>
   </section>
 

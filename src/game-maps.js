@@ -8,7 +8,7 @@
 //   屋内: . 床 / # 壁 / R 教室（中には入れない） / d 教室の扉 / S 階段 / E 出口
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
-const SOLID = new Set(['h', 'n', 't', 'w', 'B', '#', 'R', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O']);
+const SOLID = new Set(['h', 'n', 't', 'w', 'B', '#', 'R', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G']);
 const TRIGGER = new Set(['D', 'S', 'E']);
 
 function finalize(map) {
@@ -103,11 +103,11 @@ function buildOutdoor() {
   const door = (x, y, to, outside) => { dot(x, y, 'D'); links.push({ x, y, to, outside }); };
   door(37, 26, { map: 'ichi1', x: 13, y: 16 }, { x: 37, y: 27 });
   door(8, 27, { map: 'shokudo1', x: 14, y: 4 }, { x: 9, y: 27 });
+  door(13, 17, { map: 'gakkan2_1', x: 7, y: 6 }, { x: 13, y: 18 });
+  door(28, 40, { map: 'media1', x: 14, y: 1 }, { x: 28, y: 39 });
+  door(10, 43, { map: 'ls1', x: 10, y: 1 }, { x: 10, y: 42 });
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
-  closed(13, 17, ['第二学生会館の入口。', '今日はここに用事はなさそうだ。']);
   closed(12, 25, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
-  closed(28, 40, ['メディア棟の入口。', '教室企画でにぎわっている。今は用事がない。']);
-  closed(10, 43, ['和泉ラーニングスクエアの入口。', '中の LS101 では屋内ステージをやっている。']);
   closed(52, 42, ['図書館は明大祭のあいだもしずか。']);
   closed(13, 10, ['体育館。今日は用事がない。']);
 
@@ -297,10 +297,183 @@ const ICHI3 = indoor({
   ],
 });
 
-export const MAPS = Object.fromEntries([buildOutdoor(), SHOKUDO1, SHOKUDO2, ICHI1, ICHI3].map((m) => [m.id, m]));
+// 第一校舎 2F（3F と同じ骨組み。東の棟に診療所）
+const ICHI2 = indoor({
+  id: 'ichi2', name: '第一校舎 2F', building: 'ichi', floor: 2,
+  ascii: `
+    ############################
+    #RRRR...............SRRRRRR#
+    #RRRd................dRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..dRRRRR#
+    #RRRd..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..dRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRd..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRR..OOOOOOOOOOOO..dRRRRR#
+    #RRRR..OOOOOOOOOOOO..RRRRRR#
+    #RRRRS.OOOOOOOOOOOO..RRRRRR#
+    #............S.............#
+    #..........................#
+    #RdRRRdRRRdRRRdRRRdRRRdRRdR#
+    #RRRRRRRRRRRRRRRRRRRRRRRRRR#
+    ############################`,
+  stairs: [
+    { id: 'ne', x: 20, y: 1, spawn: { x: 20, y: 2 } },
+    { id: 'sw', x: 5, y: 12, spawn: { x: 6, y: 12 } },
+    { id: 'c', x: 13, y: 13, spawn: { x: 13, y: 14 } },
+  ],
+  doors: [
+    { x: 4, y: 2, label: 'トーク', msg: ['トークショーの教室。笑い声が聞こえる。'] },
+    { x: 4, y: 5, label: '展示', msg: ['展示企画。'] },
+    { x: 4, y: 8, label: '体験', msg: ['体験企画。'] },
+    { x: 21, y: 2, label: '展示', msg: ['展示企画。'] },
+    { x: 21, y: 4, label: '喫茶', msg: ['喫茶企画。'] },
+    { x: 21, y: 6, label: 'お手洗い', msg: ['お手洗い。'] },
+    { x: 21, y: 10, label: '診療所', msg: ['診療所。具合の悪い人は、ここで休める。'] },
+    { x: 2, y: 15, label: '展示', msg: ['展示企画。'] },
+    { x: 6, y: 15, label: 'ゲーム', msg: ['ゲーム企画。'] },
+    { x: 10, y: 15, label: '展示', msg: ['展示企画。'] },
+    { x: 14, y: 15, label: '体験', msg: ['体験企画。'] },
+    { x: 18, y: 15, label: '展示', msg: ['展示企画。'] },
+    { x: 22, y: 15, label: 'トーク', msg: ['トーク企画。'] },
+    { x: 25, y: 15, label: '喫茶', msg: ['喫茶企画。'] },
+  ],
+});
+
+// 第二学生会館（1F 倉庫・2F 局室。間取りは架空）
+const GAKKAN2_1 = indoor({
+  id: 'gakkan2_1', name: '第二学生会館 1F 倉庫', building: 'gakkan2', floor: 1,
+  ascii: `
+    ################
+    #KKKKK..XXXX..S#
+    #..............#
+    #XX..KKKK..XX..#
+    #XX............#
+    #....XXXX....P.#
+    #..............#
+    #######EE#######`,
+  stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }],
+  links: [
+    { x: 7, y: 7, to: { map: 'outdoor', x: 13, y: 18 } },
+    { x: 8, y: 7, to: { map: 'outdoor', x: 13, y: 18 } },
+  ],
+  props: [
+    { type: 'note', x: 1, y: 1, w: 5, msg: ['ラックに備品がぎっしり。', 'コーン、ロープ、ブルーシート、拡声器。'] },
+    { type: 'note', x: 5, y: 3, w: 4, msg: ['予備のテントのポールと重り。'] },
+    { type: 'note', x: 8, y: 1, w: 4, msg: ['段ボールに「ガムテ」「養生」「軍手」と書いてある。'] },
+  ],
+});
+
+const GAKKAN2_2 = indoor({
+  id: 'gakkan2_2', name: '第二学生会館 2F 局室', building: 'gakkan2', floor: 2,
+  ascii: `
+    ################
+    #S...WWWW...KKK#
+    #..............#
+    #..TTTT..TTTT..#
+    #..............#
+    #..TTTT..TTTT..#
+    #..............#
+    #XX..........P.#
+    ################`,
+  stairs: [{ x: 1, y: 1, spawn: { x: 1, y: 2 } }],
+  props: [
+    { type: 'note', x: 5, y: 1, w: 4, label: 'ホワイトボード', msg: ['局ごとの今日の動きが、びっしり書いてある。'] },
+    { type: 'note', x: 12, y: 1, w: 3, msg: ['延長コードとドラムリールの棚。', '貸し出し表に名前を書いてから持っていく決まり。'] },
+    { type: 'note', x: 1, y: 7, w: 2, msg: ['差し入れのお菓子の箱。', '「ご自由にどうぞ」と書いてある。'] },
+  ],
+});
+
+// 和泉ラーニングスクエア 1F（大教室 LS101 が屋内ステージ）
+const LS1 = indoor({
+  id: 'ls1', name: 'ラーニングスクエア 1F', building: 'ls', floor: 1,
+  ascii: `
+    ##########EE##########
+    #...................S#
+    #....................#
+    #####..########..#####
+    #....................#
+    #.TTTTTTT....TTTTTTT.#
+    #....................#
+    #.TTTTTTT....TTTTTTT.#
+    #....................#
+    #.TTTTTTT....TTTTTTT.#
+    #....................#
+    #GGGGGGGGGGGGGGGGGGGG#
+    #GGGGGGGGGGGGGGGGGGGG#
+    ######################`,
+  stairs: [{ x: 20, y: 1, spawn: { x: 19, y: 1 } }],
+  links: [
+    { x: 10, y: 0, to: { map: 'outdoor', x: 10, y: 42 } },
+    { x: 11, y: 0, to: { map: 'outdoor', x: 10, y: 42 } },
+  ],
+  props: [
+    { type: 'note', x: 1, y: 12, w: 20, h: 1, label: 'LS101 ステージ', msg: ['LS101 のステージ。照明がまぶしい。'] },
+  ],
+});
+
+// メディア棟（東西に長い廊下）
+const MEDIA1 = indoor({
+  id: 'media1', name: 'メディア棟 1F', building: 'media', floor: 1,
+  ascii: `
+    ##############EE##############
+    #...........................S#
+    #............................#
+    #RRdRRRRdRRRRRRRRRdRRRRdRRRRR#
+    #RRRRRRRRRRRRRRRRRRRRRRRRRRRR#
+    ##############################`,
+  stairs: [{ x: 28, y: 1, spawn: { x: 27, y: 1 } }],
+  links: [
+    { x: 14, y: 0, to: { map: 'outdoor', x: 28, y: 39 } },
+    { x: 15, y: 0, to: { map: 'outdoor', x: 28, y: 39 } },
+  ],
+  doors: [
+    { x: 3, y: 3, label: '展示', msg: ['展示企画。'] },
+    { x: 8, y: 3, label: '体験', msg: ['体験企画。'] },
+    { x: 18, y: 3, label: '休憩室', msg: ['休憩室。'] },
+    { x: 23, y: 3, label: 'お手洗い', msg: ['お手洗い。'] },
+  ],
+});
+
+const MEDIA5 = indoor({
+  id: 'media5', name: 'メディア棟 5F', building: 'media', floor: 5,
+  ascii: `
+    ##############################
+    #RRRRRRRRRRRAbAAbARRRRRRRRRRR#
+    #RRRRRRRRRRRPAAAAARRRRRRRRRRR#
+    #RRdRRRRdRRRAAAAAARRRdRRRRdRR#
+    #...........................S#
+    #............................#
+    #RRdRRRRdRRRRdRRRRdRRRRdRRRRR#
+    #RRRRRRRRRRRRRRRRRRRRRRRRRRRR#
+    #RRRRRRRRRRRRRRRRRRRRRRRRRRRR#
+    ##############################`,
+  stairs: [{ x: 28, y: 4, spawn: { x: 27, y: 4 } }],
+  doors: [
+    { x: 3, y: 3, label: '展示', msg: ['展示企画。'] },
+    { x: 8, y: 3, label: '体験', msg: ['体験企画。'] },
+    { x: 21, y: 3, label: '喫茶', msg: ['喫茶企画。'] },
+    { x: 26, y: 3, label: '展示', msg: ['展示企画。'] },
+    { x: 3, y: 6, label: 'ゲーム', msg: ['ゲーム企画。'] },
+    { x: 8, y: 6, label: '展示', msg: ['写真の展示企画。壁いっぱいにパネルが並ぶ。'] },
+    { x: 13, y: 6, label: '体験', msg: ['体験企画。'] },
+    { x: 18, y: 6, label: 'トーク', msg: ['トーク企画。'] },
+    { x: 23, y: 6, label: '展示', msg: ['展示企画。'] },
+  ],
+  props: [
+    { type: 'note', x: 12, y: 1, w: 1, label: 'ラウンジ', msg: ['ラウンジ。窓からキャンパスが見下ろせる。'] },
+  ],
+});
+
+export const MAPS = Object.fromEntries([buildOutdoor(), SHOKUDO1, SHOKUDO2, ICHI1, ICHI2, ICHI3, GAKKAN2_1, GAKKAN2_2, LS1, MEDIA1, MEDIA5].map((m) => [m.id, m]));
 
 // 建物の階（まだ作っていない階は「用事がない」と表示する）
 export const BUILDING_FLOORS = {
   shokudo: { name: '食堂', floors: [1, 2] },
   ichi: { name: '第一校舎', floors: [1, 2, 3, 4] },
+  gakkan2: { name: '第二学生会館', floors: [1, 2] },
+  ls: { name: 'ラーニングスクエア', floors: [1, 2, 3, 4, 5, 6] },
+  media: { name: 'メディア棟', floors: [1, 2, 3, 4, 5, 6] },
 };

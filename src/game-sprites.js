@@ -74,6 +74,13 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       break;
     }
     // 屋内
+    case 'G': { // 屋内ステージの床（板張り）
+      px('#9a7352', 0, 0, T, T);
+      px('#86613f', 0, 5, T, 1); px('#86613f', 0, 11, T, 1);
+      px('#b08a64', Math.floor(r() * 10), 2, 5, 1);
+      if (r() < .2) px('#f3b6c2', Math.floor(r() * 12) + 2, 8, 2, 1); // バミリ
+      break;
+    }
     case 'A': { // 吹き抜けの底のホール（1F）。天窓の光でほかの床より明るい
       px('#faf5ec', 0, 0, T, T);
       px('#efe7d8', 0, 15, T, 1); px('#efe7d8', 15, 0, 1, T);
