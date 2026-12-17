@@ -81,9 +81,15 @@ await readDialog();
 let s = await state();
 check(s.map === 'shokudo2' && !s.dialog, `控室から始まる（${s.map}）`);
 await shot('03-room');
+{
+  const hudBottom = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().bottom);
+  const top = await page.evaluate(() => window.__game.tileToScreen(0, 0));
+  check(top.y - 8 > hudBottom - 16, `屋内の部屋が上の表示に隠れない（部屋の上端 ${Math.round(top.y - 8)} / 表示の下端 ${Math.round(hudBottom)}）`);
+}
 
 // 階段をタップ → 1F を選ぶ
 s = await tapTile(1, 1);
+check((await state()).tapFx, 'タップした場所に手ごたえ（輪）が出る');
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '階段に乗ると行き先の階のメニューが出る');
 await shot('04-floors');

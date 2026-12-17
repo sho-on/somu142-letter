@@ -68,6 +68,7 @@ const game = {
   busy: false, // 会話・暗転・メニュー中は歩かない
   pending: null, // 歩き終わったら行う操作
   target: null, // 案内の矢印が指す先 { x, y }
+  tapFx: null, // タップした場所の輪 { x, y, ok, t0 }
   routeText: '',
   hidePlayer: false, // タイトルの後ろでは主人公を描かない
 };
@@ -280,7 +281,7 @@ function updateGuide() {
     else if (next.outdoor) game.routeText = '→ 外へ出よう';
     else game.routeText = `→ ${BUILDING_FLOORS[next.building]?.name ?? next.name}に入ろう`;
   } else if (goalNpc.map === game.map.id) {
-    game.target = { x: goalNpc.x, y: goalNpc.y, npc: true };
+    game.target = { x: goalNpc.x, y: goalNpc.y, npc: true, id: goalNpc.id };
   }
   els.route.textContent = game.routeText;
 }
@@ -349,10 +350,15 @@ function walkTo(tx, ty, then = null) {
     const near = nearestReachable(map, p.x, p.y, tx, ty);
     path = near && findPath(map, p.x, p.y, near[0], near[1]);
   }
-  if (!path) return false;
+  if (!path) return null;
   p.path = path;
   game.pending = then;
-  return true;
+  return path.at(-1) ?? [p.x, p.y];
+}
+
+// タップの手ごたえ（輪）を出す。描くのは game-render.js
+function tapFeedback(x, y, ok) {
+  game.tapFx = { x, y, ok, t0: elapsed };
 }
 
 function approach(tx, ty, then) {
@@ -369,17 +375,19 @@ function handleTap(clientX, clientY) {
   if (game.busy || !game.started) return;
   const [x, y, fy] = renderer.screenToTile(game, clientX, clientY);
   const a = npcAt(x, y, fy);
-  if (a) { approach(a.x, a.y, () => interactNpc(a)); return; }
+  if (a) { tapFeedback(a.x, a.y, approach(a.x, a.y, () => interactNpc(a))); return; }
   const o = objectAt(x, y);
   if (o) {
     // 置き物の一番近いマスに寄る
     const p = game.player;
     const cx = Math.max(o.x, Math.min(p.x, o.x + (o.w ?? 1) - 1));
     const cy = Math.max(o.y, Math.min(p.y, o.y + (o.h ?? 1) - 1));
-    approach(cx, cy, () => interactObject(o));
+    tapFeedback(cx, cy, approach(cx, cy, () => interactObject(o)));
     return;
   }
-  walkTo(x, y);
+  const dest = walkTo(x, y);
+  if (dest) tapFeedback(dest[0], dest[1], true);
+  else tapFeedback(x, y, false);
 }
 
 els.view.addEventListener('pointerdown', (e) => {
@@ -608,6 +616,7 @@ if (DEBUG) {
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden,
       follower: game.follower ? [game.follower.x, game.follower.y] : null,
       target: game.target,
+      tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),
     // マス (x, y) の画面上の位置（CSS ピクセル）
     tileToScreen: (x, y) => renderer.tileToScreen(game, x, y),

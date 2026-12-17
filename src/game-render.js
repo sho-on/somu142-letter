@@ -36,13 +36,25 @@ export function createRenderer(canvas, { hud }) {
     out.imageSmoothingEnabled = false;
   }
 
+  // 上の表示（目的・時刻）の下端。ゲームの内部の座標で
+  function hudBottom() {
+    if (hud.hidden) return 0;
+    return Math.max(0, ((hud.getBoundingClientRect().bottom - 8) * view.dpr) / view.scale);
+  }
+
   function camera(scene) {
     const { player: p, map } = scene;
     const mw = map.w * T, mh = map.h * T;
     let cx = p.px + T / 2 - view.W / 2;
     let cy = p.py + T / 2 - view.H / 2;
     cx = mw <= view.W ? (mw - view.W) / 2 : Math.max(0, Math.min(mw - view.W, cx));
-    cy = mh <= view.H ? (mh - view.H) / 2 : Math.max(0, Math.min(mh - view.H, cy));
+    if (mh <= view.H) {
+      // 画面に収まる部屋は、上の表示の下の空いているところのまん中に置く
+      const top = Math.min(hudBottom(), view.H - mh);
+      cy = -(top + (view.H - top - mh) / 2);
+    } else {
+      cy = Math.max(0, Math.min(mh - view.H, cy));
+    }
     return [Math.round(cx), Math.round(cy)];
   }
 
@@ -74,9 +86,15 @@ export function createRenderer(canvas, { hud }) {
     if (!map) return;
     const ctx = bctx;
     const [cx, cy] = camera(scene);
-    ctx.fillStyle = map.outdoor ? '#a9d9a0' : '#2f2a3a';
-    ctx.fillRect(0, 0, view.W, view.H);
-    ctx.drawImage(scene.layer, -cx, -cy);
+    if (map.outdoor) {
+      ctx.fillStyle = '#a9d9a0';
+      ctx.fillRect(0, 0, view.W, view.H);
+      ctx.drawImage(scene.layer, -cx, -cy);
+    } else {
+      drawRoomFrame(ctx, map, cx, cy);
+      ctx.drawImage(scene.layer, -cx, -cy);
+    }
+    drawTapFx(ctx, scene, cx, cy, elapsed);
 
     // 奥（上）から順に描く
     const items = [];
@@ -91,14 +109,21 @@ export function createRenderer(canvas, { hud }) {
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
 
-    // 案内: 目的の人の頭上に印
+    // 案内: 目的の人には「！」、話の登場人物には「…」、扉などには三角
     const tg = scene.target;
-    if (tg && !scene.busy) {
+    if (!scene.busy) {
       const bob = Math.round(Math.sin(elapsed / 200) * 2);
-      const sx = tg.x * T - cx + T / 2, sy = tg.y * T - cy - (tg.npc ? 14 : 2) + bob;
-      ctx.fillStyle = '#f3b6c2';
-      ctx.beginPath(); ctx.moveTo(sx - 5, sy - 6); ctx.lineTo(sx + 5, sy - 6); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#7b5aa6'; ctx.fillRect(sx - 1, sy - 5, 2, 2);
+      for (const a of scene.npcs) {
+        if (!a.story) continue;
+        const goal = tg?.npc && tg.id === a.id;
+        drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2 + (goal ? bob : 0), goal);
+      }
+      if (tg && !tg.npc) {
+        const sx = tg.x * T - cx + T / 2, sy = tg.y * T - cy - 2 + bob;
+        ctx.fillStyle = '#f3b6c2';
+        ctx.beginPath(); ctx.moveTo(sx - 5, sy - 6); ctx.lineTo(sx + 5, sy - 6); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7b5aa6'; ctx.fillRect(sx - 1, sy - 5, 2, 2);
+      }
     }
 
     const tint = skyTint(scene.clock);
@@ -109,10 +134,79 @@ export function createRenderer(canvas, { hud }) {
     drawArrow(scene, cx, cy, elapsed);
   }
 
+  // 屋内: 部屋のまわりを建物の壁の色と薄い格子で埋め、部屋に影と枠をつける
+  function drawRoomFrame(ctx, map, cx, cy) {
+    ctx.fillStyle = '#4a4358';
+    ctx.fillRect(0, 0, view.W, view.H);
+    ctx.fillStyle = '#524a62';
+    const ox = ((-cx % T) + T) % T, oy = ((-cy % T) + T) % T;
+    for (let x = ox; x < view.W; x += T) ctx.fillRect(x, 0, 1, view.H);
+    for (let y = oy; y < view.H; y += T) ctx.fillRect(0, y, view.W, 1);
+    const mw = map.w * T, mh = map.h * T;
+    ctx.fillStyle = 'rgba(20, 16, 28, .45)';
+    ctx.fillRect(-cx + 3, -cy + 3, mw, mh);
+    ctx.fillStyle = '#2f2a3a';
+    ctx.fillRect(-cx - 1, -cy - 1, mw + 2, mh + 2);
+  }
+
+  // 話しかけられる人の頭上の吹き出し。goal なら白地に紫の「！」、そうでなければ小さな「…」
+  function drawBubble(ctx, sx, sy, goal) {
+    const w = 9, h = goal ? 10 : 6;
+    const x = sx - Math.floor(w / 2), y = sy - h - 3;
+    ctx.fillStyle = '#7b5aa6';
+    ctx.fillRect(x - 1, y, w + 2, h);
+    ctx.fillRect(x, y - 1, w, h + 2);
+    ctx.fillStyle = goal ? '#fffdf8' : '#efeaf6';
+    ctx.fillRect(x, y, w, h);
+    // しっぽ
+    ctx.fillStyle = '#7b5aa6';
+    ctx.fillRect(sx - 1, y + h, 3, 1);
+    ctx.fillRect(sx, y + h + 1, 1, 2);
+    ctx.fillStyle = goal ? '#fffdf8' : '#efeaf6';
+    ctx.fillRect(sx, y + h, 1, 1);
+    ctx.fillStyle = '#7b5aa6';
+    if (goal) {
+      ctx.fillRect(sx, y + 2, 1, 4);
+      ctx.fillRect(sx - 1, y + 2, 1, 4);
+      ctx.fillRect(sx - 1, y + 7, 2, 1);
+    } else {
+      for (const dx of [-3, 0, 3]) ctx.fillRect(sx + dx - 1, y + 3, 2, 1);
+    }
+  }
+
+  // タップした場所に広がる輪と、歩いている間の行き先の印
+  const TAP_FX_MS = 350;
+  function drawTapFx(ctx, scene, cx, cy, elapsed) {
+    const p = scene.player;
+    const dest = p?.path?.at(-1);
+    if (dest && !scene.hidePlayer) {
+      const dx = dest[0] * T + T / 2 - cx, dy = dest[1] * T + T / 2 - cy;
+      ctx.fillStyle = 'rgba(123, 90, 166, .55)';
+      ctx.beginPath(); ctx.moveTo(dx, dy - 4); ctx.lineTo(dx + 6, dy); ctx.lineTo(dx, dy + 4); ctx.lineTo(dx - 6, dy); ctx.closePath(); ctx.fill();
+    }
+    const fx = scene.tapFx;
+    if (!fx) return;
+    const t = (elapsed - fx.t0) / TAP_FX_MS;
+    if (t < 0 || t > 1) return;
+    const x = fx.x * T + T / 2 - cx, y = fx.y * T + T / 2 - cy;
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    ctx.strokeStyle = fx.ok ? '#e98ea4' : '#8a8494';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3 + t * 7, 2 + t * 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!fx.ok) {
+      ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 文字はゲーム内の小さな解像度ではつぶれるので、拡大したあとに端末の解像度で描く
-  function label(text, ix, iy, { bg = 'rgba(255,253,248,.92)', fg = '#3b3b44', size = 5.6, bold = true, border = null } = {}) {
+  // min は CSS ピクセルでの最小の文字の大きさ（拡大率が小さい端末でも読めるように）
+  function label(text, ix, iy, { bg = 'rgba(255,253,248,.92)', fg = '#3b3b44', size = 5.6, min = 11, bold = true, border = null } = {}) {
     const s = view.scale;
-    const fs = Math.round(size * s);
+    const fs = Math.round(Math.max(size * s, min * view.dpr));
     out.font = `${bold ? 700 : 500} ${fs}px ${LABEL_FONT}`;
     const w = out.measureText(text).width + fs * 0.9;
     const h = fs * 1.5;
@@ -134,15 +228,15 @@ export function createRenderer(canvas, { hud }) {
     const { map } = scene;
     const m = toMin(scene.clock);
     for (const b of map.buildings) {
-      if (b.name) label(b.name, b.x * T + (b.w * T) / 2 - cx, b.y * T + Math.min(b.h * T * 0.45, 30) - cy, { bg: 'rgba(47,125,111,.88)', fg: '#fff' });
+      if (b.name) label(b.name, b.x * T + (b.w * T) / 2 - cx, b.y * T + Math.min(b.h * T * 0.45, 30) - cy, { bg: 'rgba(47,125,111,.9)', fg: '#fff', min: 12 });
     }
     for (const o of map.objects) {
       const ox = o.x * T + ((o.w ?? 1) * T) / 2 - cx;
       const oy = o.y * T - cy;
       switch (o.type) {
         case 'tent': label(o.label, ox, oy + 4, { size: 4.6 }); break;
-        case 'honbu': label('本部', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff' }); break;
-        case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, border: '#7b5aa6' }); break;
+        case 'honbu': label('本部', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 12 }); break;
+        case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, min: 13, border: '#7b5aa6' }); break;
         case 'fountain-sign': label('創造の泉', ox, oy + 2, { size: 4.4, bold: false }); break;
         case 'room-door': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: '#fffdf8', border: '#beaecc' }); break;
         case 'counter-sign': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: 'rgba(47,125,111,.9)', fg: '#fff' }); break;
@@ -150,7 +244,7 @@ export function createRenderer(canvas, { hud }) {
         case 'stage': {
           const { now, next } = stageStatus(day, o.id, m);
           const text = now ? `♪ ${now.title}` : next ? `次 ${next.start} ${next.title}` : '本日終了';
-          label(o.name, ox, oy - 6, { size: 4.6, bg: 'rgba(47,42,58,.88)', fg: '#fff' });
+          label(o.name, ox, oy - 8, { size: 4.6, min: 12, bg: 'rgba(47,42,58,.88)', fg: '#fff' });
           label(text, ox, oy + 4, { size: 4.6, bg: now ? '#f3b6c2' : '#fffdf8', border: '#7b5aa6' });
           break;
         }
@@ -166,7 +260,7 @@ export function createRenderer(canvas, { hud }) {
     const tx = tg.x * T + T / 2 - cx, ty = tg.y * T + T / 2 - cy;
     const margin = 14;
     // 上の表示（目的・時刻）にかからないように
-    const top = Math.max(margin, ((hud.getBoundingClientRect().bottom - 8) * view.dpr) / view.scale);
+    const top = Math.max(margin, hudBottom());
     if (tx > margin && tx < view.W - margin && ty > top && ty < view.H - margin) return;
     const px = scene.player.px + T / 2 - cx, py = scene.player.py + T / 2 - cy;
     const dx = tx - px, dy = ty - py;
