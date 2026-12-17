@@ -80,8 +80,20 @@ for (const [n, l] of config.letters.entries()) {
     const t = await page.$eval('#lb-img', (i) => i.style.transform);
     check(/scale\(2\.5\)/.test(t), `ダブルタップで拡大する (${t})`);
     await shot('09-lightbox');
+    // 大きく引っぱっても画像の端が画面の内側に入らない（画面外へ逃げない）
+    await page.mouse.move(200, 300);
+    await page.mouse.down();
+    await page.mouse.move(1200, 1600, { steps: 8 });
+    await page.mouse.up();
+    const edge = await page.evaluate(() => {
+      const r = document.querySelector('#lb-img').getBoundingClientRect();
+      const s = document.querySelector('#lb-stage').getBoundingClientRect();
+      return { left: r.left - s.left, top: r.top - s.top };
+    });
+    check(edge.left <= 0.5 && edge.top <= 0.5, `拡大中に引っぱっても画像が画面外へ逃げない ${JSON.stringify(edge)}`);
     await page.click('#lb-close');
     check(await page.$eval('#lightbox', (e) => e.hidden), '拡大表示を閉じられる');
+    check(await page.evaluate(() => document.activeElement?.matches('.page button')), '閉じると元の画像にフォーカスが戻る');
   }
 }
 
@@ -95,6 +107,15 @@ await lp.waitForSelector('#envelope.ready', { timeout: 15000 });
 await lp.click('#seal');
 await lp.waitForSelector('#letter:not([hidden])');
 check(await lp.isVisible('#line-tip'), 'LINE内ブラウザでは「ブラウザで開き直す」案内が出る');
+
+// サーバーエラー（5xx）は「パスワード違い」ではなく「読み込み失敗」と表示する
+const ep = await ctx.newPage();
+await ep.route('**/data/*.bin', (route) => route.fulfill({ status: 503, body: 'unavailable' }));
+await ep.goto(url);
+await ep.fill('#pw', config.letters[0].password);
+await ep.click('#open-btn');
+await ep.waitForFunction(() => document.querySelector('#error').textContent.length > 0);
+check((await ep.textContent('#error')).includes('読み込みに失敗'), 'サーバーエラー時は「読み込みに失敗しました」と表示する');
 
 check(errors.length === 0, `ページのJSエラーなし ${errors.join(' / ')}`);
 await browser.close();

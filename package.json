@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node build.mjs input dist",
+    "build:sample": "node build.mjs input.sample dist",
+    "e2e": "node scripts/e2e.mjs",
+    "deploy": "scripts/deploy.sh input",
+    "deploy:sample": "scripts/deploy.sh input.sample"
   },
   "keywords": [],
   "author": "",
@@ -14,5 +18,6 @@
   },
   "devDependencies": {
     "vercel": "^50.1.6"
-  }
+  },
+  "private": true
 }

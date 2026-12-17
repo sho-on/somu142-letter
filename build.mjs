@@ -48,8 +48,43 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// 日本語を文節（自立語＋後ろに続くひらがな・記号）に区切り、文節の間にだけ <wbr> を入れる。
+// CSS の word-break: keep-all と組み合わせ、「メッセ／ージ」のような単語途中の改行を防ぐ。
+const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+const STARTS_PHRASE = /^[\p{Script=Han}\p{Script=Katakana}ーA-Za-z0-9０-９Ａ-Ｚａ-ｚ「『（(【〈《]/u;
+const NO_BREAK_BEFORE = /^[、。，．・：；？！ー」』）)】〉》…]/u;
+
+const ENDS_WITH_OPEN = /[「『（(【〈《]$/u;
+const ENDS_WITH_PUNCT = /[、。，．！？!?]$/u;
+const COMPOUND = /[\p{Script=Han}\p{Script=Katakana}ー]$/u; // 「総務」+「局」、「テスト」+「用」は1語として扱う
+
+function startsNewPhrase(prev, segment) {
+  if (prev === undefined) return true;
+  if (NO_BREAK_BEFORE.test(segment) || ENDS_WITH_OPEN.test(prev)) return false;
+  if (ENDS_WITH_PUNCT.test(prev)) return true; // 読点・句点の後は区切ってよい
+  if (COMPOUND.test(prev) && /^\p{Script=Han}/u.test(segment)) return false;
+  if (/[\p{Script=Katakana}ー]$/u.test(prev) && /^\p{Script=Katakana}/u.test(segment)) return false; // 「スマ」+「ホ」
+  return STARTS_PHRASE.test(segment);
+}
+
+function toPhrases(text) {
+  const phrases = [];
+  for (const { segment } of segmenter.segment(text)) {
+    const last = phrases.length - 1;
+    if (startsNewPhrase(phrases[last], segment)) phrases.push(segment);
+    else phrases[last] += segment;
+  }
+  return phrases;
+}
+
+function phraseHtml(text) {
+  return toPhrases(text).map(escapeHtml).join('<wbr>');
+}
+
 function commonToHtml(md) {
-  return md.trim().split(/\n\s*\n/).map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('\n          ');
+  return md.trim().split(/\n\s*\n/)
+    .map((p) => `<p>${p.trim().split('\n').map(phraseHtml).join('<br>')}</p>`)
+    .join('\n          ');
 }
 
 function formatCloseDate(iso) {
@@ -123,21 +158,28 @@ async function main() {
     ],
   }, null, 2));
 
-  // ---- 自己チェック: 宛名やパスワードの平文が dist に漏れていないか ----
-  const secrets = config.letters.flatMap((l) => [l.password, normalizePassword(l.password), l.to.replace(/(さん)?へ$/, '')]).filter((s) => s.length >= 2);
+  // ---- 自己チェック: 秘密の平文が漏れていたらビルドを失敗させる ----
+  // パスワードはどのファイルにも出てはいけない。
+  // 宛名は共通メッセージに名前が出ることがあり得るので、暗号化データ（data/）の中だけを調べる。
+  const passwords = config.letters.flatMap((l) => [l.password, normalizePassword(l.password)]);
+  const names = config.letters.map((l) => l.to.replace(/(さん)?へ$/, '')).filter((s) => [...s].length >= 2);
   const leaks = [];
-  async function scan(dir) {
+  async function scan(dir, secrets) {
     for (const e of await readdir(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) { await scan(p); continue; }
+      if (e.isDirectory()) { await scan(p, secrets); continue; }
       const buf = await readFile(p);
       for (const s of secrets) if (buf.includes(Buffer.from(s))) leaks.push(`${path.relative(OUT, p)} に「${s}」`);
     }
   }
-  await scan(OUT);
-  // 2年生宛ての「2年生の皆さん」などは共通メッセージに出てもおかしくないので警告に留める
-  if (leaks.length) console.warn('⚠ 平文が見つかりました（共通メッセージ内の言葉なら問題ありません）:\n- ' + leaks.join('\n- '));
-  else console.log('✓ dist に宛名・パスワードの平文はありません');
+  await scan(OUT, passwords);
+  await scan(path.join(OUT, 'data'), names);
+  if (leaks.length) {
+    console.error('✗ 平文の秘密が見つかりました。dist を公開しないでください:\n- ' + leaks.join('\n- '));
+    await rm(OUT, { recursive: true, force: true });
+    process.exit(1);
+  }
+  console.log('✓ パスワード・宛名の平文はありません');
   console.log(`完了: ${OUT}`);
 }
 

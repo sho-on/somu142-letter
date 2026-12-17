@@ -45,7 +45,8 @@
   async function unlock(password) {
     const { id, keyBytes } = await derive(password);
     const res = await fetch(`data/${id}.bin`, { cache: 'no-store' });
-    if (!res.ok) return null;
+    if (res.status === 404) return null; // その ID の手紙がない＝パスワード違い
+    if (!res.ok) throw new Error(`HTTP ${res.status}`); // 通信・サーバー側の問題
     const buf = new Uint8Array(await res.arrayBuffer());
     const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
     const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)));
@@ -97,16 +98,18 @@
 
   // ---------- 開封演出（封蝋タップ → 蓋が開く → 便箋が出る） ----------
   let opening = false;
-  let skipOpening = null;
   els.seal.addEventListener('click', async () => {
     if (!opened || opening) return;
     opening = true;
     els.hint.textContent = '';
     const env = els.envelope;
-    const skip = new Promise((r) => { skipOpening = r; });
+
+    // 演出中はどこをタップしてもスキップ（演出が終わったらリスナーを外す）
+    const ac = new AbortController();
+    const skip = new Promise((resolve) => {
+      setTimeout(() => document.addEventListener('pointerdown', resolve, { once: true, signal: ac.signal }), 0);
+    });
     const step = (ms) => Promise.race([wait(ms), skip]);
-    // 演出中はどこをタップしてもスキップ
-    setTimeout(() => document.addEventListener('pointerdown', () => skipOpening(), { once: true }), 0);
 
     els.top.classList.add('focus');
     env.classList.remove('ready');
@@ -114,6 +117,7 @@
     await step(520);
     env.classList.add('flap-back');
     await step(900);
+    ac.abort();
     showLetter();
   });
 
@@ -144,6 +148,7 @@
     els.top.hidden = true;
     els.letter.hidden = false;
     window.scrollTo(0, 0);
+    els.to.focus({ preventScroll: true }); // 読み上げ・キーボード操作の起点を手紙の見出しへ
   }
 
   els.back.addEventListener('click', () => location.reload());
@@ -176,26 +181,54 @@
   let pinchStart = null;
   let lastTap = 0;
 
-  function applyZoom() {
-    els.lbImg.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.scale})`;
-    els.lb.classList.toggle('zoomed', z.scale > 1);
-  }
-  function resetZoom() { z.scale = 1; z.x = 0; z.y = 0; applyZoom(); }
+  const MIN_SCALE = 1;
+  const MAX_SCALE = 5;
+  const DOUBLE_TAP_SCALE = 2.5;
+  const DOUBLE_TAP_MS = 300;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  let returnFocusTo = null;
 
-  // 画像の左上を原点とした座標系で、点 (px, py) を中心に拡大率を変える
+  // 変形前（scale=1, 移動なし）の画像の位置と大きさ。transform-origin は左上。
+  // offset* は transform の影響を受けないので、z を書き換えた直後でも正しい値になる。
+  function baseRect() {
+    const img = els.lbImg;
+    const lb = els.lb.getBoundingClientRect(); // offsetParent は fixed の .lightbox
+    return { left: lb.left + img.offsetLeft, top: lb.top + img.offsetTop, width: img.offsetWidth, height: img.offsetHeight };
+  }
+
+  // 画像が画面外へ逃げないように移動量を制限する。
+  // 画面より大きいときは端が画面の内側に入らない範囲、小さいときは画面の内側に収まる範囲。
+  function clampPan() {
+    const st = els.lbStage.getBoundingClientRect();
+    const b = baseRect();
+    const w = b.width * z.scale, h = b.height * z.scale;
+    const xA = st.left - b.left, xB = st.right - w - b.left;
+    const yA = st.top - b.top, yB = st.bottom - h - b.top;
+    z.x = clamp(z.x, Math.min(xA, xB), Math.max(xA, xB));
+    z.y = clamp(z.y, Math.min(yA, yB), Math.max(yA, yB));
+  }
+
+  function applyZoom() {
+    if (z.scale === MIN_SCALE) { z.x = 0; z.y = 0; } else clampPan();
+    els.lbImg.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.scale})`;
+    els.lb.classList.toggle('zoomed', z.scale > MIN_SCALE);
+  }
+  function resetZoom() { z.scale = MIN_SCALE; applyZoom(); }
+
+  // 画面上の点 (px, py) が指す画像上の位置を固定したまま、拡大率を変える
   function zoomAt(newScale, px, py) {
-    newScale = Math.min(5, Math.max(1, newScale));
-    const r = els.lbImg.getBoundingClientRect();
-    const ox = px - (r.left - z.x), oy = py - (r.top - z.y); // 変形前の画像左上からの位置
-    z.x = z.x - (ox - z.x) * (newScale / z.scale - 1);
-    z.y = z.y - (oy - z.y) * (newScale / z.scale - 1);
+    newScale = clamp(newScale, MIN_SCALE, MAX_SCALE);
+    const b = baseRect();
+    const ox = px - b.left, oy = py - b.top;
+    z.x = ox - (ox - z.x) * (newScale / z.scale);
+    z.y = oy - (oy - z.y) * (newScale / z.scale);
     z.scale = newScale;
-    if (z.scale === 1) { z.x = 0; z.y = 0; }
     applyZoom();
   }
 
   function openLightbox(i) {
     lbIndex = i;
+    returnFocusTo = document.activeElement;
     els.lbImg.src = opened.urls[i];
     els.lbImg.alt = `手紙 ${i + 1}枚目`;
     resetZoom();
@@ -207,6 +240,8 @@
     els.lb.hidden = true;
     document.body.style.overflow = '';
     pointers.clear();
+    pinchStart = null;
+    returnFocusTo?.focus();
   }
   els.lbClose.addEventListener('click', closeLightbox);
   els.lbSave.addEventListener('click', () => save([opened.files[lbIndex]]));
@@ -220,7 +255,10 @@
       pinchStart = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale: z.scale };
     } else if (pointers.size === 1) {
       const now = Date.now();
-      if (now - lastTap < 300) { zoomAt(z.scale > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; }
+      if (now - lastTap < DOUBLE_TAP_MS) {
+        zoomAt(z.scale > MIN_SCALE ? MIN_SCALE : DOUBLE_TAP_SCALE, e.clientX, e.clientY);
+        lastTap = 0;
+      }
       else lastTap = now;
     }
   });
@@ -232,7 +270,7 @@
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       zoomAt(pinchStart.scale * dist / pinchStart.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
-    } else if (pointers.size === 1 && z.scale > 1) {
+    } else if (pointers.size === 1 && z.scale > MIN_SCALE) {
       z.x += e.clientX - prev.x;
       z.y += e.clientY - prev.y;
       applyZoom();

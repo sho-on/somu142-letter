@@ -21,12 +21,12 @@ input/
 npm install
 node build.mjs input dist                 # 本番素材でビルド（テストは input.sample）
 node scripts/e2e.mjs http://localhost:8142/ shots input   # スマホ相当で動作確認（要ローカルサーバー）
-cd dist && npx vercel deploy --prod --yes  # 公開（dist/.vercel/project.json が必要）
+npm run deploy                             # ビルド→本番公開（テスト素材なら npm run deploy:sample）
 ```
 
 - ビルドのたびに salt が変わり、データのファイル名も変わる
 - パスワードが8文字未満・重複のときはビルドが止まる
-- ビルド後、dist に宛名やパスワードの平文が含まれていないかを自動で確認する
+- ビルド後、パスワード・宛名の平文が含まれていないかを確認し、見つかったらビルドを失敗させる（公開もされない）
 
 ## 閉じるとき
 
