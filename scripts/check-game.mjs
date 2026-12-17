@@ -6,7 +6,8 @@
 //   - タイムテーブルの時刻が会場ごとに重なっていない
 import { MAPS, BUILDING_FLOORS } from '../src/game-maps.js';
 import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
-import { STORY, NPCS, LOOKS } from '../src/game-story.js';
+import { STORY, NPCS, LOOKS, isNpcVisible } from '../src/game-story.js';
+import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 
 let ok = true;
@@ -49,8 +50,19 @@ for (const n of NPCS) {
   check(LOOKS[n.look], `${n.id} の見た目 ${n.look} がない`);
   pass();
 }
+// 見える期間（visible.from / until）が実在するステップを指している
+for (const n of NPCS) {
+  for (const [id, ch] of Object.entries(STORY)) {
+    let err = null;
+    try { isNpcVisible(n, ch, 0); } catch (e) { err = e; }
+    check(!err, `${n.id} の visible が ${id} に無いステップを指している: ${err?.message}`);
+  }
+  pass();
+}
 for (const [id, ch] of Object.entries(STORY)) {
   const steps = ch.steps;
+  const ids = steps.map((s) => s.id);
+  check(ids.every(Boolean) && new Set(ids).size === ids.length, `${id} のステップ id が空か重複している`);
   check(steps.at(-1).goal?.end, `${id} の最後のステップが章の終わりになっていない`);
   for (const [i, s] of steps.entries()) {
     const m = MAPS[s.start.map];
@@ -58,7 +70,7 @@ for (const [id, ch] of Object.entries(STORY)) {
     if (s.goal?.talk) {
       const npc = NPCS.find((n) => n.id === s.goal.talk);
       if (!check(npc, `${id} ステップ${i} の相手 ${s.goal.talk} がいない`)) continue;
-      const visible = !npc.steps || (i >= npc.steps[0] && i <= npc.steps[1]);
+      const visible = isNpcVisible(npc, ch, i);
       check(visible, `${id} ステップ${i} で ${npc.id} が表示されていない`);
       const route = planRoute(MAPS, s.start, npc, { adjacent: true });
       check(route, `${id} ステップ${i}: 開始地点から ${npc.id} のところへたどり着けない`);
@@ -75,6 +87,27 @@ for (const [id, ch] of Object.entries(STORY)) {
     check(/^\d{2}:\d{2}$/.test(s.clock), `${id} ステップ${i} の時刻 ${s.clock} の形`);
     if (i > 0) check(toMin(s.clock) >= toMin(steps[i - 1].clock), `${id} ステップ${i} の時刻が前より戻っている`);
   }
+}
+
+// ---- 屋外で立っている実行委員の場所
+for (const [x, y] of MAPS.outdoor.staffSpots ?? []) {
+  check(walkable(MAPS.outdoor, x, y), `実行委員の立ち位置 (${x},${y}) が立てないマス`);
+  pass();
+}
+
+// ---- 保存データの読み込み（壊れたデータでも落ちない）
+{
+  const first = Object.keys(STORY)[0];
+  const good = { v: SAVE_V, chapter: first, step: 1, cleared: {} };
+  check(normalizeSave(good, STORY)?.step === 1, '正しい保存データが読めない');
+  check(normalizeSave({ ...good, step: 999 }, STORY)?.step === 0, '範囲外のステップが 0 に戻らない');
+  check(normalizeSave({ ...good, step: -1 }, STORY)?.step === 0, '負のステップが 0 に戻らない');
+  check(normalizeSave({ ...good, step: '2' }, STORY)?.step === 0, '数でないステップが 0 に戻らない');
+  check(normalizeSave({ ...good, v: SAVE_V + 1 }, STORY) === null, '版の違う保存データを読んでしまう');
+  check(normalizeSave({ ...good, chapter: 'nope' }, STORY) === null, '無い章の保存データを読んでしまう');
+  check(normalizeSave({ ...good, chapter: 'constructor' }, STORY) === null, '章の名前で Object の中身を読んでしまう');
+  check(normalizeSave(null, STORY) === null && normalizeSave('x', STORY) === null, '保存データでない値を読んでしまう');
+  pass();
 }
 
 // ---- タイムテーブル

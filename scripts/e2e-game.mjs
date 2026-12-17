@@ -166,6 +166,59 @@ await page.setViewportSize({ width: 844, height: 390 });
 await wait(200);
 check(await page.isVisible('.rotate'), '横向きでは「縦にしてください」と出る');
 
+// ---- キーボードだけで遊べる（パソコン）
+{
+  const kctx = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  const kp = await kctx.newPage();
+  kp.on('pageerror', (e) => errors.push(String(e)));
+  const ks = () => kp.evaluate(() => window.__game.state());
+  await kp.goto(new URL('game.html?debug=1', url).href);
+  await kp.evaluate(() => localStorage.clear());
+  await kp.reload();
+  await kp.waitForTimeout(500);
+  await kp.focus('#btn-day');
+  await kp.keyboard.press('Enter');
+  await kp.waitForTimeout(400);
+  let k = await ks();
+  check(k.started && k.dialog, 'Enter で当日編を始めると会話が出る');
+  const live = await kp.textContent('#dialog-live');
+  check(live && live.length > 2, `会話が読み上げ用の欄にも入る（${live?.slice(0, 20)}…）`);
+  for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press('Enter'); await kp.waitForTimeout(40); }
+  k = await ks();
+  check(!k.dialog, 'Enter で会話を最後まで送れる');
+  const before = [k.x, k.y];
+  for (const key of ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp']) {
+    await kp.keyboard.press(key);
+    await kp.waitForTimeout(260);
+    k = await ks();
+    if (k.x !== before[0] || k.y !== before[1]) break;
+  }
+  check(k.x !== before[0] || k.y !== before[1], `矢印キーで 1 マス歩ける（${before} → ${k.x},${k.y}）`);
+  // 本部の人の下に立って、上を向いて Enter
+  await kp.evaluate(() => window.__game.goto(1));
+  await kp.evaluate(() => window.__game.skipDialog());
+  await kp.evaluate(() => window.__game.teleport('outdoor', 44, 40));
+  await kp.keyboard.press('ArrowUp');
+  await kp.waitForTimeout(260);
+  k = await ks();
+  check(k.x === 44 && k.y === 40, '人のいるマスには歩いて入らない');
+  await kp.keyboard.press('Enter');
+  await kp.waitForTimeout(200);
+  check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');
+  for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press(' '); await kp.waitForTimeout(40); }
+  check(!(await ks()).dialog, 'スペースでも会話を送れる');
+  // 階段に乗って、Escape で階の選択をやめる
+  await kp.evaluate(() => window.__game.teleport('ichi1', 2, 4));
+  await kp.keyboard.press('ArrowLeft');
+  await kp.waitForTimeout(400);
+  check((await ks()).floors, '矢印キーで階段に乗ると階の選択が出る');
+  await kp.keyboard.press('Escape');
+  await kp.waitForTimeout(100);
+  k = await ks();
+  check(!k.floors && !k.busy && k.x === 2 && k.y === 4, 'Escape で階の選択をやめて階段の横に戻る');
+  await kctx.close();
+}
+
 check(errors.length === 0, `ページのJSエラーなし ${errors.join(' / ')}`);
 await browser.close();
 process.exit(ok ? 0 : 1);

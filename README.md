@@ -33,7 +33,8 @@ npm run deploy                             # ビルド→本番公開（テス�
 パスワードなしで誰でも遊べる（トップと手紙画面の下にリンク）。公開終了日を過ぎると閉じた表示になる。
 
 - 今あるのは当日編の 1 日目（屋外マップ、食堂 1F・2F、第一校舎 1F・3F）。2・3 日目と準備編はこれから
-- ファイル: `src/game.html` `game.css` `game.js`（本体）、`game-maps.js`（マップ）、`game-story.js`（話）、`game-timetable.js`（ステージの時刻）、`game-sprites.js`（ドット絵）、`game-path.js`（経路探索）
+- ファイル: `src/game.html` `game.css` `game.js`（本体）、`game-maps.js`（マップ）、`game-story.js`（話）、`game-timetable.js`（ステージの時刻）、`game-sprites.js`（ドット絵）、`game-path.js`（経路探索）、`game-render.js`（描画）、`game-dialog.js`（会話の枠）、`game-save.js`（保存データ）
+- 操作: タップした場所へ歩く。キーボードでは矢印キー / WASD で歩き、Enter / スペースで話しかける・会話を送る、Escape で階の選択をやめる
 - **載せないもの**: 個人のエピソード・個人名・サークル名や団体名（団体名の入った企画名も）・ゲストの実名・公式ロゴ。ステージの演目は「アカペラ」「ダンス」のようなジャンルだけで書く
 - 参考にした地図やパンフレットの画像は `src/` に置かない（置くとビルドが止まる）。置くなら `input/` の中に
 - `input/ng-words.txt` に 1 行 1 語でサークル名などを書いておくと、ビルドのときに公開物に含まれていないか調べ、見つかったら止まる（この一覧も Git に入れない）

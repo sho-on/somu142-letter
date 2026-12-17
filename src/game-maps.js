@@ -65,16 +65,6 @@ function buildOutdoor() {
   rect(24, 15, 6, 10, 'g'); // 和泉のへそ
   for (const [x, y] of [[25, 16], [28, 17], [25, 20], [28, 22], [26, 23]]) dot(x, y, 't');
   rect(45, 8, 13, 11, 'g');
-  rect(10, 29, 2, 4, 'g');
-  rect(17, 31, 4, 2, 'g');
-  rect(22, 31, 5, 2, 'g');
-  rect(29, 31, 5, 2, 'g');
-  rect(17, 36, 5, 2, 'g');
-  rect(30, 36, 5, 2, 'g');
-  rect(16, 31, 1, 2, 'h');
-  rect(34, 31, 1, 2, 'h');
-  rect(16, 36, 1, 2, 'h');
-  rect(35, 36, 1, 2, 'h');
 
   // 広場
   rect(10, 29, 26, 10, 'q'); // パフォーマンスエリア
@@ -151,9 +141,12 @@ function buildOutdoor() {
   for (let y = 30; y <= 45; y += 3) decor.push({ type: 'lantern', x: 37, y }, { type: 'lantern', x: 43, y });
   for (const [x, y] of [[36, 30], [44, 30], [10, 38], [35, 38], [9, 26], [30, 26]]) decor.push({ type: 'nobori', x, y });
 
+  // 実行委員（通りすがり）が見回りをする場所
+  const staffSpots = [[12, 27], [30, 34], [41, 44], [20, 19]];
+
   const tiles = g.map((r) => r.join(''));
   return finalize({
-    id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H, tiles, buildings, objects, decor, links,
+    id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H, tiles, buildings, objects, decor, links, staffSpots,
   });
 }
 

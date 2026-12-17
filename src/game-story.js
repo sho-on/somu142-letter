@@ -12,9 +12,12 @@
 //   start     … このステップから再開するときの立ち位置
 //   enter     … ステップが始まったときに自動で流れるセリフ
 //   objective … 画面上部に出す目的
+//   id        … ステップの名前（NPC の visible などから参照する。番号で参照しない）
 //   goal      … { talk: NPC の id } その人に話しかけたら次へ／{ end: true } 章の終わり
 //   done      … goal を満たしたときのセリフ
 //   follower  … このステップのあいだ後ろをついてくる NPC
+//
+// NPC の visible: { from, until } … そのステップ id のあいだだけ出る（省略すると章のはじめから／終わりまで）
 
 export const LOOKS = {
   staff: { hair: '#3b2f2f', skin: '#f6d2b8', top: '#7b5aa6', bottom: '#3b3b44', happi: true },
@@ -39,14 +42,26 @@ export const NPCS = [
     talk: [{ who: 'ステージ担当', text: '音響さんと進行表を確認中！ 押しはなし！' }],
   },
   {
-    id: 'maigo', name: '迷子の子', look: 'kid', map: 'outdoor', x: 41, y: 38, dir: 'down', steps: [2, 3],
+    id: 'maigo', name: '迷子の子', look: 'kid', map: 'outdoor', x: 41, y: 38, dir: 'down', visible: { from: 'find-maigo', until: 'find-parent' },
     talk: [{ who: '子ども', text: 'おかあさん、どこかなあ……。' }],
   },
   {
-    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 16, y: 4, dir: 'down', steps: [0, 3],
+    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 16, y: 4, dir: 'down', visible: { until: 'find-parent' },
     talk: [{ who: '保護者', text: '子どもが見当たらなくて……。さっきまでここにいたんですけど。' }],
   },
 ];
+
+// NPC がそのステップで出ているか
+export function isNpcVisible(npc, chapter, stepIndex) {
+  const at = (id) => {
+    const i = chapter.steps.findIndex((s) => s.id === id);
+    if (i < 0) throw new Error(`ステップ ${id} がありません（${npc.id} の visible）`);
+    return i;
+  };
+  const from = npc.visible?.from ? at(npc.visible.from) : 0;
+  const until = npc.visible?.until ? at(npc.visible.until) : Infinity;
+  return stepIndex >= from && stepIndex <= until;
+}
 
 export const STORY = {
   day1: {
@@ -54,6 +69,7 @@ export const STORY = {
     title: '1日目',
     steps: [
       {
+        id: 'meet-honbu',
         clock: '10:00',
         start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
         enter: [
@@ -72,6 +88,7 @@ export const STORY = {
         ],
       },
       {
+        id: 'opening',
         clock: '10:50',
         start: { map: 'outdoor', x: 44, y: 40, dir: 'up' },
         objective: 'メインステージのステージ担当に会おう',
@@ -85,6 +102,7 @@ export const STORY = {
         ],
       },
       {
+        id: 'find-maigo',
         clock: '11:55',
         start: { map: 'outdoor', x: 10, y: 34, dir: 'left' },
         enter: [
@@ -102,6 +120,7 @@ export const STORY = {
         ],
       },
       {
+        id: 'find-parent',
         clock: '12:10',
         start: { map: 'outdoor', x: 41, y: 37, dir: 'up' },
         follower: 'maigo',
@@ -116,6 +135,7 @@ export const STORY = {
         ],
       },
       {
+        id: 'fight-on-the-stage',
         clock: '16:50',
         start: { map: 'ichi3', x: 15, y: 5, dir: 'left' },
         enter: [
@@ -132,6 +152,7 @@ export const STORY = {
         ],
       },
       {
+        id: 'day-end',
         clock: '18:00',
         start: { map: 'outdoor', x: 10, y: 34, dir: 'left' },
         enter: [

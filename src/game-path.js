@@ -13,27 +13,61 @@ export function walkable(map, x, y, goal) {
   return true;
 }
 
-export function findPath(map, sx, sy, gx, gy) {
+// A* の候補を「一番近そうなもの」から取り出すための二分ヒープ
+class MinHeap {
+  constructor() { this.items = []; }
+  get size() { return this.items.length; }
+  push(item) {
+    const a = this.items;
+    a.push(item);
+    for (let i = a.length - 1; i > 0;) {
+      const p = (i - 1) >> 1;
+      if (a[p][0] <= a[i][0]) break;
+      [a[p], a[i]] = [a[i], a[p]];
+      i = p;
+    }
+  }
+  pop() {
+    const a = this.items;
+    const top = a[0];
+    const last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      for (let i = 0; ;) {
+        const l = i * 2 + 1, r = l + 1;
+        let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+// maxNodes: 調べるマスの上限（通りすがりの人の短い散歩などで、全体を探さないように）
+export function findPath(map, sx, sy, gx, gy, { maxNodes = Infinity } = {}) {
   if (sx === gx && sy === gy) return [];
   if (!walkable(map, gx, gy, [gx, gy])) return null;
   const W = map.w;
   const key = (x, y) => y * W + x;
-  const g = new Map([[key(sx, sy), 0]]);
+  const start = key(sx, sy);
+  const g = new Map([[start, 0]]);
   const from = new Map();
-  // 小さなマップなので二分ヒープではなく単純な配列で十分
-  const open = [[Math.abs(gx - sx) + Math.abs(gy - sy), sx, sy]];
+  const open = new MinHeap();
+  open.push([Math.abs(gx - sx) + Math.abs(gy - sy), sx, sy]);
   const closed = new Set();
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
-    const [, x, y] = open.splice(bi, 1)[0];
+  while (open.size) {
+    const [, x, y] = open.pop();
     const k = key(x, y);
     if (closed.has(k)) continue;
     closed.add(k);
+    if (closed.size > maxNodes) return null;
     if (x === gx && y === gy) {
       const path = [];
-      let c = k;
-      while (c !== key(sx, sy)) { path.push([c % W, Math.floor(c / W)]); c = from.get(c); }
+      for (let c = k; c !== start; c = from.get(c)) path.push([c % W, Math.floor(c / W)]);
       return path.reverse();
     }
     for (const [dx, dy] of DIRS) {
@@ -46,6 +80,45 @@ export function findPath(map, sx, sy, gx, gy) {
         from.set(nk, k);
         open.push([ng + Math.abs(gx - nx) + Math.abs(gy - ny), nx, ny]);
       }
+    }
+  }
+  return null;
+}
+
+// (sx, sy) から歩いて行けるマスの集合（幅優先で 1 回だけ調べる）
+function reachableSet(map, sx, sy) {
+  const seen = new Set([sy * map.w + sx]);
+  const queue = [[sx, sy]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      const k = ny * map.w + nx;
+      if (seen.has(k) || !walkable(map, nx, ny)) continue;
+      seen.add(k);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+// 通れない所をタップしたとき、そこから近い順に広げて、(sx, sy) から行けるマスを探す
+export function nearestReachable(map, sx, sy, tx, ty, maxRadius = 3) {
+  const reach = reachableSet(map, sx, sy);
+  const inBounds = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+  if (!inBounds(tx, ty)) return null;
+  const seen = new Set([ty * map.w + tx]);
+  const queue = [[tx, ty]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    if (reach.has(y * map.w + x)) return [x, y];
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      if (!inBounds(nx, ny) || Math.max(Math.abs(nx - tx), Math.abs(ny - ty)) > maxRadius) continue;
+      const k = ny * map.w + nx;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      queue.push([nx, ny]);
     }
   }
   return null;

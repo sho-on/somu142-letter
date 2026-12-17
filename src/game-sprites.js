@@ -219,7 +219,6 @@ function drawPerson(ctx, look, dir, frame) {
   const legY = 12 + bodyH + oy;
   const legH = kid ? 3 : 4;
   const flip = dir === 2;
-  const X = (x) => (flip ? 15 - x : x);
   const R = (c, x, y, w = 1, h = 1) => (flip ? P(c, 16 - x - w, y, w, h) : P(c, x, y, w, h));
   const outline = '#2c2833';
 
@@ -290,7 +289,6 @@ function drawPerson(ctx, look, dir, frame) {
     if (look.longHair) R(look.hair, 9, hy + 7, 4, 3);
   }
   if (look.cap) { P(look.cap, 3, hy - 1, 10, 3); if (dir === 0) P(look.cap, 4, hy + 2, 8, 1); }
-  void X;
 }
 
 const personCache = new Map();

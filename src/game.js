@@ -1,9 +1,12 @@
 // ハッピ・デイズ（和泉キャンパスの3日間）本体
 import { MAPS, BUILDING_FLOORS } from './game-maps.js';
-import { findPath, pathToAdjacent, planRoute, walkable } from './game-path.js';
-import { STORY, NPCS, LOOKS, AMBIENT_LINES, STAFF_LINES, SHOP_LINES } from './game-story.js';
+import { findPath, nearestReachable, pathToAdjacent, planRoute, walkable } from './game-path.js';
+import { STORY, NPCS, LOOKS, AMBIENT_LINES, STAFF_LINES, SHOP_LINES, isNpcVisible } from './game-story.js';
 import { DAYS, VENUES, stageStatus, toMin } from './game-timetable.js';
-import { T, renderMapLayer, personSprite, drawObject, drawDecor } from './game-sprites.js';
+import { T, renderMapLayer } from './game-sprites.js';
+import { createDialog } from './game-dialog.js';
+import { SAVE_V, normalizeSave } from './game-save.js';
+import { createRenderer } from './game-render.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -17,7 +20,11 @@ const DEBUG = new URLSearchParams(location.search).has('debug');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? 0 : ms));
 const DIR = { down: 0, left: 1, right: 2, up: 3 };
-const STEP_MS = 150; // 1 マス歩く時間
+const STEP_MS = 150; // 1 マス歩く時間（主人公）
+const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
+const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
+const WANDER_MAX_STEPS = 10;
+const VISITOR_COUNT = 16;
 
 // ---------------------------------------------------------------- 公開期間
 const closeIso = document.documentElement.dataset.close;
@@ -28,51 +35,23 @@ if (/^\d{4}-\d{2}-\d{2}$/.test(closeIso ?? '') && Date.now() > new Date(`${close
 
 // ---------------------------------------------------------------- 保存
 const SAVE_KEY = 'happi-days-save';
-const SAVE_V = 1;
 function loadSave() {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s?.v === SAVE_V && STORY[s.chapter]) return s;
-  } catch { /* 保存できない環境では保存なしで遊ぶ */ }
-  return null;
+    return normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)), STORY);
+  } catch {
+    return null; // 保存できない／壊れている環境では保存なしで遊ぶ
+  }
 }
 function writeSave() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, part: 'day', chapter: game.chapter, step: game.step, cleared: game.cleared }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: game.chapter, step: game.step, cleared: game.cleared }));
   } catch { /* 同上 */ }
 }
 
-// ---------------------------------------------------------------- 画面の大きさ
-// ゲーム内の横幅を約 12 マスに固定し、端末のピクセルに整数倍で合わせる
-const TARGET_W = 12 * T;
-const view = { W: TARGET_W, H: 400, scale: 2, dpr: 1 };
-const out = els.view.getContext('2d');
-let buf = document.createElement('canvas');
-let bctx = buf.getContext('2d');
-
-function resize() {
-  const vv = window.visualViewport;
-  const cssW = vv?.width ?? innerWidth;
-  const cssH = vv?.height ?? innerHeight;
-  const dpr = window.devicePixelRatio || 1;
-  const scale = Math.max(1, Math.floor((cssW * dpr) / TARGET_W));
-  view.dpr = dpr;
-  view.scale = scale;
-  view.W = Math.ceil((cssW * dpr) / scale);
-  view.H = Math.ceil((cssH * dpr) / scale);
-  els.view.width = view.W * scale;
-  els.view.height = view.H * scale;
-  els.view.style.width = `${(view.W * scale) / dpr}px`;
-  els.view.style.height = `${(view.H * scale) / dpr}px`;
-  buf.width = view.W;
-  buf.height = view.H;
-  bctx = buf.getContext('2d');
-  bctx.imageSmoothingEnabled = false;
-  out.imageSmoothingEnabled = false;
-}
-addEventListener('resize', resize);
-window.visualViewport?.addEventListener('resize', resize);
-resize();
+// ---------------------------------------------------------------- 画面
+const renderer = createRenderer(els.view, { hud: els.hud });
+addEventListener('resize', renderer.resize);
+window.visualViewport?.addEventListener('resize', renderer.resize);
 
 // ---------------------------------------------------------------- 状態
 const game = {
@@ -90,6 +69,7 @@ const game = {
   pending: null, // 歩き終わったら行う操作
   target: null, // 案内の矢印が指す先 { x, y }
   routeText: '',
+  hidePlayer: false, // タイトルの後ろでは主人公を描かない
 };
 
 const chapter = () => STORY[game.chapter];
@@ -122,7 +102,7 @@ function setMap(id, x, y, dir) {
 function visibleStoryNpcs() {
   return NPCS.filter((n) => {
     if (n.map !== game.map.id) return false;
-    if (n.steps && (game.step < n.steps[0] || game.step > n.steps[1])) return false;
+    if (!isNpcVisible(n, chapter(), game.step)) return false;
     if (stepDef()?.follower === n.id) return false;
     return true;
   });
@@ -160,14 +140,14 @@ function spawnNpcs() {
   }
   if (map.outdoor) {
     seed = 7 + game.step * 31;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < VISITOR_COUNT; i++) {
       const pos = randomWalkable(map);
       if (!pos) continue;
       const a = makeActor(VISITOR_LOOKS[i % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
       Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[i % AMBIENT_LINES.length], wanderAt: rand() * 3000 });
       list.push(a);
     }
-    for (const [i, [x, y]] of [[12, 27], [30, 34], [41, 44], [20, 19]].entries()) {
+    for (const [i, [x, y]] of (map.staffSpots ?? []).entries()) {
       const a = makeActor([LOOKS.staff, LOOKS.staff2, LOOKS.staff3][i % 3], x, y, i % 4);
       Object.assign(a, { kind: 'staff', lines: STAFF_LINES[i % STAFF_LINES.length], wanderAt: 1000 + rand() * 3000, home: [x, y] });
       list.push(a);
@@ -196,60 +176,11 @@ function showPlace(text) {
 }
 
 // ---------------------------------------------------------------- 会話
-let dialogDone = null;
-let dialogQueue = [];
-let typing = null;
-
-function say(lines) {
-  return new Promise((resolve) => {
-    if (!lines?.length) { resolve(); return; }
-    game.busy = true;
-    dialogQueue = lines.slice();
-    dialogDone = resolve;
-    els.dialog.hidden = false;
-    nextLine();
-  });
-}
-
-function nextLine() {
-  const l = dialogQueue.shift();
-  if (l === undefined) {
-    els.dialog.hidden = true;
-    game.busy = false;
-    const d = dialogDone;
-    dialogDone = null;
-    d?.();
-    return;
-  }
-  const item = typeof l === 'string' ? { text: l } : l;
-  els.dialog.classList.toggle('radio', !!item.radio);
-  els.dialog.classList.toggle('narration', !item.radio && !item.who);
-  els.who.textContent = item.radio ? '無線' : (item.who ?? '');
-  const text = item.text;
-  els.line.textContent = '';
-  els.dialog.classList.add('typing');
-  let i = 0;
-  clearInterval(typing?.id);
-  typing = { text, id: setInterval(() => {
-    i += 1;
-    els.line.textContent = [...text].slice(0, i).join('');
-    if (i >= [...text].length) finishTyping();
-  }, reduceMotion ? 0 : 28) };
-}
-
-function finishTyping() {
-  if (!typing) return;
-  clearInterval(typing.id);
-  els.line.textContent = typing.text;
-  typing = null;
-  els.dialog.classList.remove('typing');
-}
-
-function advanceDialog() {
-  if (typing) finishTyping();
-  else nextLine();
-}
-els.dialog.addEventListener('click', advanceDialog);
+const dialog = createDialog(
+  { box: els.dialog, who: els.who, line: els.line, live: $('dialog-live') },
+  { reduceMotion, onOpenChange: (open) => { game.busy = open; } },
+);
+const say = (lines) => dialog.say(lines);
 
 // ---------------------------------------------------------------- 階段
 function openFloors() {
@@ -283,14 +214,15 @@ function openFloors() {
   els.floors.hidden = false;
   els.floorsList.querySelector('button:not(:disabled)')?.focus();
 }
-els.floorsCancel.addEventListener('click', () => {
+function cancelFloors() {
   els.floors.hidden = true;
   game.busy = false;
   // 階段の上から一歩おりる
   const p = game.player;
   const s = game.map.stairs[0];
   Object.assign(p, { x: s.spawn.x, y: s.spawn.y, px: s.spawn.x * T, py: s.spawn.y * T, path: [] });
-});
+}
+els.floorsCancel.addEventListener('click', cancelFloors);
 
 // ---------------------------------------------------------------- ストーリー
 function setClock(hhmm) {
@@ -400,14 +332,6 @@ async function interactObject(o) {
 }
 
 // ---------------------------------------------------------------- タップ
-function screenToTile(clientX, clientY) {
-  const r = els.view.getBoundingClientRect();
-  const ix = ((clientX - r.left) * view.dpr) / view.scale;
-  const iy = ((clientY - r.top) * view.dpr) / view.scale;
-  const [cx, cy] = camera();
-  return [Math.floor((ix + cx) / T), Math.floor((iy + cy) / T), (iy + cy) / T];
-}
-
 function npcAt(x, y, fy) {
   // 人の絵は 1.5 マスの高さがあるので、頭のあたりをタップしても当たるようにする
   return game.npcs.find((a) => a.x === x && (a.y === y || (a.y === y + 1 && fy - y > 0.4)));
@@ -421,17 +345,9 @@ function walkTo(tx, ty, then = null) {
   const map = game.map;
   let path = findPath(map, p.x, p.y, tx, ty);
   if (!path) {
-    // 通れない場所なら、そのまわりで一番近い歩ける所へ
-    let best = null;
-    for (let r = 1; r <= 3 && !best; r++) {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        const nx = tx + dx, ny = ty + dy;
-        if (!walkable(map, nx, ny)) continue;
-        const pp = findPath(map, p.x, p.y, nx, ny);
-        if (pp && (!best || pp.length < best.length)) best = pp;
-      }
-    }
-    path = best;
+    // 通れない場所なら、そのまわりで行ける一番近いマスへ
+    const near = nearestReachable(map, p.x, p.y, tx, ty);
+    path = near && findPath(map, p.x, p.y, near[0], near[1]);
   }
   if (!path) return false;
   p.path = path;
@@ -451,7 +367,7 @@ function approach(tx, ty, then) {
 
 function handleTap(clientX, clientY) {
   if (game.busy || !game.started) return;
-  const [x, y, fy] = screenToTile(clientX, clientY);
+  const [x, y, fy] = renderer.screenToTile(game, clientX, clientY);
   const a = npcAt(x, y, fy);
   if (a) { approach(a.x, a.y, () => interactNpc(a)); return; }
   const o = objectAt(x, y);
@@ -468,8 +384,54 @@ function handleTap(clientX, clientY) {
 
 els.view.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!els.dialog.hidden) { advanceDialog(); return; }
+  if (dialog.isOpen()) { dialog.advance(); return; }
   handleTap(e.clientX, e.clientY);
+});
+
+// ---------------------------------------------------------------- キーボード
+// 矢印キー / WASD で 1 マスずつ歩き、Enter / スペースで目の前の人や物に話しかける。
+const KEY_DIR = {
+  ArrowUp: DIR.up, KeyW: DIR.up, ArrowDown: DIR.down, KeyS: DIR.down,
+  ArrowLeft: DIR.left, KeyA: DIR.left, ArrowRight: DIR.right, KeyD: DIR.right,
+};
+const DIR_VEC = [[0, 1], [-1, 0], [1, 0], [0, -1]]; // DIR の順（下・左・右・上）
+
+function stepByKey(dir) {
+  const p = game.player;
+  if (p.path.length) return; // 歩いている途中は、着いてから次の 1 歩
+  const [dx, dy] = DIR_VEC[dir];
+  const nx = p.x + dx, ny = p.y + dy;
+  p.dir = dir;
+  game.pending = null;
+  if (walkable(game.map, nx, ny, [nx, ny]) && !game.npcs.some((a) => a.x === nx && a.y === ny)) p.path = [[nx, ny]];
+}
+
+function interactFacing() {
+  const p = game.player;
+  const [dx, dy] = DIR_VEC[p.dir];
+  const x = p.x + dx, y = p.y + dy;
+  const a = game.npcs.find((n) => n.x === x && n.y === y);
+  if (a) { interactNpc(a); return; }
+  const o = objectAt(x, y);
+  if (o) interactObject(o);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const confirm = e.key === 'Enter' || e.key === ' ';
+  if (!els.floors.hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); cancelFloors(); }
+    return; // 階のボタンは Tab と Enter でそのまま選べる
+  }
+  if (dialog.isOpen()) {
+    // 会話の枠（ボタン）にフォーカスがあるときは、ブラウザの click に任せて二重送りを防ぐ
+    if (confirm && e.target !== els.dialog) { e.preventDefault(); dialog.advance(); }
+    return;
+  }
+  if (!game.started || game.busy) return;
+  if (e.target instanceof HTMLElement && e.target.closest('button, a, input')) return;
+  if (e.code in KEY_DIR) { e.preventDefault(); stepByKey(KEY_DIR[e.code]); return; }
+  if (confirm) { e.preventDefault(); interactFacing(); }
 });
 
 function runPending() {
@@ -546,7 +508,7 @@ function update(dt) {
   // 通りすがりの人はゆっくり歩き回る
   for (const a of game.npcs) {
     if (!a.kind) continue;
-    if (a.path.length) { stepActor(a, dt, 320); continue; }
+    if (a.path.length) { stepActor(a, dt, WANDER_STEP_MS); continue; }
     a.frame = 0;
     a.wanderAt -= dt;
     if (a.wanderAt > 0) continue;
@@ -555,142 +517,14 @@ function update(dt) {
     const r = a.home ? 3 : 6;
     const tx = hx + Math.round((rand() * 2 - 1) * r), ty = hy + Math.round((rand() * 2 - 1) * r);
     if (!walkable(game.map, tx, ty) || (tx === p.x && ty === p.y)) continue;
-    const path = findPath(game.map, a.x, a.y, tx, ty);
-    if (path && path.length <= 10) a.path = path;
+    const path = findPath(game.map, a.x, a.y, tx, ty, { maxNodes: WANDER_MAX_NODES });
+    if (path && path.length <= WANDER_MAX_STEPS) a.path = path;
   }
 }
 
 // ---------------------------------------------------------------- 描画
-function camera() {
-  const p = game.player;
-  const map = game.map;
-  const mw = map.w * T, mh = map.h * T;
-  let cx = p.px + T / 2 - view.W / 2;
-  let cy = p.py + T / 2 - view.H / 2;
-  cx = mw <= view.W ? (mw - view.W) / 2 : Math.max(0, Math.min(mw - view.W, cx));
-  cy = mh <= view.H ? (mh - view.H) / 2 : Math.max(0, Math.min(mh - view.H, cy));
-  return [Math.round(cx), Math.round(cy)];
-}
-
-function skyTint() {
-  const m = toMin(game.clock);
-  if (m >= 18 * 60) return 'rgba(40, 40, 110, .28)';
-  if (m >= 16 * 60 + 30) return 'rgba(255, 150, 90, .14)';
-  return null;
-}
-
 function draw() {
-  const ctx = bctx;
-  const map = game.map;
-  if (!map) return;
-  const [cx, cy] = camera();
-  ctx.fillStyle = map.outdoor ? '#a9d9a0' : '#2f2a3a';
-  ctx.fillRect(0, 0, view.W, view.H);
-  ctx.drawImage(game.layer, -cx, -cy);
-
-  // 奥（上）から順に描く
-  const items = [];
-  for (const o of map.objects) {
-    if (['tent', 'stage', 'honbu'].includes(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => drawObject(ctx, o, cx, cy, elapsed) });
-  }
-  for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed) });
-  const actors = [...game.npcs, ...(game.hidePlayer ? [] : [game.player]), ...(game.follower ? [game.follower] : [])];
-  for (const a of actors) {
-    items.push({ y: a.py / T + 0.01, draw: () => ctx.drawImage(personSprite(a.look, a.dir, a.frame), Math.round(a.px - cx), Math.round(a.py - cy - 8)) });
-  }
-  items.sort((a, b) => a.y - b.y);
-  for (const it of items) it.draw();
-
-  // 案内: 目的の人の頭上に印
-  const tg = game.target;
-  if (tg && !game.busy) {
-    const bob = Math.round(Math.sin(elapsed / 200) * 2);
-    const sx = tg.x * T - cx + 8, sy = tg.y * T - cy - (tg.npc ? 14 : 2) + bob;
-    ctx.fillStyle = '#f3b6c2';
-    ctx.beginPath(); ctx.moveTo(sx - 5, sy - 6); ctx.lineTo(sx + 5, sy - 6); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#7b5aa6'; ctx.fillRect(sx - 1, sy - 5, 2, 2);
-  }
-
-  const tint = skyTint();
-  if (tint && map.outdoor) { ctx.fillStyle = tint; ctx.fillRect(0, 0, view.W, view.H); }
-
-  out.drawImage(buf, 0, 0, view.W * view.scale, view.H * view.scale);
-  drawLabels(cx, cy);
-  drawArrow(cx, cy);
-}
-
-// 文字はゲーム内の小さな解像度ではつぶれるので、拡大したあとに端末の解像度で描く
-function label(text, ix, iy, { bg = 'rgba(255,253,248,.92)', fg = '#3b3b44', size = 5.6, bold = true, border = null } = {}) {
-  const s = view.scale;
-  const fs = Math.round(size * s);
-  out.font = `${bold ? 700 : 500} ${fs}px "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif`;
-  const w = out.measureText(text).width + fs * 0.9;
-  const h = fs * 1.5;
-  const x = Math.round(ix * s - w / 2), y = Math.round(iy * s - h);
-  if (x + w < 0 || x > view.W * s || y + h < 0 || y > view.H * s) return;
-  out.fillStyle = bg;
-  out.beginPath();
-  out.roundRect ? out.roundRect(x, y, w, h, h / 2) : out.rect(x, y, w, h);
-  out.fill();
-  if (border) { out.strokeStyle = border; out.lineWidth = Math.max(1, s / 2); out.stroke(); }
-  out.fillStyle = fg;
-  out.textAlign = 'center';
-  out.textBaseline = 'middle';
-  out.fillText(text, x + w / 2, y + h / 2 + 1);
-}
-
-function drawLabels(cx, cy) {
-  const map = game.map;
-  const day = chapter().day;
-  const m = toMin(game.clock);
-  for (const b of map.buildings) if (b.name) label(b.name, b.x * T + (b.w * T) / 2 - cx, b.y * T + Math.min(b.h * T * 0.45, 30) - cy, { bg: 'rgba(47,125,111,.88)', fg: '#fff' });
-  for (const o of map.objects) {
-    const ox = o.x * T + ((o.w ?? 1) * T) / 2 - cx;
-    if (o.type === 'tent') label(o.label, ox, o.y * T + 4 - cy, { size: 4.6 });
-    if (o.type === 'honbu') label('本部', ox, o.y * T + 4 - cy, { bg: '#7b5aa6', fg: '#fff' });
-    if (o.type === 'gate') label('第142回明大祭', ox, o.y * T - cy, { bg: '#f3b6c2', fg: '#3b3b44', size: 6, border: '#7b5aa6' });
-    if (o.type === 'fountain-sign') label('創造の泉', ox, o.y * T + 2 - cy, { size: 4.4, bold: false });
-    if (o.type === 'room-door' && o.label) label(o.label, ox, o.y * T + 2 - cy, { size: 4.6, bg: '#fffdf8', border: '#beaecc' });
-    if (o.type === 'counter-sign' && o.label) label(o.label, ox, o.y * T + 2 - cy, { size: 4.6, bg: 'rgba(47,125,111,.9)', fg: '#fff' });
-    if (o.type === 'note' && o.label) label(o.label, ox, o.y * T + 2 - cy, { size: 4.4 });
-    if (o.type === 'stage') {
-      const { now, next } = stageStatus(day, o.id, m);
-      const text = now ? `♪ ${now.title}` : next ? `次 ${next.start} ${next.title}` : '本日終了';
-      label(o.name, ox, o.y * T - 6 - cy, { size: 4.6, bg: 'rgba(47,42,58,.88)', fg: '#fff' });
-      label(text, ox, o.y * T + 4 - cy, { size: 4.6, bg: now ? '#f3b6c2' : '#fffdf8', border: '#7b5aa6' });
-    }
-  }
-}
-
-// 目的地が画面の外にあるときは、画面のふちに矢印を出す
-function drawArrow(cx, cy) {
-  const tg = game.target;
-  if (!tg || game.busy) return;
-  const tx = tg.x * T + 8 - cx, ty = tg.y * T + 8 - cy;
-  const margin = 14;
-  // 上の表示（目的・時刻）にかからないように
-  const top = Math.max(margin, ((els.hud.getBoundingClientRect().bottom - 8) * view.dpr) / view.scale);
-  if (tx > margin && tx < view.W - margin && ty > top && ty < view.H - margin) return;
-  const px = game.player.px + 8 - cx, py = game.player.py + 8 - cy;
-  const dx = tx - px, dy = ty - py;
-  const ang = Math.atan2(dy, dx);
-  const kx = dx > 0 ? (view.W - margin - px) / dx : dx < 0 ? (margin - px) / dx : Infinity;
-  const ky = dy > 0 ? (view.H - margin - py) / dy : dy < 0 ? (top - py) / dy : Infinity;
-  const k = Math.max(0, Math.min(kx, ky));
-  const x = (px + dx * k) * view.scale;
-  const y = (py + dy * k) * view.scale;
-  const s = view.scale * 7 * (1 + Math.sin(elapsed / 180) * 0.08);
-  out.save();
-  out.translate(x, y);
-  out.rotate(ang);
-  out.fillStyle = '#f3b6c2';
-  out.strokeStyle = '#7b5aa6';
-  out.lineWidth = view.scale;
-  out.beginPath();
-  out.moveTo(s, 0); out.lineTo(-s * 0.7, -s * 0.75); out.lineTo(-s * 0.35, 0); out.lineTo(-s * 0.7, s * 0.75);
-  out.closePath();
-  out.fill(); out.stroke();
-  out.restore();
+  renderer.draw(game, { day: chapter().day, elapsed });
 }
 
 // ---------------------------------------------------------------- ループ
@@ -715,7 +549,8 @@ document.addEventListener('visibilitychange', () => {
 function drawTitleBackground(now) {
   if (!game.map) {
     game.map = MAPS.outdoor;
-    game.layer = renderMapLayer(MAPS.outdoor);
+    if (!layerCache.has('outdoor')) layerCache.set('outdoor', renderMapLayer(MAPS.outdoor));
+    game.layer = layerCache.get('outdoor');
     game.player = makeActor(LOOKS.player, 40, 36);
     spawnNpcs();
   }
@@ -770,16 +605,12 @@ if (DEBUG) {
     state: () => ({
       started: game.started, chapter: game.chapter, step: game.step, clock: game.clock,
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
-      dialog: !els.dialog.hidden, floors: !els.floors.hidden, end: !els.end.hidden,
+      dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden,
       follower: game.follower ? [game.follower.x, game.follower.y] : null,
       target: game.target,
     }),
     // マス (x, y) の画面上の位置（CSS ピクセル）
-    tileToScreen(x, y) {
-      const [cx, cy] = camera();
-      const r = els.view.getBoundingClientRect();
-      return { x: r.left + ((x * T + 8 - cx) * view.scale) / view.dpr, y: r.top + ((y * T + 8 - cy) * view.scale) / view.dpr };
-    },
+    tileToScreen: (x, y) => renderer.tileToScreen(game, x, y),
     teleport(map, x, y) { setMap(map, x, y); },
     goto(step) { startStep(step, { resume: true }); },
     // 目的を満たしたことにして先へ進める（会話は自動で送る）
@@ -789,10 +620,10 @@ if (DEBUG) {
         const npc = NPCS.find((n) => n.id === s.goal.talk);
         if (game.map.id !== npc.map) setMap(npc.map, npc.x, npc.y + 1);
         const p = completeGoal();
-        while (!els.dialog.hidden) { advanceDialog(); advanceDialog(); await new Promise((r) => setTimeout(r, 0)); }
+        while (dialog.isOpen()) { dialog.advance(); dialog.advance(); await new Promise((r) => setTimeout(r, 0)); }
         await p;
       }
     },
-    skipDialog() { while (!els.dialog.hidden) { advanceDialog(); advanceDialog(); } },
+    skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },
   };
 }
