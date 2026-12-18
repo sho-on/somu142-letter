@@ -235,6 +235,8 @@ const ROOF = {
   gray: ['#c9cbc8', '#b5b8b4', '#dfe1de', '#9a9d99'],
   // ラーニングスクエア: 白いコンクリートの段々のテラスと、木の箱、濃い色のガラス
   ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
+  // 和泉図書館: 屋上庭園の緑、白いふち、銀色の横のルーバー
+  library: ['#a3b06e', '#8b9a58', '#f3f4f2', '#b4b8b7'],
 };
 // 凸多角形 poly（タイル単位）を、縦の線 px で切ったときの上端と下端（ピクセル）
 function polySpan(poly, px) {
@@ -256,19 +258,38 @@ function drawPolyBuilding(ctx, b, ox, oy) {
   const xs = b.poly.map((p) => p[0] * T);
   const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
   const wallH = T;
+  const lib = b.color === 'library';
+  const fill = (c, x, y, h) => { if (h > 0) { ctx.fillStyle = c; ctx.fillRect(x, y, 2, h); } };
   for (let px = x0; px < x1; px += 2) {
     const span = polySpan(b.poly, px + 1);
     if (!span) continue;
     const [top, bottom] = span;
-    const x = px - ox;
-    ctx.fillStyle = base; ctx.fillRect(x, top - oy, 2, bottom - top - wallH);
-    ctx.fillStyle = light; ctx.fillRect(x, top - oy, 2, 2);
-    if ((px - x0) % 24 >= 8 && (px - x0) % 24 < 18) { ctx.fillStyle = shade; ctx.fillRect(x, top + 6 - oy, 2, Math.max(0, bottom - top - wallH - 12)); }
-    ctx.fillStyle = edge; ctx.fillRect(x, bottom - wallH - 2 - oy, 2, 2);
-    ctx.fillStyle = (px - x0) % 8 >= 3 && (px - x0) % 8 < 8 ? '#9cc7d8' : '#f4f1ea';
-    ctx.fillRect(x, bottom - wallH - oy, 2, wallH);
-    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(x, bottom - wallH - oy, 2, 3); ctx.fillRect(x, bottom - 4 - oy, 2, 4);
-    ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, bottom - 1 - oy, 2, 1);
+    const x = px - ox, t0 = top - oy, b0 = bottom - oy, roofH = bottom - top - wallH;
+    const col = px - x0;
+    if (lib) {
+      // 屋上庭園（緑）を白いふちとひさしが囲む。屋上の真ん中を白い屋根の帯が横切る
+      fill(light, x, t0, roofH);
+      const inset = col < 6 || x1 - px < 8 ? roofH : 0; // 東西の端は白いふち
+      if (!inset) {
+        fill(base, x, t0 + 5, roofH - 10);
+        if ((col * 7) % 23 < 3) fill(shade, x, t0 + 7 + (col % 5), 2); // 植え込みのむら
+        fill(light, x, t0 + Math.floor(roofH / 2) - 2, 4);
+        fill(edge, x, t0 + Math.floor(roofH / 2) + 2, 1);
+      }
+      fill(edge, x, b0 - wallH - 2, 2);
+      // 正面は銀色の横のルーバー、足もとはガラス
+      for (let j = 0; j < wallH - 4; j += 2) fill(j % 4 === 0 ? '#eef0f1' : '#c2c7cb', x, b0 - wallH + j, 2);
+      fill('#4c5862', x, b0 - 4, 3);
+      fill('#d9d3c8', x, b0 - 1, 1);
+      continue;
+    }
+    fill(base, x, t0, roofH);
+    fill(light, x, t0, 2);
+    if (col % 24 >= 8 && col % 24 < 18) fill(shade, x, t0 + 6, Math.max(0, roofH - 12));
+    fill(edge, x, b0 - wallH - 2, 2);
+    fill(col % 8 >= 3 ? '#9cc7d8' : '#f4f1ea', x, b0 - wallH, wallH);
+    fill('#f4f1ea', x, b0 - wallH, 3); fill('#f4f1ea', x, b0 - 4, 4);
+    fill('#d9d3c8', x, b0 - 1, 1);
   }
 }
 
@@ -480,7 +501,8 @@ export function renderMapLayer(map) {
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
       let t = map.tiles[y][x];
-      if (t === 'B') t = 'p';
+      // 建物のマスは屋上の絵で隠れる。斜めの建物で隠れきらない端は、すぐ下の地面と同じに見せる
+      if (t === 'B') { const below = map.tiles[y + 1]?.[x]; t = below && !'BD'.includes(below) ? below : 'p'; }
       const open = (i, j) => map.tiles[j]?.[i] !== undefined && map.tiles[j][i] !== 'O';
       // 部屋の区切り: 隣が別の部屋（roomId が違う）か、部屋でない側
       const rid = (i, j) => (i < 0 || j < 0 || i >= map.w || j >= map.h ? -2 : map.roomId[j * map.w + i]);
