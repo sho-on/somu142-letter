@@ -42,6 +42,11 @@ const BUILDING_THEME = {
     rail: '#9fc3cf', railTop: '#e4f1f5', railPost: '#7f8a90',
   },
 };
+// 食堂: 灰色の石のタイルの床、白い壁、明るい木のテーブルと黄緑の椅子
+BUILDING_THEME.shokudo = {
+  floor: '#bdb9b2', floorLine: '#aaa69f', floorTile: 8, wall: '#ece9e2', wallTop: '#f8f6f1',
+  wood: '#c9a77c', woodDark: '#a88659', table: '#eee2cc', tableEdge: '#d2c1a2', chair: '#a9c84a', chairDark: '#86a533',
+};
 let theme = null;
 
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
@@ -195,13 +200,28 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
     case '.': case 'S': case 'E': case 'A': {
       px(th.floor, 0, 0, T, T);
       px(th.floorLine, 0, 15, T, 1); px(th.floorLine, 15, 0, 1, T);
+      if (th.floorTile) { px(th.floorLine, 0, 7, T, 1); px(th.floorLine, 7, 0, 1, T); }
       if (t === 'A' && ((x + y) / T) % 3 === 0) px('#f7f6f3', 3, 3, 10, 10);
       if (t === 'S') for (let k = 0; k < 4; k++) { px(th.wood, 1, 2 + k * 4, 14, 3); px(th.woodDark, 1, 4 + k * 4, 14, 1); }
       if (t === 'E') { px('#d7e8ee', 2, 0, 12, T); px(th.wood, 2, 13, 12, 3); }
       return true;
     }
     case '#': px(th.wall, 0, 0, T, T); px(th.wallTop, 0, 0, T, 2); return true;
+    case 'T': case 'C': {
+      if (!th.table) return false;
+      drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
+      if (t === 'T') {
+        // 明るい木のテーブルと、上下の黄緑の椅子
+        px(th.chair, 3, 0, 4, 3); px(th.chair, 10, 0, 4, 3); px(th.chairDark, 3, 2, 4, 1); px(th.chairDark, 10, 2, 4, 1);
+        px(th.table, 0, 4, T, 8); px(th.tableEdge, 0, 11, T, 1);
+        px(th.chair, 3, 13, 4, 3); px(th.chair, 10, 13, 4, 3); px(th.chairDark, 3, 15, 4, 1); px(th.chairDark, 10, 15, 4, 1);
+      } else {
+        px(th.table, 0, 2, T, 12); px(th.wood, 0, 11, T, 3); px('#f7f1e4', 0, 2, T, 2);
+      }
+      return true;
+    }
     case 'R': case 'd': {
+      if (!th.glass) return false;
       // 木の枠のガラス張りの部屋。部屋ごとに中の色が違う
       const glass = th.glass[(edges.rid ?? 0) % th.glass.length];
       px(glass, 0, 0, T, T);
@@ -216,6 +236,7 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
       return true;
     }
     case 'O': {
+      if (!th.rail) return false;
       px('#d9d8d3', 0, 0, T, T);
       px('#cdccc6', 0, 15, T, 1); px('#cdccc6', 15, 0, 1, T);
       if (edges.up) { px(th.rail, 0, 0, T, 3); px(th.railTop, 0, 0, T, 1); px(th.railPost, 3, 3, 1, 2); px(th.railPost, 11, 3, 1, 2); }
