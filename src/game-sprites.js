@@ -319,8 +319,8 @@ const ROOF = {
   cafeteria: ['#d6d8d8', '#c4c7c8', '#eeefef', '#a0a4a6', '#c3c6c8', '#4e5e72'],
   // 体育館: 灰色の金属の屋根と白い壁
   gym: ['#aeb2b6', '#9da1a6', '#cdd0d3', '#7f8388', '#f3f3f1', '#8fa7b8'],
-  // 第二学生会館・部室センター: クリーム色の屋根と白い壁
-  club: ['#e5dcc8', '#d6ccb5', '#f3eee2', '#b3a88f', '#f4f1ea', '#9fb4c4'],
+  // 第二学生会館・部室センター: 灰色がかった白いコンクリートと、白い手すりの外廊下
+  club: ['#d8d9d7', '#c8cac8', '#efefed', '#a4a7a5', '#e8e9e6', '#8f9496'],
   // 明大マート: 白い 2 階建て、緑の日よけ
   mart: ['#d7d8d6', '#c6c8c6', '#efefec', '#a4a7a5', '#efede7', '#4a555b'],
   // メディア棟: ガラスのカーテンウォールと、ベージュがかった灰色のパネル
@@ -428,7 +428,15 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   // 正面の壁と窓
   ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
   ctx.fillStyle = win;
-  if (b.color === 'cafeteria') {
+  if (b.color === 'club') {
+    // 灰色がかった白いコンクリートの壁に、白い手すりの外廊下
+    const wy = y + h - wallH;
+    ctx.fillStyle = '#8f9496'; ctx.fillRect(x + 1, wy + 2, w - 2, wallH - 4);
+    ctx.fillStyle = '#c9cdce'; for (let i = x + 3; i < x + w - 3; i += 10) ctx.fillRect(i, wy + 3, 6, wallH - 8);
+    ctx.fillStyle = '#fbfbfa'; ctx.fillRect(x + 1, wy + wallH - 7, w - 2, 1); ctx.fillRect(x + 1, wy + wallH - 4, w - 2, 2);
+    ctx.fillStyle = '#e2e4e2'; for (let i = x + 1; i < x + w - 1; i += 3) ctx.fillRect(i, wy + wallH - 6, 1, 2);
+    ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
+  } else if (b.color === 'cafeteria') {
     // 銀灰色の小さなタイルの壁に、白い枠の大きなガラス窓。窓の下にひさし
     const wy = y + h - wallH;
     ctx.fillStyle = '#a9adb0';
