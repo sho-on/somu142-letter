@@ -47,6 +47,12 @@ BUILDING_THEME.shokudo = {
   floor: '#bdb9b2', floorLine: '#aaa69f', floorTile: 8, wall: '#ece9e2', wallTop: '#f8f6f1',
   wood: '#c9a77c', woodDark: '#a88659', table: '#eee2cc', tableEdge: '#d2c1a2', chair: '#a9c84a', chairDark: '#86a533',
 };
+// 食堂 1F: 木の床、明るい木のテーブルと黒い椅子、ベージュのソファ席
+BUILDING_THEME.shokudo1 = {
+  ...BUILDING_THEME.shokudo,
+  floor: '#b97a45', floorLine: '#9f6434', floorTile: 0, plank: '#c98d56',
+  chair: '#3a3a3e', chairDark: '#232326', stair: '#e6ded0', stairDark: '#b9ad99', sofa: '#d3c3a8', sofaDark: '#b5a283',
+};
 let theme = null;
 
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
@@ -201,12 +207,24 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
       px(th.floor, 0, 0, T, T);
       px(th.floorLine, 0, 15, T, 1); px(th.floorLine, 15, 0, 1, T);
       if (th.floorTile) { px(th.floorLine, 0, 7, T, 1); px(th.floorLine, 7, 0, 1, T); }
+      if (th.plank) { // 横に張った板。継ぎ目は行ごとにずらす
+        px(th.floorLine, 0, 7, T, 1);
+        const off = ((y / T) % 2) * 8;
+        px(th.floorLine, (4 + off) % T, 0, 1, 7); px(th.floorLine, (12 + off) % T, 8, 1, 7);
+        px(th.plank, (seed % 9) + 1, 2, 4, 1);
+      }
       if (t === 'A' && ((x + y) / T) % 3 === 0) px('#f7f6f3', 3, 3, 10, 10);
-      if (t === 'S') for (let k = 0; k < 4; k++) { px(th.wood, 1, 2 + k * 4, 14, 3); px(th.woodDark, 1, 4 + k * 4, 14, 1); }
+      if (t === 'S') for (let k = 0; k < 4; k++) { px(th.stair ?? th.wood, 1, 2 + k * 4, 14, 3); px(th.stairDark ?? th.woodDark, 1, 4 + k * 4, 14, 1); }
       if (t === 'E') { px('#d7e8ee', 2, 0, 12, T); px(th.wood, 2, 13, 12, 3); }
       return true;
     }
     case '#': px(th.wall, 0, 0, T, T); px(th.wallTop, 0, 0, T, 2); return true;
+    case 'b': {
+      if (!th.sofa) return false;
+      drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
+      px(th.sofaDark, 0, 2, T, 4); px(th.sofa, 0, 6, T, 8); px(th.sofaDark, 0, 13, T, 1); px('#e2d5bf', 0, 6, T, 1);
+      return true;
+    }
     case 'T': case 'C': {
       if (!th.table) return false;
       drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
@@ -562,7 +580,7 @@ export function personSprite(look, dir, frame) {
 // ---------------------------------------------------------------- マップ全体を一枚に描いておく（動かない層）
 export function renderMapLayer(map) {
   const [c, ctx] = canvas(map.w * T, map.h * T);
-  theme = BUILDING_THEME[map.building] ?? null;
+  theme = BUILDING_THEME[map.id] ?? BUILDING_THEME[map.building] ?? null;
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
       let t = map.tiles[y][x];
