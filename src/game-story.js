@@ -48,15 +48,15 @@ export const NPCS = [
     talk: [{ who: '本部', text: 'なんかあったら、すぐ無線ちょうだい。報連相だいじに！' }],
   },
   {
-    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 43, y: 41, dir: 'down',
+    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 43, y: 51, dir: 'down',
     talk: [{ who: '総合インフォメーション', text: '迷子・落とし物・道案内、ぜんぶここで受け付けてます！' }],
   },
   {
-    id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 8, y: 36, dir: 'right',
+    id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 8, y: 46, dir: 'right',
     talk: [{ who: 'ステージ担当', text: 'いま進行表の最終確認中。今のところ押しなし！' }],
   },
   {
-    id: 'maigo', name: '迷子の子', look: 'kid', map: 'outdoor', x: 43, y: 37, dir: 'down', chapter: 'day1', visible: { from: 'find-maigo', until: 'find-parent' },
+    id: 'maigo', name: '迷子の子', look: 'kid', map: 'outdoor', x: 43, y: 47, dir: 'down', chapter: 'day1', visible: { from: 'find-maigo', until: 'find-parent' },
     talk: [{ who: '子ども', text: 'おかあさん、どこかなあ……。' }],
   },
   {
@@ -65,7 +65,7 @@ export const NPCS = [
   },
   // 2日目
   {
-    id: 'finder', name: '財布を拾った人', look: 'guest', map: 'outdoor', x: 21, y: 35, dir: 'right', chapter: 'day2', visible: { from: 'lost-wallet', until: 'lost-wallet' },
+    id: 'finder', name: '財布を拾った人', look: 'guest', map: 'outdoor', x: 21, y: 45, dir: 'right', chapter: 'day2', visible: { from: 'lost-wallet', until: 'lost-wallet' },
     talk: [{ who: '来場者', text: 'あ、実行委員さん！ ちょうどよかった。' }],
   },
   {
@@ -77,7 +77,7 @@ export const NPCS = [
     talk: [{ who: 'LS101 担当', text: '照明と音響、最終チェック中です！' }],
   },
   {
-    id: 'sick', name: '具合の悪い来場者', look: 'guest2', map: 'outdoor', x: 44, y: 31, dir: 'down', chapter: 'day2', visible: { from: 'sick', until: 'to-clinic' },
+    id: 'sick', name: '具合の悪い来場者', look: 'guest2', map: 'outdoor', x: 44, y: 41, dir: 'down', chapter: 'day2', visible: { from: 'sick', until: 'to-clinic' },
     talk: [{ who: '来場者', text: '……すみません、ちょっとだけ休ませてください。' }],
   },
   {
@@ -90,7 +90,7 @@ export const NPCS = [
     talk: [{ who: 'メディア棟の実行委員', text: '5F は奥まってるから、案内がだいじなんだよね。' }],
   },
   {
-    id: 'shop_owner', name: '模擬店の人', look: 'shop', map: 'outdoor', x: 16, y: 31, dir: 'up', chapter: 'day3', visible: { from: 'rain-patrol', until: 'rain-patrol' },
+    id: 'shop_owner', name: '模擬店の人', look: 'shop', map: 'outdoor', x: 16, y: 41, dir: 'up', chapter: 'day3', visible: { from: 'rain-patrol', until: 'rain-patrol' },
     talk: [{ who: '模擬店の人', text: '雨、強くならないといいなあ。' }],
   },
 ];
@@ -152,7 +152,7 @@ export const STORY = {
       {
         id: 'opening',
         clock: '10:50',
-        start: { map: 'outdoor', x: 43, y: 42, dir: 'up' },
+        start: { map: 'outdoor', x: 43, y: 52, dir: 'up' },
         objective: 'メインステージのステージ担当に会おう',
         goal: { talk: 'stage_staff' },
         done: [
@@ -167,7 +167,7 @@ export const STORY = {
       {
         id: 'find-maigo',
         clock: '11:55',
-        start: { map: 'outdoor', x: 9, y: 36, dir: 'left' },
+        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
         enter: [
           { radio: true, text: 'こちら本部、総務どうぞ。' },
           '（「総務です、どうぞ」と返す）',
@@ -189,7 +189,7 @@ export const STORY = {
       {
         id: 'find-parent',
         clock: '12:10',
-        start: { map: 'outdoor', x: 43, y: 36, dir: 'up' },
+        start: { map: 'outdoor', x: 43, y: 46, dir: 'up' },
         follower: 'maigo',
         objective: '第一校舎 3F で保護者を探そう',
         goal: { talk: 'parent' },
@@ -221,7 +221,7 @@ export const STORY = {
       {
         id: 'day-end',
         clock: '18:00',
-        start: { map: 'outdoor', x: 9, y: 36, dir: 'left' },
+        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
         enter: [
           { radio: true, text: '本部より全体。1日目の一般公開、終了です。撤収作業に入ってください。お疲れさまでした。以上。' },
           '明日も、きっと走り回る一日になる。',
@@ -274,7 +274,7 @@ export const STORY = {
       {
         id: 'wallet-to-info',
         clock: '11:45',
-        start: { map: 'outdoor', x: 22, y: 35, dir: 'right' },
+        start: { map: 'outdoor', x: 22, y: 45, dir: 'right' },
         objective: '総合インフォメーションに落とし物を届けよう',
         goal: { talk: 'info' },
         done: [
@@ -286,7 +286,7 @@ export const STORY = {
       {
         id: 'cord',
         clock: '13:30',
-        start: { map: 'outdoor', x: 43, y: 42, dir: 'up' },
+        start: { map: 'outdoor', x: 43, y: 52, dir: 'up' },
         enter: [
           { radio: true, text: 'LS101 より本部。Meijic Station のリハで、延長コードが 1 本足りません。どうぞ。' },
           { radio: true, text: '本部より総務。第二学生会館 2F の局室から 1 本、LS101 まで持っていってもらえますか。どうぞ。' },
@@ -332,7 +332,7 @@ export const STORY = {
       {
         id: 'to-clinic',
         clock: '15:30',
-        start: { map: 'outdoor', x: 44, y: 32, dir: 'down' },
+        start: { map: 'outdoor', x: 44, y: 42, dir: 'down' },
         follower: 'sick',
         objective: '第一校舎 2F の診療所へ付き添おう',
         goal: { talk: 'nurse' },
@@ -363,7 +363,7 @@ export const STORY = {
       {
         id: 'day-end',
         clock: '18:00',
-        start: { map: 'outdoor', x: 9, y: 36, dir: 'left' },
+        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
         enter: [
           { radio: true, text: '本部より全体。2日目の一般公開、終了です。撤収作業に入ってください。お疲れさまでした。以上。' },
           '明日は、いよいよ最終日。',
@@ -426,7 +426,7 @@ export const STORY = {
       {
         id: 'rain-patrol',
         clock: '15:00',
-        start: { map: 'outdoor', x: 9, y: 36, dir: 'left' },
+        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
         enter: [
           'ぽつ、ぽつ……。空から雨粒が落ちてきた。',
           { radio: true, text: '本部より全体。雨が降ってきました。模擬店テントの見回りと雨対策、お願いします。どうぞ。' },
@@ -444,7 +444,7 @@ export const STORY = {
       {
         id: 'ending',
         clock: '17:15',
-        start: { map: 'outdoor', x: 17, y: 33, dir: 'left' },
+        start: { map: 'outdoor', x: 17, y: 43, dir: 'left' },
         enter: [
           '雨はいつの間にか上がっていた。',
           { radio: true, text: '本部より全体。17:25 から Ending です。メインステージの客席誘導お願いします。どうぞ。' },
@@ -462,7 +462,7 @@ export const STORY = {
       {
         id: 'disband',
         clock: '18:00',
-        start: { map: 'outdoor', x: 9, y: 36, dir: 'left' },
+        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
         enter: [
           { radio: true, text: '本部より全体。第142回明大祭、すべての一般公開が終了しました。' },
           { radio: true, text: '3日間、本当にお疲れさまでした。撤収が終わったら、食堂 2F の本部に集合してください。以上。' },

@@ -123,14 +123,14 @@ check(s.map === 'shokudo1', `1F へ移動できる（${s.map}）`);
 s = await tapTile(15, 4);
 await wait(500);
 s = await state();
-check(s.map === 'outdoor' && s.x === 10 && s.y === 26, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
+check(s.map === 'outdoor' && s.x === 10 && s.y === 36, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
 await shot('05-outdoor');
 
 // 図書館前の総合インフォメーションの人をタップして話しかける
 //   食堂から広場を東へ抜けてから向かう（画面の端をタップして近づくので、遠回りの経路に入らないように）
-s = await tapTile(36, 28);
+s = await tapTile(36, 38);
 for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-  s = await tapTile(43, 41);
+  s = await tapTile(43, 51);
   await wait(200);
 }
 check((await state()).dialog, '総合インフォメーションの人まで歩いて話しかけられる');
@@ -155,11 +155,11 @@ await wait(400);
 await readDialog();
 s = await state();
 check(s.step === 4 && s.map === 'outdoor' && s.follower, `続きから再開できる（step ${s.step} ${s.map}）`);
-check(s.target?.x === 39 && s.target?.y === 26, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
+check(s.target?.x === 39 && s.target?.y === 36, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
 await shot('07-follower');
 
 // 第一校舎へ入り、階段で 3F へ
-s = await tapTile(39, 26);
+s = await tapTile(39, 36);
 await wait(500);
 s = await state();
 check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);
@@ -300,11 +300,11 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   // 総合インフォメーションの人の下に立って、上を向いて Enter
   await kp.evaluate(() => window.__game.goto(1));
   await kp.evaluate(() => window.__game.skipDialog());
-  await kp.evaluate(() => window.__game.teleport('outdoor', 43, 42));
+  await kp.evaluate(() => window.__game.teleport('outdoor', 43, 52));
   await kp.keyboard.press('ArrowUp');
   await kp.waitForTimeout(260);
   k = await ks();
-  check(k.x === 43 && k.y === 42, '人のいるマスには歩いて入らない');
+  check(k.x === 43 && k.y === 52, '人のいるマスには歩いて入らない');
   await kp.keyboard.press('Enter');
   await kp.waitForTimeout(200);
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');

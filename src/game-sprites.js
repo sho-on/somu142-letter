@@ -93,6 +93,22 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       if (r() < .3) px('#e6dfd4', Math.floor(r() * 12) + 2, Math.floor(r() * 12) + 2, 2, 1);
       break;
     }
+    case 'F': { // 人工芝のグラウンド
+      px('#4cb84a', 0, 0, T, T);
+      if (r() < .5) px('#5cc65a', Math.floor(r() * 14), Math.floor(r() * 14), 2, 1);
+      break;
+    }
+    case 'c': { // テニスコート（青い面と、まわりの緑）
+      px('#3f8fc9', 0, 0, T, T);
+      break;
+    }
+    case 'f': { // 緑のネットのフェンス
+      px('#4cb84a', 0, 0, T, T);
+      px('#2f7d45', 0, 0, T, T);
+      for (let k = 0; k < T; k += 3) { px('#4f9c64', k, 0, 1, T); px('#4f9c64', 0, k, T, 1); }
+      px('#1f5a31', 0, 0, T, 1); px('#1f5a31', 0, 0, 1, T);
+      break;
+    }
     case 'k': { // 板張りのデッキ（ラーニングスクエアの前の広場）。濃い灰色の板が横に並ぶ
       px('#8a8c8e', 0, 0, T, T);
       px('#77797c', 0, 3, T, 1); px('#77797c', 0, 7, T, 1); px('#77797c', 0, 11, T, 1); px('#77797c', 0, 15, T, 1);
@@ -301,8 +317,8 @@ const ROOF = {
   ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
   // 食堂: 銀灰色の小さなタイルの壁と、白い枠の大きなガラス窓
   cafeteria: ['#d6d8d8', '#c4c7c8', '#eeefef', '#a0a4a6', '#c3c6c8', '#4e5e72'],
-  // 体育館: 学内のイラストマップに合わせた、薄い藤色の屋根と白い壁
-  gym: ['#cfccd9', '#bdb9ca', '#e7e5ee', '#9c98ad', '#f2f1f4', '#9fb4c4'],
+  // 体育館: 灰色の金属の屋根と白い壁
+  gym: ['#aeb2b6', '#9da1a6', '#cdd0d3', '#7f8388', '#f3f3f1', '#8fa7b8'],
   // 第二学生会館・部室センター: クリーム色の屋根と白い壁
   club: ['#e5dcc8', '#d6ccb5', '#f3eee2', '#b3a88f', '#f4f1ea', '#9fb4c4'],
   // 明大マート: 白い 2 階建て、緑の日よけ
@@ -494,6 +510,25 @@ export function drawObject(ctx, o, ox, oy, t) {
       for (let i = 6; i < w - 4; i += 10) px(on ? '#ffe9a8' : '#f3b6c2', i, 4, 3, 3);
       break;
     }
+    case 'pitch': { // グラウンドの白い線（外枠・センターライン・円・ゴール前）
+      const w = o.w * T, h = o.h * T, L = '#f4f7f2';
+      px(L, 6, 6, w - 12, 1); px(L, 6, h - 7, w - 12, 1); px(L, 6, 6, 1, h - 12); px(L, w - 7, 6, 1, h - 12);
+      px(L, Math.floor(w / 2), 6, 1, h - 12);
+      for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; px(L, Math.round(w / 2 + Math.cos(a) * 18), Math.round(h / 2 + Math.sin(a) * 18)); }
+      for (const gx of [6, w - 31]) { px(L, gx, h / 2 - 28, 24, 1); px(L, gx, h / 2 + 28, 24, 1); px(L, gx + (gx === 6 ? 24 : 0), h / 2 - 28, 1, 57); }
+      px('#e9d36a', 8, 18, w - 16, 1); px('#e9d36a', 8, h - 19, w - 16, 1); // 別の競技の黄色い線
+      break;
+    }
+    case 'courts': { // テニスコート 2 面
+      const w = o.w * T, h = o.h * T, L = '#f4f7f2';
+      const ch = Math.floor((h - 6) / 2);
+      for (let k = 0; k < 2; k++) {
+        const y0 = 2 + k * (ch + 2);
+        px('#2f78b0', 3, y0, w - 6, ch); px(L, 3, y0, w - 6, 1); px(L, 3, y0 + ch - 1, w - 6, 1); px(L, 3, y0, 1, ch); px(L, w - 4, y0, 1, ch);
+        px(L, 3, y0 + Math.floor(ch / 2), w - 6, 1); px('#20303a', Math.floor(w / 2), y0, 1, ch);
+      }
+      break;
+    }
     case 'relief': { // 石の台座にはめこんだレリーフ
       px('#8d8a84', 2, 6, 12, 10); px('#a9a59e', 2, 6, 12, 2); px('#6f6c67', 2, 15, 12, 1);
       px('#b48f4f', 4, 0, 8, 8); px('#d4b06a', 5, 1, 6, 6); px('#8f6f38', 7, 2, 2, 3); px('#8f6f38', 6, 5, 4, 1);
@@ -675,6 +710,6 @@ export function renderMapLayer(map) {
     ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
     ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
   }
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'relief') drawObject(ctx, o, 0, 0, 0);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'relief' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

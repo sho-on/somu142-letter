@@ -5,14 +5,14 @@
 // 食堂と第二学生会館は架空の間取り。教室番号やサークル名は出さない。
 //
 // タイル（1 文字）
-//   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
+//   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / F 人工芝のグラウンド / c テニスコート / f フェンス / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
 //   屋内: . 床 / # 壁 / _ 建物の外 / R 教室（中には入れない） / U お手洗い / d 教室の扉 / S 階段 / V エレベーター / E 出口
 //         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
 import { FLOOR_PLANS } from './game-floors.js';
 
-const SOLID = new Set(['h', 'n', 't', 'w', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
+const SOLID = new Set(['h', 'n', 'f', 't', 'w', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
 const TRIGGER = new Set(['D', 'S', 'V', 'E']);
 
 function finalize(map) {
@@ -191,9 +191,31 @@ function buildOutdoor() {
   // 実行委員（通りすがり）が見回りをする場所
   const staffSpots = [[12, 27], [33, 33], [41, 44], [20, 19]];
 
-  const tiles = g.map((r) => r.join(''));
+  // 北へ NORTH 行広げて、体育館の北のグラウンドとテニスコートを足す（ここより上はフェスのマップどおりの座標で書き、最後にまとめてずらす）
+  const NORTH = 10;
+  const sh = (o) => { o.y += NORTH; return o; };
+  buildings.forEach((b) => { sh(b); if (b.poly) b.poly = b.poly.map(([x, y]) => [x, y + NORTH]); });
+  objects.forEach(sh); decor.forEach(sh);
+  links.forEach((l) => { sh(l); sh(l.outside); });
+  staffSpots.forEach((p) => { p[1] += NORTH; });
+  const top = Array.from({ length: NORTH }, () => Array(W).fill('g'));
+  const all = [...top, ...g];
+  for (let x = 1; x < W - 1; x++) if (all[NORTH][x] === 'h') all[NORTH][x] = 'g'; // もとの北のふちの植え込みは外す
+  const fill = (x, y, w, h, t) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) all[j][i] = t; };
+  // グラウンド（人工芝）とテニスコート。まわりは緑のフェンス
+  fill(1, 1, 7, 9, 'f'); fill(2, 2, 5, 7, 'c');
+  fill(9, 1, 17, 12, 'f'); fill(10, 2, 15, 10, 'F');
+  objects.push(
+    { type: 'pitch', x: 10, y: 2, w: 15, h: 10, walkable: true },
+    { type: 'courts', x: 2, y: 2, w: 5, h: 7, walkable: true },
+    { type: 'place-sign', name: 'グラウンド', x: 17, y: 1, walkable: true },
+    { type: 'place-sign', name: 'テニスコート', x: 4, y: 1, walkable: true },
+  );
+  for (let x = 0; x < W; x++) all[0][x] = 'h';
+  for (let y = 0; y < NORTH; y++) { all[y][0] = 'h'; all[y][W - 1] = 'h'; }
+  const tiles = all.map((r) => r.join(''));
   return finalize({
-    id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H, tiles, buildings, objects, decor, links, staffSpots,
+    id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H + NORTH, tiles, buildings, objects, decor, links, staffSpots,
   });
 }
 
@@ -222,7 +244,7 @@ const SHOKUDO1 = indoor({
     #..............#
     ################`,
   stairs: [{ x: 1, y: 1, spawn: { x: 2, y: 2 } }],
-  links: [{ x: 15, y: 4, to: { map: 'outdoor', x: 10, y: 26 } }],
+  links: [{ x: 15, y: 4, to: { map: 'outdoor', x: 10, y: 36 } }],
   props: [{ type: 'counter-sign', x: 7, y: 1, w: 5, label: '食堂', msg: ['今日は模擬店に人が流れて、食堂はすこし静か。'] }],
 });
 
@@ -282,8 +304,8 @@ const GAKKAN2_1 = indoor({
     #######EE#######`,
   stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }],
   links: [
-    { x: 7, y: 7, to: { map: 'outdoor', x: 13, y: 18 } },
-    { x: 8, y: 7, to: { map: 'outdoor', x: 13, y: 18 } },
+    { x: 7, y: 7, to: { map: 'outdoor', x: 13, y: 28 } },
+    { x: 8, y: 7, to: { map: 'outdoor', x: 13, y: 28 } },
   ],
   props: [
     { type: 'note', x: 1, y: 1, w: 5, msg: ['ラックに備品がぎっしり。', 'コーン、ロープ、ブルーシート、拡声器。'] },
