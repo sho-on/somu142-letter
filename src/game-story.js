@@ -69,8 +69,8 @@ export const NPCS = [
     talk: [{ who: '来場者', text: 'あ、実行委員さん！ ちょうどよかった。' }],
   },
   {
-    id: 'kyoku', name: '局室の実行委員', look: 'staff', map: 'gakkan2_2', x: 8, y: 6, dir: 'up', chapter: 'day2',
-    talk: [{ who: '局室の実行委員', text: 'お疲れさまです！ 差し入れのお菓子、あるよ。' }],
+    id: 'bihin', name: '備品担当', look: 'staff', map: 'shokudo2', x: 13, y: 3, dir: 'down', chapter: 'day2',
+    talk: [{ who: '備品担当', text: 'お疲れさまです！ 差し入れのお菓子、あるよ。' }],
   },
   {
     id: 'ls_staff', name: 'LS101 担当', look: 'staff3', map: 'ls1', x: 4, y: 7, dir: 'left', chapter: 'day2',
@@ -289,20 +289,20 @@ export const STORY = {
         start: { map: 'outdoor', x: 43, y: 52, dir: 'up' },
         enter: [
           { radio: true, text: 'LS101 より本部。Meijic Station のリハで、延長コードが 1 本足りません。どうぞ。' },
-          { radio: true, text: '本部より総務。第二学生会館 2F の局室から 1 本、LS101 まで持っていってもらえますか。どうぞ。' },
+          { radio: true, text: '本部より総務。食堂 2F の備品の棚から 1 本、LS101 まで持っていってもらえますか。どうぞ。' },
           '（「総務了解、取りに行きます」と返した）',
         ],
-        objective: '第二学生会館 2F で延長コードを借りよう',
-        goal: { talk: 'kyoku' },
+        objective: '食堂 2F で延長コードを借りよう',
+        goal: { talk: 'bihin' },
         done: [
-          { who: '局室の実行委員', text: '延長コードね、はいこれ。貸し出し表には書いといたよ。' },
-          { who: '局室の実行委員', text: '14:00 開演でしょ？ LS101 まで急いで！' },
+          { who: '備品担当', text: '延長コードね、はいこれ。貸し出し表には書いといたよ。' },
+          { who: '備品担当', text: '14:00 開演でしょ？ LS101 まで急いで！' },
         ],
       },
       {
         id: 'cord-to-ls',
         clock: '13:45',
-        start: { map: 'gakkan2_2', x: 8, y: 5, dir: 'up' },
+        start: { map: 'shokudo2', x: 13, y: 4, dir: 'up' },
         objective: 'LS101 へ延長コードを届けよう',
         goal: { talk: 'ls_staff' },
         done: [

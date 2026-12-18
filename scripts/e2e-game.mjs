@@ -201,7 +201,7 @@ await wait(400);
 s = await state();
 check(s.chapter === 'day2' && s.step === 0, `2日目が始まる（${s.chapter} step ${s.step}）`);
 await page.evaluate(() => window.__game.skipDialog());
-for (const m of ['shokudo3', 'gakkan2_1', 'gakkan2_2', 'ichi1', 'ichi2', 'ichi3', 'ichi4', 'media1', 'media2', 'media3', 'media4', 'media5', 'media6', 'ls1', 'ls2', 'ls3', 'ls4', 'ls5', 'ls6']) {
+for (const m of ['shokudo3', 'ichi1', 'ichi2', 'ichi3', 'ichi4', 'media1', 'media2', 'media3', 'media4', 'media5', 'media6', 'ls1', 'ls2', 'ls3', 'ls4', 'ls5', 'ls6']) {
   await page.evaluate((id) => window.__game.teleport(id, ...window.__game.spawnOf(id)), m);
   await wait(120);
   s = await state();

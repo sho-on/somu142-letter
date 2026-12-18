@@ -2,7 +2,7 @@
 //
 // 屋外は第142回明大祭のキャンパスマップに格子を重ねて写したもの（建物の位置・形・広場の植え込み・立入禁止の柵）。
 // 屋内のうち第一校舎・メディア棟・ラーニングスクエアは、パンフのフロアマップに合わせた間取り（game-floors.js）。
-// 食堂と第二学生会館は架空の間取り。教室番号やサークル名は出さない。
+// 食堂は架空の間取り。第二学生会館には入らない。教室番号やサークル名は出さない。
 //
 // タイル（1 文字）
 //   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / F 人工芝のグラウンド / c テニスコート / f フェンス / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
@@ -140,13 +140,13 @@ function buildOutdoor() {
   const door = (x, y, to, outside) => { dot(x, y, 'D'); links.push({ x, y, to, outside }); };
   door(39, 26, { map: 'ichi1', x: 19, y: 35 }, { x: 39, y: 27 }); // 第一校舎は南
   door(9, 26, { map: 'shokudo1', x: 14, y: 4 }, { x: 10, y: 26 }); // 食堂は広場に面した東
-  door(13, 17, { map: 'gakkan2_1', x: 7, y: 6 }, { x: 13, y: 18 });
   door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
   door(12, 40, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 39 }); // ラーニングスクエアは北
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
   closed(13, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
   closed(45, 42, ['図書館は明大祭のあいだもしずか。']);
   closed(13, 10, ['体育館。今日は用事がない。']);
+  closed(13, 17, ['第二学生会館。今日は用事がない。']);
 
   // ステージ・総合インフォメーション・模擬店など（置き物）
   objects.push(
@@ -281,50 +281,6 @@ const SHOKUDO3 = indoor({
   ],
 });
 
-// 第二学生会館（1F 倉庫・2F 局室。間取りは架空）
-const GAKKAN2_1 = indoor({
-  id: 'gakkan2_1', name: '第二学生会館 1F 倉庫', building: 'gakkan2', floor: 1,
-  ascii: `
-    ################
-    #KKKKK..XXXX..S#
-    #..............#
-    #XX..KKKK..XX..#
-    #XX............#
-    #....XXXX....P.#
-    #..............#
-    #######EE#######`,
-  stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }],
-  links: [
-    { x: 7, y: 7, to: { map: 'outdoor', x: 13, y: 28 } },
-    { x: 8, y: 7, to: { map: 'outdoor', x: 13, y: 28 } },
-  ],
-  props: [
-    { type: 'note', x: 1, y: 1, w: 5, msg: ['ラックに備品がぎっしり。', 'コーン、ロープ、ブルーシート、拡声器。'] },
-    { type: 'note', x: 5, y: 3, w: 4, msg: ['予備のテントのポールと重り。'] },
-    { type: 'note', x: 8, y: 1, w: 4, msg: ['段ボールに「ガムテ」「養生」「軍手」と書いてある。'] },
-  ],
-});
-
-const GAKKAN2_2 = indoor({
-  id: 'gakkan2_2', name: '第二学生会館 2F 局室', building: 'gakkan2', floor: 2,
-  ascii: `
-    ################
-    #S...WWWW...KKK#
-    #..............#
-    #..TTTT..TTTT..#
-    #..............#
-    #..TTTT..TTTT..#
-    #..............#
-    #XX..........P.#
-    ################`,
-  stairs: [{ x: 1, y: 1, spawn: { x: 1, y: 2 } }],
-  props: [
-    { type: 'note', x: 5, y: 1, w: 4, label: 'ホワイトボード', msg: ['局ごとの今日の動きが、びっしり書いてある。'] },
-    { type: 'note', x: 12, y: 1, w: 3, msg: ['延長コードとドラムリールの棚。', '貸し出し表に名前を書いてから持っていく決まり。'] },
-    { type: 'note', x: 1, y: 7, w: 2, msg: ['差し入れのお菓子の箱。', '「ご自由にどうぞ」と書いてある。'] },
-  ],
-});
-
 // ステージ正面の、観客が立つマス（近い列から順に）。
 //   face: 'east' ならステージの右、'south' なら下、'north' なら上に AUDIENCE_DEPTH 列。3 マスに 1 本は通路として空ける（キーボードでも通り抜けられるように）
 export const AUDIENCE_DEPTH = 5;
@@ -343,13 +299,12 @@ export function audienceSpots(stage) {
   return spots;
 }
 
-export const MAPS = Object.fromEntries([buildOutdoor(), SHOKUDO1, SHOKUDO2, SHOKUDO3, GAKKAN2_1, GAKKAN2_2, ...FLOOR_PLANS.map(indoor)].map((m) => [m.id, m]));
+export const MAPS = Object.fromEntries([buildOutdoor(), SHOKUDO1, SHOKUDO2, SHOKUDO3, ...FLOOR_PLANS.map(indoor)].map((m) => [m.id, m]));
 
 // 建物の階（まだ作っていない階は「用事がない」と表示する）
 export const BUILDING_FLOORS = {
   shokudo: { name: '食堂', floors: [1, 2, 3] },
   ichi: { name: '第一校舎', floors: [1, 2, 3, 4] },
-  gakkan2: { name: '第二学生会館', floors: [1, 2] },
   ls: { name: 'ラーニングスクエア', floors: [1, 2, 3, 4, 5, 6] },
   media: { name: 'メディア棟', floors: [1, 2, 3, 4, 5, 6] },
 };
