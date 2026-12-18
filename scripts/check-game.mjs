@@ -30,7 +30,7 @@ for (const map of Object.values(MAPS)) {
     check(map.tiles[l.y][l.x] === 'D' || map.tiles[l.y][l.x] === 'E', `${map.id} (${l.x},${l.y}) は出入口のマスではない`);
   }
   for (const s of map.stairs) {
-    check(map.tiles[s.y][s.x] === 'S', `${map.id} の階段 (${s.x},${s.y}) が S ではない`);
+    check('SV'.includes(map.tiles[s.y][s.x]), `${map.id} の階段 (${s.x},${s.y}) が S / V ではない`);
     check(walkable(map, s.spawn.x, s.spawn.y), `${map.id} の階段の降り口 (${s.spawn.x},${s.spawn.y}) が立てないマス`);
     check(BUILDING_FLOORS[map.building]?.floors.includes(map.floor), `${map.id} の階 ${map.floor} が BUILDING_FLOORS にない`);
     pass();
@@ -48,7 +48,7 @@ for (const map of Object.values(MAPS)) {
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     const t = map.tiles[y][x];
     if (t === 'D' || t === 'E') check(map.links.some((l) => l.x === x && l.y === y), `${map.id} (${x},${y}) の出入口に行き先がない`);
-    if (t === 'S') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
+    if (t === 'S' || t === 'V') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
   }
 }
 

@@ -23,6 +23,14 @@ function canvas(w, h) {
   return [c, ctx];
 }
 
+// 部屋（R・U）のふち。edges は隣が別の部屋か部屋でない側
+function roomEdges(px, edges, c) {
+  if (edges.up) px(c, 0, 0, T, 2);
+  if (edges.down) px(c, 0, 14, T, 2);
+  if (edges.left) px(c, 0, 0, 2, T);
+  if (edges.right) px(c, 14, 0, 2, T);
+}
+
 // ---------------------------------------------------------------- 地面のタイル
 // edges … 吹き抜け（O）のふちのうち、廊下に接している側 { up, down, left, right }
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
@@ -117,9 +125,28 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       px('#837d8c', 0, 0, T, 2);
       break;
     }
+    case 'U': { // お手洗い（中には入れない）。部屋のふちだけ線を引く
+      px('#c9dde6', 0, 0, T, T);
+      if ((x / T + y / T) % 4 === 0) { px('#9fbccb', 5, 3, 6, 4); px('#9fbccb', 6, 8, 4, 5); }
+      roomEdges(px, edges, '#88a3b2');
+      break;
+    }
+    case 'V': { // エレベーター
+      drawTile(ctx, '.', x, y, seed);
+      px('#8c8f96', 1, 1, 14, 14); px('#c9ccd2', 2, 2, 5, 13); px('#c9ccd2', 9, 2, 5, 13);
+      px('#6d7077', 7, 2, 2, 13); px('#ffe08a', 7, 0, 2, 1);
+      break;
+    }
+    case 'Y': { // エスカレーター（通れない）
+      px('#9aa0a8', 0, 0, T, T);
+      for (let k = 0; k < 4; k++) px('#c3c8cf', 1, 1 + k * 4, 14, 2);
+      px('#5c6168', 0, 0, 1, T); px('#5c6168', 15, 0, 1, T);
+      break;
+    }
     case 'R': case 'd': {
       px('#b9b0c4', 0, 0, T, T);
-      px('#a79db4', 0, 0, T, 1); px('#a79db4', 0, 0, 1, T);
+      if (edges.room) roomEdges(px, edges, '#8f84a0');
+      else { px('#a79db4', 0, 0, T, 1); px('#a79db4', 0, 0, 1, T); }
       if (t === 'R' && (x / T + y / T) % 3 === 0) px('#c8c0d2', 4, 5, 8, 6);
       if (t === 'd') {
         px('#b48a64', 3, 2, 10, 14);
@@ -342,7 +369,12 @@ export function renderMapLayer(map) {
       let t = map.tiles[y][x];
       if (t === 'B') t = 'p';
       const open = (i, j) => map.tiles[j]?.[i] !== undefined && map.tiles[j][i] !== 'O';
-      const edges = t === 'O' ? { up: open(x, y - 1), down: open(x, y + 1), left: open(x - 1, y), right: open(x + 1, y) } : undefined;
+      // 部屋の区切り: 隣が別の部屋（roomId が違う）か、部屋でない側
+      const rid = (i, j) => (i < 0 || j < 0 || i >= map.w || j >= map.h ? -2 : map.roomId[j * map.w + i]);
+      const other = (i, j) => rid(i, j) !== rid(x, y);
+      let edges;
+      if (t === 'O') edges = { up: open(x, y - 1), down: open(x, y + 1), left: open(x - 1, y), right: open(x + 1, y) };
+      else if (map.roomId && rid(x, y) >= 0) edges = { room: true, up: other(x, y - 1), down: other(x, y + 1), left: other(x - 1, y), right: other(x + 1, y) };
       drawTile(ctx, t, x * T, y * T, x * 7919 + y * 104729, edges);
     }
   }

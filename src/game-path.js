@@ -151,9 +151,13 @@ export function exitsOf(maps, map) {
   return list;
 }
 
-// 階段 from を使って別の階 floorMap へ移ったときに出る階段（同じ id のもの。なければ最初の階段）
+// 階段 from を使って別の階 floorMap へ移ったときに出る階段（同じ id のもの）
+//   同じ id がない階（その階まで通じていない階段）では、いちばん近い位置の階段・エレベーターに出る
 export function arrivalStair(floorMap, from) {
-  return floorMap.stairs.find((t) => from?.id && t.id === from.id) ?? floorMap.stairs[0];
+  const same = floorMap.stairs.find((t) => from?.id && t.id === from.id);
+  if (same || !from) return same ?? floorMap.stairs[0];
+  const d = (t) => Math.abs(t.x - from.x) + Math.abs(t.y - from.y);
+  return floorMap.stairs.reduce((a, b) => (d(b) < d(a) ? b : a));
 }
 
 export function floorsOf(maps, building) {

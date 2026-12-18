@@ -26,6 +26,9 @@ const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
 const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
 const WANDER_MAX_STEPS = 10;
 const VISITOR_COUNT = 16;
+// 建物の中の通りすがりの人（上限と、何マスに 1 人か）
+const INDOOR_VISITOR_MAX = 6;
+const INDOOR_TILES_PER_VISITOR = 180;
 // ステージ前の観客の人数（演目中／もうすぐ始まる）と「もうすぐ」の幅（分）
 const AUDIENCE_NOW = 12;
 const AUDIENCE_SOON = 4;
@@ -163,6 +166,18 @@ function spawnNpcs() {
       list.push(a);
     }
     list.push(...spawnAudience(map, list));
+  } else if (map.roomId) {
+    // フロアマップから作った階には、通りすがりの人を少しだけ（広さに合わせて）
+    seed = 11 + game.step * 31 + map.floor * 7;
+    const count = Math.min(INDOOR_VISITOR_MAX, Math.floor((map.w * map.h) / INDOOR_TILES_PER_VISITOR));
+    for (let i = 0; i < count; i++) {
+      const pos = randomWalkable(map);
+      const near = (x, y) => Math.abs(x - pos?.[0]) + Math.abs(y - pos?.[1]) <= 1;
+      if (!pos || list.some((a) => near(a.x, a.y)) || (game.player && near(game.player.x, game.player.y))) continue;
+      const a = makeActor(VISITOR_LOOKS[(i + map.floor) % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
+      Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[(i + map.floor) % AMBIENT_LINES.length], wanderAt: rand() * 3000, home: pos });
+      list.push(a);
+    }
   }
   game.npcs = list;
 }
@@ -516,7 +531,7 @@ function onArrive() {
       return true;
     }
   }
-  if (t === 'S') {
+  if (t === 'S' || t === 'V') {
     p.path = [];
     game.pending = null;
     openFloors();

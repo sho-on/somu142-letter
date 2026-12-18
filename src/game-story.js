@@ -60,7 +60,7 @@ export const NPCS = [
     talk: [{ who: '子ども', text: 'おかあさん、どこかなあ……。' }],
   },
   {
-    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 6, y: 5, dir: 'left', chapter: 'day1', visible: { until: 'find-parent' },
+    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 7, y: 22, dir: 'left', chapter: 'day1', visible: { until: 'find-parent' },
     talk: [{ who: '保護者', text: '子どもが見当たらなくて……。さっきまでここにいたんですけど。' }],
   },
   // 2日目
@@ -73,7 +73,7 @@ export const NPCS = [
     talk: [{ who: '局室の実行委員', text: 'お疲れさまです！ 差し入れのお菓子、あるよ。' }],
   },
   {
-    id: 'ls_staff', name: 'LS101 担当', look: 'staff3', map: 'ls1', x: 3, y: 6, dir: 'right', chapter: 'day2',
+    id: 'ls_staff', name: 'LS101 担当', look: 'staff3', map: 'ls1', x: 4, y: 7, dir: 'left', chapter: 'day2',
     talk: [{ who: 'LS101 担当', text: '照明と音響、最終チェック中です！' }],
   },
   {
@@ -81,12 +81,12 @@ export const NPCS = [
     talk: [{ who: '来場者', text: '……すみません、ちょっとだけ休ませてください。' }],
   },
   {
-    id: 'nurse', name: '診療所の人', look: 'nurse', map: 'ichi2', x: 17, y: 10, dir: 'right',
+    id: 'nurse', name: '診療所の人', look: 'nurse', map: 'ichi2', x: 25, y: 32, dir: 'up',
     talk: [{ who: '診療所の人', text: 'こまめに水分とってね。実行委員さんも倒れちゃだめだよ。' }],
   },
   // 3日目
   {
-    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 14, y: 6, dir: 'down', chapter: 'day3',
+    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 10, y: 10, dir: 'down', chapter: 'day3',
     talk: [{ who: 'メディア棟の実行委員', text: '5F は奥まってるから、案内がだいじなんだよね。' }],
   },
   {
@@ -204,7 +204,7 @@ export const STORY = {
       {
         id: 'fight-on-the-stage',
         clock: '16:50',
-        start: { map: 'ichi3', x: 6, y: 6, dir: 'down' },
+        start: { map: 'ichi3', x: 8, y: 24, dir: 'down' },
         enter: [
           'そのあとも、落とし物の受け渡しに道案内、ごみ袋の交換……。気づけば空が夕方の色になってきた。',
           { radio: true, text: '本部より全体。17:10 から Fight on the Stage です。手の空いている人は、メインステージの客席誘導お願いします。どうぞ。' },
@@ -315,7 +315,7 @@ export const STORY = {
       {
         id: 'sick',
         clock: '15:20',
-        start: { map: 'ls1', x: 4, y: 7, dir: 'left' },
+        start: { map: 'ls1', x: 5, y: 8, dir: 'left' },
         enter: [
           { radio: true, text: 'こちら本部、総務どうぞ。' },
           '（「総務です、どうぞ」と返す）',
@@ -346,7 +346,7 @@ export const STORY = {
       {
         id: 'chuyasai',
         clock: '17:00',
-        start: { map: 'ichi2', x: 16, y: 9, dir: 'down' },
+        start: { map: 'ichi2', x: 23, y: 33, dir: 'right' },
         enter: [
           '気づけば夕方。ちょうちんに明かりが入りはじめる。',
           { radio: true, text: '本部より全体。17:10 から中夜祭です。手の空いている人は、メインステージの客席誘導お願いします。どうぞ。' },
@@ -410,7 +410,7 @@ export const STORY = {
       {
         id: 'meidaio',
         clock: '13:45',
-        start: { map: 'media5', x: 15, y: 5, dir: 'down' },
+        start: { map: 'media5', x: 12, y: 10, dir: 'left' },
         enter: [
           { radio: true, text: '本部より全体。14:00 から明大王です。メインステージの客席整理、手の空いている人お願いします。どうぞ。' },
         ],
