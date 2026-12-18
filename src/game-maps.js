@@ -128,7 +128,7 @@ function buildOutdoor() {
     { id: 'east2', name: '', x: 50, y: 13, w: 5, h: 2, color: 'gray' },
     { id: 'east3', name: '', x: 55, y: 12, w: 4, h: 6, color: 'gray' },
     { id: 'library', name: '和泉図書館', x: 47, y: 33, w: 11, h: 4, poly: libPoly, color: 'library' },
-    { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'mint' },
+    { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'media' },
     { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'ls' },
     { id: 'guard', name: '守衛所', x: 38, y: 46, w: 3, h: 2, color: 'gray' },
   ];

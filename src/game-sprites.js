@@ -237,6 +237,8 @@ const ROOF = {
   ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
   // 第一校舎: 白いタイルの壁と、緑がかったガラスの窓の帯
   ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
+  // メディア棟: ガラスのカーテンウォールと、ベージュがかった灰色のパネル
+  media: ['#d3d5d4', '#c2c5c4', '#eceeed', '#9fa3a2', '#d6cfc6', '#a3c0cf'],
   // 和泉図書館: 屋上庭園の緑、白いふち、銀色の横のルーバー
   library: ['#a3b06e', '#8b9a58', '#f3f4f2', '#b4b8b7'],
 };
@@ -313,6 +315,14 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
     ctx.fillStyle = shade;
     for (let i = x + 8; i < x + w - 4; i += 24) ctx.fillRect(i, y + 6, 10, Math.max(4, h - wallH - 12));
   }
+  if (b.color === 'media') {
+    // 北の広場に面したガラスの面を、屋上のふちの帯で見せる。西の端はベージュのパネルの箱
+    const panel = Math.round(w * 0.22);
+    ctx.fillStyle = win; ctx.fillRect(x + panel, y, w - panel, 6);
+    ctx.fillStyle = '#e3edf2'; for (let i = x + panel; i < x + w; i += 4) ctx.fillRect(i, y, 1, 6);
+    ctx.fillStyle = '#d6cfc6'; ctx.fillRect(x, y, panel, h - wallH - 2);
+    ctx.fillStyle = '#c3bbb1'; ctx.fillRect(x + panel - 1, y, 1, h - wallH - 2);
+  }
   if (b.id === 'ichi') {
     // 中央の吹き抜けの天窓
     const sx = x + Math.round(w * 0.28), sy = y + Math.round(h * 0.42), sw = Math.round(w * 0.3), sh = Math.round(h * 0.26);
@@ -326,7 +336,18 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   // 正面の壁と窓
   ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
   ctx.fillStyle = win;
-  if (b.color === 'ichi') {
+  if (b.color === 'media') {
+    // ガラスのカーテンウォール（細かい格子）。西の端はベージュのパネル、足もとは濃い灰色の帯とピロティ
+    const wy = y + h - wallH, panel = Math.round(w * 0.22);
+    ctx.fillRect(x + panel, wy, w - panel, wallH - 5);
+    ctx.fillStyle = '#e3edf2';
+    for (let i = x + panel; i < x + w; i += 4) ctx.fillRect(i, wy, 1, wallH - 5);
+    for (let j = wy + 3; j < wy + wallH - 5; j += 4) ctx.fillRect(x + panel, j, w - panel, 1);
+    ctx.fillStyle = wall; ctx.fillRect(x, wy, panel, wallH - 5);
+    ctx.fillStyle = '#c3bbb1'; for (let i = x + 6; i < x + panel; i += 10) ctx.fillRect(i, wy, 1, wallH - 5);
+    ctx.fillStyle = '#6b6f74'; ctx.fillRect(x, wy + wallH - 5, w, 4);
+    ctx.fillStyle = '#d0d3d6'; for (let i = x + 4; i < x + w; i += 20) ctx.fillRect(i, wy + wallH - 5, 2, 4); // 柱
+  } else if (b.color === 'ichi') {
     // 白いタイルの壁に、横に長く続く窓の帯（細い縦の桟）。1 階は柱の並ぶピロティ
     const wy = y + h - wallH;
     ctx.fillRect(x + 2, wy + 2, w - 4, 5);
