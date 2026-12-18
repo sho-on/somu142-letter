@@ -38,11 +38,18 @@ export const LOOKS = {
 export const NPCS = [
   {
     id: 'senpai', name: '先輩', look: 'staff2', map: 'shokudo2', x: 8, y: 4, dir: 'down',
-    talk: [{ who: '先輩', text: '本部テントは正門入ってすぐ、エントランスエリアの横ね。迷ったら無線で聞いて！' }],
+    talk: [
+      { who: '先輩', text: '本部はこの食堂の 2F と 3F。朝の連絡は 3F でやってるよ。' },
+      { who: '先輩', text: '迷子と落とし物は、図書館前の総合インフォメーションのテントね。' },
+    ],
   },
   {
-    id: 'honbu', name: '本部の人', look: 'staff3', map: 'outdoor', x: 44, y: 39, dir: 'down',
+    id: 'honbu', name: '本部の人', look: 'staff', map: 'shokudo3', x: 8, y: 6, dir: 'up',
     talk: [{ who: '本部', text: 'なんかあったら、すぐ無線ちょうだい。報連相だいじに！' }],
+  },
+  {
+    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 44, y: 39, dir: 'down',
+    talk: [{ who: '総合インフォメーション', text: '迷子・落とし物・道案内、ぜんぶここで受け付けてます！' }],
   },
   {
     id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 9, y: 34, dir: 'left',
@@ -66,7 +73,7 @@ export const NPCS = [
     talk: [{ who: '局室の実行委員', text: 'お疲れさまです！ 差し入れのお菓子、あるよ。' }],
   },
   {
-    id: 'ls_staff', name: 'LS101 担当', look: 'staff3', map: 'ls1', x: 10, y: 10, dir: 'up', chapter: 'day2',
+    id: 'ls_staff', name: 'LS101 担当', look: 'staff3', map: 'ls1', x: 3, y: 6, dir: 'right', chapter: 'day2',
     talk: [{ who: 'LS101 担当', text: '照明と音響、最終チェック中です！' }],
   },
   {
@@ -74,12 +81,12 @@ export const NPCS = [
     talk: [{ who: '来場者', text: '……すみません、ちょっとだけ休ませてください。' }],
   },
   {
-    id: 'nurse', name: '診療所の人', look: 'nurse', map: 'ichi2', x: 19, y: 10, dir: 'right',
+    id: 'nurse', name: '診療所の人', look: 'nurse', map: 'ichi2', x: 17, y: 10, dir: 'right',
     talk: [{ who: '診療所の人', text: 'こまめに水分とってね。実行委員さんも倒れちゃだめだよ。' }],
   },
   // 3日目
   {
-    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 9, y: 5, dir: 'down', chapter: 'day3',
+    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 14, y: 6, dir: 'down', chapter: 'day3',
     talk: [{ who: 'メディア棟の実行委員', text: '5F は奥まってるから、案内がだいじなんだよね。' }],
   },
   {
@@ -114,19 +121,32 @@ export const STORY = {
         start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
         enter: [
           '第142回明大祭、1日目の朝。',
-          '食堂 2F の実行委員控室。紫の法被がずらりと並ぶ。',
+          '食堂 2F の本部。紫の法被がずらりと並ぶ。',
           { who: '先輩', text: 'お疲れさまです！ ……朝でも「お疲れさま」なの、もう慣れた？' },
           { who: '先輩', text: '法被よし、名札よし、無線よし。……うん、ばっちり。' },
-          { who: '先輩', text: '3日間よろしくね。まずは本部に顔出してきて。シフト表もらえるから。' },
+          { who: '先輩', text: '3日間よろしくね。まずは上の 3F で朝の連絡。シフト表もらえるから。' },
           '（行きたい場所をタップすると、そこまで歩きます）',
           '（人や物をタップすると、話しかけたり調べたりできます）',
         ],
-        objective: '本部テントに顔を出そう',
+        objective: '食堂 3F の本部で朝の連絡を聞こう',
         goal: { talk: 'honbu' },
         done: [
           { who: '本部', text: 'お疲れさまです！ 無線の電池、満タン？' },
           { who: '本部', text: 'はい、シフト表。総務はしばらく巡回メインでお願いします。' },
-          { who: '本部', text: 'で、11:00 から Opening。メインステージの様子、見てきてもらえる？' },
+          { who: '本部', text: 'さっそくだけど、この予備の電池を総合インフォメーションに届けてもらえる？ 図書館前のテントね。' },
+        ],
+      },
+      {
+        id: 'battery',
+        clock: '10:30',
+        start: { map: 'shokudo3', x: 8, y: 4, dir: 'down' },
+        objective: '総合インフォメーションに電池を届けよう',
+        goal: { talk: 'info' },
+        done: [
+          { who: '総合インフォメーション', text: 'わ、助かる！ 朝いちで無線の電池が切れそうだったんだ。' },
+          { who: '総合インフォメーション', text: '迷子や落とし物の連絡は、ここから無線で本部に流すからね。' },
+          { radio: true, text: '本部より総務。11:00 から Opening です。メインステージの様子、見てきてもらえますか。どうぞ。' },
+          '（「総務了解」と返した）',
         ],
       },
       {
@@ -224,19 +244,19 @@ export const STORY = {
           '2日目の朝。今日は土曜日。',
           { who: '先輩', text: 'お疲れさまです！ 今日は土曜だから、来場者いっきに増えるよ。' },
           { who: '先輩', text: '昨日の疲れ、残ってない？ ……残ってるよね。わたしも。' },
-          { who: '先輩', text: 'まずは本部で朝の連絡、聞いてきて。' },
+          { who: '先輩', text: 'まずは 3F で朝の連絡、聞いてきて。' },
         ],
-        objective: '本部で朝の連絡を聞こう',
+        objective: '食堂 3F の本部で朝の連絡を聞こう',
         goal: { talk: 'honbu' },
         done: [
           { who: '本部', text: 'お疲れさまです！ 今日は人が多いから、落とし物と迷子が増えると思う。' },
-          { who: '本部', text: '無線、こまめに聞いててね。' },
+          { who: '本部', text: '届いた落とし物は、総合インフォメーションにまとめてね。無線、こまめに聞いてて。' },
         ],
       },
       {
         id: 'lost-wallet',
         clock: '11:30',
-        start: { map: 'outdoor', x: 44, y: 40, dir: 'up' },
+        start: { map: 'shokudo3', x: 8, y: 4, dir: 'down' },
         enter: [
           { radio: true, text: 'こちら本部、総務どうぞ。' },
           '（「総務です、どうぞ」と返す）',
@@ -247,20 +267,20 @@ export const STORY = {
         goal: { talk: 'finder' },
         done: [
           { who: '来場者', text: 'これ、そこのベンチの下に落ちてました。' },
-          { who: '自分', text: 'ありがとうございます！ 本部でお預かりしますね。' },
+          { who: '自分', text: 'ありがとうございます！ 総合インフォメーションでお預かりしますね。' },
           '拾った場所と時間をメモして、落とし物の札をつける。',
         ],
       },
       {
-        id: 'wallet-to-honbu',
+        id: 'wallet-to-info',
         clock: '11:45',
         start: { map: 'outdoor', x: 22, y: 35, dir: 'right' },
-        objective: '落とし物を本部に届けよう',
-        goal: { talk: 'honbu' },
+        objective: '総合インフォメーションに落とし物を届けよう',
+        goal: { talk: 'info' },
         done: [
-          { who: '本部', text: '受け取りました。落とし物の台帳に記入、っと。' },
-          '……30 分後。持ち主の方が本部に来て、財布は無事に戻った。',
-          { who: '本部', text: '持ち主さん、すごくほっとしてたよ。ありがとう！' },
+          { who: '総合インフォメーション', text: '受け取りました。落とし物の台帳に記入、っと。' },
+          '……30 分後。持ち主の方がテントに来て、財布は無事に戻った。',
+          { who: '総合インフォメーション', text: '持ち主さん、すごくほっとしてたよ。ありがとう！' },
         ],
       },
       {
@@ -295,7 +315,7 @@ export const STORY = {
       {
         id: 'sick',
         clock: '15:20',
-        start: { map: 'ls1', x: 10, y: 9, dir: 'up' },
+        start: { map: 'ls1', x: 4, y: 7, dir: 'left' },
         enter: [
           { radio: true, text: 'こちら本部、総務どうぞ。' },
           '（「総務です、どうぞ」と返す）',
@@ -326,7 +346,7 @@ export const STORY = {
       {
         id: 'chuyasai',
         clock: '17:00',
-        start: { map: 'ichi2', x: 19, y: 9, dir: 'down' },
+        start: { map: 'ichi2', x: 16, y: 9, dir: 'down' },
         enter: [
           '気づけば夕方。ちょうちんに明かりが入りはじめる。',
           { radio: true, text: '本部より全体。17:10 から中夜祭です。手の空いている人は、メインステージの客席誘導お願いします。どうぞ。' },
@@ -366,9 +386,9 @@ export const STORY = {
         enter: [
           '3日目の朝。明大祭、最終日。',
           { who: '先輩', text: 'お疲れさまです。……最終日だね。' },
-          { who: '先輩', text: '天気予報だと、午後から雨かも。本部で確認してきて。' },
+          { who: '先輩', text: '天気予報だと、午後から雨かも。3F で確認してきて。' },
         ],
-        objective: '本部で最終日の連絡を聞こう',
+        objective: '食堂 3F の本部で朝の連絡を聞こう',
         goal: { talk: 'honbu' },
         done: [
           { who: '本部', text: 'お疲れさまです！ 最終日、よろしくお願いします。' },
@@ -379,7 +399,7 @@ export const STORY = {
       {
         id: 'delivery',
         clock: '11:00',
-        start: { map: 'outdoor', x: 44, y: 40, dir: 'up' },
+        start: { map: 'shokudo3', x: 8, y: 4, dir: 'down' },
         objective: 'メディア棟 5F に案内表示を届けよう',
         goal: { talk: 'media_staff' },
         done: [
@@ -390,7 +410,7 @@ export const STORY = {
       {
         id: 'meidaio',
         clock: '13:45',
-        start: { map: 'media5', x: 9, y: 4, dir: 'down' },
+        start: { map: 'media5', x: 15, y: 5, dir: 'down' },
         enter: [
           { radio: true, text: '本部より全体。14:00 から明大王です。メインステージの客席整理、手の空いている人お願いします。どうぞ。' },
         ],
@@ -445,9 +465,9 @@ export const STORY = {
         start: { map: 'outdoor', x: 10, y: 34, dir: 'left' },
         enter: [
           { radio: true, text: '本部より全体。第142回明大祭、すべての一般公開が終了しました。' },
-          { radio: true, text: '3日間、本当にお疲れさまでした。撤収が終わったら、控室に集合してください。以上。' },
+          { radio: true, text: '3日間、本当にお疲れさまでした。撤収が終わったら、食堂 2F の本部に集合してください。以上。' },
         ],
-        objective: '控室に戻ろう',
+        objective: '食堂 2F の本部に戻ろう',
         goal: { talk: 'senpai' },
         done: [
           { who: '先輩', text: 'お疲れさまでした！' },
@@ -469,7 +489,7 @@ export const STORY = {
 
 // 来場者などのひとこと（ask はステージの次の演目を聞いてくる小ネタ）
 export const AMBIENT_LINES = [
-  ['本部ってどこですか？', '（エントランスエリアの横だと案内した）'],
+  ['総合インフォメーションってどこですか？', '（図書館前のテントだと案内した）'],
   ['焼きそばのお店、どこにありました？'],
   ['パンフレット、まだもらえますか？'],
   ['明大祭、毎年来てるんですよ。'],

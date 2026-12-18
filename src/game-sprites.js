@@ -107,6 +107,11 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       if (t === 'E') { px('#cfe8e2', 2, 0, 12, T); px('#86c9bb', 2, 13, 12, 3); }
       break;
     }
+    case '_': { // 建物の外（四角でない建物の形を出すための余白）。部屋のまわりの背景と同じ色・格子
+      px('#4a4358', 0, 0, T, T);
+      px('#524a62', 0, 0, T, 1); px('#524a62', 0, 0, 1, T);
+      break;
+    }
     case '#': {
       px('#6d6875', 0, 0, T, T);
       px('#837d8c', 0, 0, T, 2);
@@ -187,7 +192,7 @@ export function drawObject(ctx, o, ox, oy, t) {
       for (let i = 6; i < w - 4; i += 10) px(on ? '#ffe9a8' : '#f3b6c2', i, 4, 3, 3);
       break;
     }
-    case 'honbu': {
+    case 'info': { // 総合インフォメーションのテント
       px('#8a8a8a', 1, 12, 1, 20); px('#8a8a8a', 46, 12, 1, 20);
       px('#fffaf0', 2, 16, 44, 14);
       px(COLORS.purple, 0, 0, 48, 14);

@@ -72,14 +72,14 @@ await shot('01-title');
 check(await page.isVisible('#btn-day'), 'タイトル画面が出る');
 check(!(await page.isVisible('#btn-continue')), '保存がないときは「つづきから」が出ない');
 
-// ---- 当日編 1日目: 控室から
+// ---- 当日編 1日目: 食堂 2F の本部から
 await page.tap('#btn-day');
 await wait(500);
 await shot('02-intro');
 check((await state()).dialog, '始めると会話が出る');
 await readDialog();
 let s = await state();
-check(s.map === 'shokudo2' && !s.dialog, `控室から始まる（${s.map}）`);
+check(s.map === 'shokudo2' && !s.dialog, `食堂 2F から始まる（${s.map}）`);
 await shot('03-room');
 {
   const hudBottom = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().bottom);
@@ -87,12 +87,31 @@ await shot('03-room');
   check(top.y - 8 > hudBottom - 16, `屋内の部屋が上の表示に隠れない（部屋の上端 ${Math.round(top.y - 8)} / 表示の下端 ${Math.round(hudBottom)}）`);
 }
 
-// 階段をタップ → 1F を選ぶ
+// 階段をタップ → 3F の本部へ
 s = await tapTile(1, 1);
 check((await state()).tapFx, 'タップした場所に手ごたえ（輪）が出る');
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '階段に乗ると行き先の階のメニューが出る');
 await shot('04-floors');
+await page.tap('.floor-btn[data-floor="3"]');
+await wait(500);
+s = await state();
+check(s.map === 'shokudo3', `3F へ移動できる（${s.map}）`);
+
+// 本部の人をタップして話しかける
+for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
+  s = await tapTile(8, 6);
+  await wait(200);
+}
+check((await state()).dialog, '本部の人まで歩いて話しかけられる');
+await shot('05-honbu');
+await readDialog();
+s = await state();
+check(s.step === 1, `次のステップへ進む（step ${s.step}）`);
+
+// 階段で 1F へ
+s = await tapTile(1, 1);
+await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 await page.tap('.floor-btn[data-floor="1"]');
 await wait(500);
 s = await state();
@@ -105,22 +124,23 @@ s = await state();
 check(s.map === 'outdoor' && s.x === 9 && s.y === 27, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
 await shot('05-outdoor');
 
-// 本部の人をタップして話しかける
+// 図書館前の総合インフォメーションの人をタップして話しかける
 for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
   s = await tapTile(44, 39);
   await wait(200);
 }
-check((await state()).dialog, '本部の人まで歩いて話しかけられる');
-await shot('06-honbu');
+check((await state()).dialog, '総合インフォメーションの人まで歩いて話しかけられる');
+await shot('06-info');
 await readDialog();
 s = await state();
-check(s.step === 1, `次のステップへ進む（step ${s.step}）`);
+check(s.step === 2, `次のステップへ進む（step ${s.step}）`);
 
-// ステップ1・2は自動で進める
+// Opening と迷子の子は自動で進める
 await page.evaluate(() => window.__game.completeStep());
 await page.evaluate(() => window.__game.completeStep());
 s = await state();
-check(s.step === 3 && s.follower, `迷子の子がついてくる（step ${s.step}）`);
+check(s.step === 4 && s.follower, `迷子の子がついてくる（step ${s.step}）`);
+check(s.audience >= 8, `演目中のステージの前に人が集まっている（${s.audience} 人）`);
 
 // 途中で再読み込みしても続きから遊べる
 await page.reload();
@@ -130,7 +150,7 @@ await page.tap('#btn-continue');
 await wait(400);
 await readDialog();
 s = await state();
-check(s.step === 3 && s.map === 'outdoor' && s.follower, `続きから再開できる（step ${s.step} ${s.map}）`);
+check(s.step === 4 && s.map === 'outdoor' && s.follower, `続きから再開できる（step ${s.step} ${s.map}）`);
 check(s.target?.x === 37 && s.target?.y === 26, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
 await shot('07-follower');
 
@@ -140,13 +160,13 @@ await wait(500);
 s = await state();
 check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);
 check(!!s.follower, '建物に入っても迷子の子がついてくる');
-s = await tapTile(13, 13);
+s = await tapTile(11, 13);
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(await page.isDisabled('.floor-btn[data-floor="4"]'), '用事のない階は選べない');
 await page.tap('.floor-btn[data-floor="3"]');
 await wait(500);
 s = await state();
-check(s.map === 'ichi3' && s.x === 13 && s.y === 14, `3F の同じ位置の階段に出る（${s.map} ${s.x},${s.y}）`);
+check(s.map === 'ichi3' && s.x === 11 && s.y === 14, `3F の同じ位置の階段に出る（${s.map} ${s.x},${s.y}）`);
 await shot('08-ichi3');
 
 // 保護者に話しかける
@@ -155,7 +175,7 @@ await wait(300);
 check((await state()).dialog, '保護者に話しかけられる');
 await readDialog();
 s = await state();
-check(s.step === 4 && !s.follower, `迷子の子を送り届けて次へ（step ${s.step}）`);
+check(s.step === 5 && !s.follower, `迷子の子を送り届けて次へ（step ${s.step}）`);
 
 // 残りは自動で進めて、章の終わりまで
 await page.evaluate(() => window.__game.completeStep());
@@ -175,7 +195,7 @@ await wait(400);
 s = await state();
 check(s.chapter === 'day2' && s.step === 0, `2日目が始まる（${s.chapter} step ${s.step}）`);
 await page.evaluate(() => window.__game.skipDialog());
-for (const m of ['gakkan2_1', 'gakkan2_2', 'ls1', 'media1', 'media5', 'ichi2']) {
+for (const m of ['shokudo3', 'gakkan2_1', 'gakkan2_2', 'ls1', 'media1', 'media5', 'ichi2']) {
   await page.evaluate((id) => window.__game.teleport(id, ...window.__game.spawnOf(id)), m);
   await wait(120);
   s = await state();
@@ -239,7 +259,7 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
     if (k.x !== before[0] || k.y !== before[1]) break;
   }
   check(k.x !== before[0] || k.y !== before[1], `矢印キーで 1 マス歩ける（${before} → ${k.x},${k.y}）`);
-  // 本部の人の下に立って、上を向いて Enter
+  // 総合インフォメーションの人の下に立って、上を向いて Enter
   await kp.evaluate(() => window.__game.goto(1));
   await kp.evaluate(() => window.__game.skipDialog());
   await kp.evaluate(() => window.__game.teleport('outdoor', 44, 40));
@@ -253,14 +273,14 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press(' '); await kp.waitForTimeout(40); }
   check(!(await ks()).dialog, 'スペースでも会話を送れる');
   // 階段に乗って、Escape で階の選択をやめる
-  await kp.evaluate(() => window.__game.teleport('ichi1', 13, 14));
+  await kp.evaluate(() => window.__game.teleport('ichi1', 11, 14));
   await kp.keyboard.press('ArrowUp');
   await kp.waitForTimeout(400);
   check((await ks()).floors, '矢印キーで階段に乗ると階の選択が出る');
   await kp.keyboard.press('Escape');
   await kp.waitForTimeout(100);
   k = await ks();
-  check(!k.floors && !k.busy && k.x === 13 && k.y === 14, 'Escape で階の選択をやめて階段の横に戻る');
+  check(!k.floors && !k.busy && k.x === 11 && k.y === 14, 'Escape で階の選択をやめて階段の横に戻る');
   await kctx.close();
 }
 

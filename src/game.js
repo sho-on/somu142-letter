@@ -1,5 +1,5 @@
-// ハッピ・デイズ（和泉キャンパスの3日間）本体
-import { MAPS, BUILDING_FLOORS } from './game-maps.js';
+// 和泉キャンパスの3日間（明大祭のゲーム）本体
+import { MAPS, BUILDING_FLOORS, audienceSpots } from './game-maps.js';
 import { arrivalStair, findPath, nearestReachable, pathToAdjacent, planRoute, walkable } from './game-path.js';
 import { STORY, NPCS, LOOKS, AMBIENT_LINES, STAFF_LINES, SHOP_LINES, isNpcVisible } from './game-story.js';
 import { DAYS, VENUES, stageStatus, toMin } from './game-timetable.js';
@@ -26,6 +26,10 @@ const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
 const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
 const WANDER_MAX_STEPS = 10;
 const VISITOR_COUNT = 16;
+// ステージ前の観客の人数（演目中／もうすぐ始まる）と「もうすぐ」の幅（分）
+const AUDIENCE_NOW = 12;
+const AUDIENCE_SOON = 4;
+const AUDIENCE_SOON_MIN = 40;
 
 // ---------------------------------------------------------------- 公開期間
 const closeIso = document.documentElement.dataset.close;
@@ -158,8 +162,41 @@ function spawnNpcs() {
       Object.assign(a, { kind: 'staff', lines: STAFF_LINES[i % STAFF_LINES.length], wanderAt: 1000 + rand() * 3000, home: [x, y] });
       list.push(a);
     }
+    list.push(...spawnAudience(map, list));
   }
   game.npcs = list;
+}
+
+// ステージ前の人だかり。演目中は多く、始まる前は少しだけ。ステージを向いて立ったまま動かない
+function spawnAudience(map, others) {
+  const p = game.player;
+  const start = stepDef()?.start;
+  const keep = [[p.x, p.y], ...(start?.map === map.id ? [[start.x, start.y]] : []), ...others.filter((a) => a.story).map((a) => [a.x, a.y])];
+  const nearKept = (x, y) => keep.some(([kx, ky]) => Math.abs(kx - x) + Math.abs(ky - y) <= 1);
+  const taken = new Set(others.map((a) => `${a.x},${a.y}`));
+  const minutes = toMin(game.clock);
+  const out = [];
+  for (const o of map.objects) {
+    if (o.type !== 'stage') continue;
+    const { now, next } = stageStatus(chapter().day, o.id, minutes);
+    const soon = next && toMin(next.start) - minutes <= AUDIENCE_SOON_MIN;
+    const count = now ? AUDIENCE_NOW : soon ? AUDIENCE_SOON : 0;
+    const line = now
+      ? [`「${now.title}」、盛り上がってますね！`]
+      : [`${next?.start} からの「${next?.title}」を待ってるんです。`];
+    let n = 0;
+    for (const s of audienceSpots(o)) {
+      if (n >= count) break;
+      const key = `${s.x},${s.y}`;
+      if (!walkable(map, s.x, s.y) || taken.has(key) || nearKept(s.x, s.y)) continue;
+      taken.add(key);
+      const a = makeActor(VISITOR_LOOKS[(s.x * 7 + s.y * 3) % VISITOR_LOOKS.length], s.x, s.y, DIR[s.dir]);
+      Object.assign(a, { kind: 'audience', lines: line });
+      out.push(a);
+      n++;
+    }
+  }
+  return out;
 }
 
 async function fadeTo(fn) {
@@ -344,7 +381,7 @@ async function interactObject(o) {
     await say(lines);
     return;
   }
-  if (o.type === 'honbu') { await say(['本部テント。無線機と落とし物の箱、迷子用の札が並んでいる。']); return; }
+  if (o.type === 'info') { await say(['総合インフォメーションのテント。', '迷子・落とし物・道案内の窓口。パンフレットと迷子用の札が並んでいる。']); return; }
   if (o.msg) await say(o.msg);
   else if (o.label) await say([`${o.label}。`]);
 }
@@ -532,7 +569,7 @@ function update(dt) {
   if (game.follower) stepActor(game.follower, dt);
   // 通りすがりの人はゆっくり歩き回る
   for (const a of game.npcs) {
-    if (!a.kind) continue;
+    if (!a.kind || a.kind === 'audience') continue;
     if (a.path.length) { stepActor(a, dt, WANDER_STEP_MS); continue; }
     a.frame = 0;
     a.wanderAt -= dt;
@@ -645,6 +682,7 @@ if (DEBUG) {
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden,
       follower: game.follower ? [game.follower.x, game.follower.y] : null,
+      audience: game.npcs.filter((a) => a.kind === 'audience').length,
       target: game.target,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),

@@ -9,7 +9,7 @@ import { stageStatus, toMin } from './game-timetable.js';
 // ゲーム内の横幅を約 12 マスに固定し、端末のピクセルに整数倍で合わせる
 const TARGET_W = 12 * T;
 const SPRITE_OFFSET_Y = 8; // 人の絵（16×24）は足もとをマスに合わせ、頭を上にはみ出させる
-const ANIMATED = new Set(['tent', 'stage', 'honbu']);
+const ANIMATED = new Set(['tent', 'stage', 'info']);
 const LABEL_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
 export function createRenderer(canvas, { hud }) {
@@ -74,11 +74,38 @@ export function createRenderer(canvas, { hud }) {
     return { x: r.left + ((x * T + T / 2 - cx) * view.scale) / view.dpr, y: r.top + ((y * T + T / 2 - cy) * view.scale) / view.dpr };
   }
 
-  function skyTint(clock) {
+  // 時刻で空の色を補間する。昼は色なし → 午後に暖色 → 夕焼け → 紫の夕暮れ → 夜の紺
+  const SKY_KEYS = [
+    [12 * 60, [255, 200, 120, 0]],
+    [13 * 60, [255, 200, 120, .05]],
+    [15 * 60, [255, 170, 90, .12]],
+    [16 * 60 + 30, [255, 150, 70, .2]],
+    [17 * 60, [240, 110, 70, .3]],
+    [17 * 60 + 30, [130, 70, 140, .36]],
+    [18 * 60, [30, 34, 100, .45]],
+  ];
+  function skyColor(clock) {
     const m = toMin(clock);
-    if (m >= 18 * 60) return 'rgba(40, 40, 110, .28)';
-    if (m >= 16 * 60 + 30) return 'rgba(255, 150, 90, .14)';
-    return null;
+    if (m <= SKY_KEYS[0][0]) return null;
+    const last = SKY_KEYS[SKY_KEYS.length - 1];
+    let c = last[1];
+    for (let i = 1; i < SKY_KEYS.length; i++) {
+      const [m1, c1] = SKY_KEYS[i];
+      if (m <= m1) {
+        const [m0, c0] = SKY_KEYS[i - 1];
+        const k = (m - m0) / (m1 - m0);
+        c = c0.map((v, j) => v + (c1[j] - v) * k);
+        break;
+      }
+    }
+    return c[3] > 0.005 ? c : null;
+  }
+  // 屋外はそのまま、屋内は窓ごしの光として弱めて重ねる
+  function skyTint(clock, outdoor) {
+    const c = skyColor(clock);
+    if (!c) return null;
+    const a = outdoor ? c[3] : c[3] * 0.35;
+    return `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a.toFixed(3)})`;
   }
 
   function draw(scene, { day, elapsed }) {
@@ -126,8 +153,8 @@ export function createRenderer(canvas, { hud }) {
       }
     }
 
-    const tint = skyTint(scene.clock);
-    if (tint && map.outdoor) { ctx.fillStyle = tint; ctx.fillRect(0, 0, view.W, view.H); }
+    const tint = skyTint(scene.clock, map.outdoor);
+    if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, view.W, view.H); }
 
     out.drawImage(buf, 0, 0, view.W * view.scale, view.H * view.scale);
     drawLabels(scene, cx, cy, day);
@@ -235,7 +262,7 @@ export function createRenderer(canvas, { hud }) {
       const oy = o.y * T - cy;
       switch (o.type) {
         case 'tent': label(o.label, ox, oy + 4, { size: 4.6 }); break;
-        case 'honbu': label('本部', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 12 }); break;
+        case 'info': label('総合インフォメーション', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 11 }); break;
         case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, min: 13, border: '#7b5aa6' }); break;
         case 'fountain-sign': label('創造の泉', ox, oy + 2, { size: 4.4, bold: false }); break;
         case 'room-door': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: '#fffdf8', border: '#beaecc' }); break;

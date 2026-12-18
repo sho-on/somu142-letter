@@ -4,7 +4,8 @@
 //   - 各ステップの開始地点から、目的の人のとなりまでたどり着ける
 //   - ストーリーの人・開始地点が、立てるマスにいる
 //   - タイムテーブルの時刻が会場ごとに重なっていない
-import { MAPS, BUILDING_FLOORS } from '../src/game-maps.js';
+//   - ステージ前に観客の立てるマスが足りている
+import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
 import { STORY, NPCS, LOOKS, isNpcVisible } from '../src/game-story.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
@@ -102,6 +103,13 @@ for (const [id, ch] of Object.entries(STORY)) {
 // ---- 屋外で立っている実行委員の場所
 for (const [x, y] of MAPS.outdoor.staffSpots ?? []) {
   check(walkable(MAPS.outdoor, x, y), `実行委員の立ち位置 (${x},${y}) が立てないマス`);
+  pass();
+}
+
+// ---- ステージ前の観客（演目中に 12 人並べられるだけの立てるマスがあり、ステージや出入口に重ならない）
+for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
+  const spots = audienceSpots(o).filter((s) => walkable(MAPS.outdoor, s.x, s.y));
+  check(spots.length >= 12, `${o.name} の前に観客の立てるマスが足りない（${spots.length}）`);
   pass();
 }
 
