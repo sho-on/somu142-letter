@@ -72,7 +72,7 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
     }
     case 'n': {
       px('#cfe3dc', 0, 0, T, T);
-      for (let k = -T; k < T; k += 4) for (let i = 0; i < T; i++) { const j = i + k; if (j >= 0 && j < T) px('#b6cfc7', i, j); }
+      for (let k = -T; k < T; k += 4) for (let i = 0; i < T; i++) { const j = i + k; if (j >= 0 && j < T) px('#93aea5', i, j); }
       break;
     }
     case 'w': {
@@ -176,7 +176,44 @@ const ROOF = {
   mint: ['#86c9bb', '#6fb7a8', '#a7dbcf', '#4f9c8c'],
   gray: ['#c9cbc8', '#b5b8b4', '#dfe1de', '#9a9d99'],
 };
+// 凸多角形 poly（タイル単位）を、縦の線 px で切ったときの上端と下端（ピクセル）
+function polySpan(poly, px) {
+  let top = Infinity, bottom = -Infinity;
+  for (let k = 0; k < poly.length; k++) {
+    const [x1, y1] = poly[k], [x2, y2] = poly[(k + 1) % poly.length];
+    const a = Math.min(x1, x2) * T, b = Math.max(x1, x2) * T;
+    if (px < a || px > b) continue;
+    const y = a === b ? Math.min(y1, y2) * T : (y1 + ((px / T - x1) / (x2 - x1)) * (y2 - y1)) * T;
+    const ys = a === b ? [y1 * T, y2 * T] : [y];
+    for (const v of ys) { top = Math.min(top, v); bottom = Math.max(bottom, v); }
+  }
+  return top < bottom ? [Math.round(top), Math.round(bottom)] : null;
+}
+
+// 斜めの辺のある建物。2px 幅の縦の帯ごとに、屋上・ふち・正面の壁を描く（ドット絵らしい段々になる）
+function drawPolyBuilding(ctx, b, ox, oy) {
+  const [base, shade, light, edge] = ROOF[b.color] ?? ROOF.gray;
+  const xs = b.poly.map((p) => p[0] * T);
+  const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
+  const wallH = T;
+  for (let px = x0; px < x1; px += 2) {
+    const span = polySpan(b.poly, px + 1);
+    if (!span) continue;
+    const [top, bottom] = span;
+    const x = px - ox;
+    ctx.fillStyle = base; ctx.fillRect(x, top - oy, 2, bottom - top - wallH);
+    ctx.fillStyle = light; ctx.fillRect(x, top - oy, 2, 2);
+    if ((px - x0) % 24 >= 8 && (px - x0) % 24 < 18) { ctx.fillStyle = shade; ctx.fillRect(x, top + 6 - oy, 2, Math.max(0, bottom - top - wallH - 12)); }
+    ctx.fillStyle = edge; ctx.fillRect(x, bottom - wallH - 2 - oy, 2, 2);
+    ctx.fillStyle = (px - x0) % 8 >= 3 && (px - x0) % 8 < 8 ? '#9cc7d8' : '#f4f1ea';
+    ctx.fillRect(x, bottom - wallH - oy, 2, wallH);
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(x, bottom - wallH - oy, 2, 3); ctx.fillRect(x, bottom - 4 - oy, 2, 4);
+    ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, bottom - 1 - oy, 2, 1);
+  }
+}
+
 export function drawBuilding(ctx, b, ox = 0, oy = 0) {
+  if (b.poly) { drawPolyBuilding(ctx, b, ox, oy); return; }
   const [base, shade, light, edge] = ROOF[b.color] ?? ROOF.gray;
   const x = b.x * T - ox, y = b.y * T - oy, w = b.w * T, h = b.h * T;
   const wallH = Math.min(T, h / 3);

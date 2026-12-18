@@ -1,6 +1,6 @@
 // マップのデータ（ブラウザと Node の両方から使う。DOM に触れない）
 //
-// 屋外は第142回明大祭のキャンパスマップの「並び」を参考に手で起こしたもの（実寸ではない）。
+// 屋外は第142回明大祭のキャンパスマップに格子を重ねて写したもの（建物の位置・形・広場の植え込み・立入禁止の柵）。
 // 屋内のうち第一校舎・メディア棟・ラーニングスクエアは、パンフのフロアマップに合わせた間取り（game-floors.js）。
 // 食堂と第二学生会館は架空の間取り。教室番号やサークル名は出さない。
 //
@@ -38,116 +38,150 @@ function finalize(map) {
 
 // ---------------------------------------------------------------- 屋外
 function buildOutdoor() {
-  const W = 60, H = 50;
+  // 公式のキャンパスマップ（北が上）に 1 マス = 約 17px の格子を重ねて写した。左上が (0,0)
+  const W = 64, H = 48;
   const g = Array.from({ length: H }, () => Array(W).fill('p'));
+  const inside = (i, j) => i >= 0 && j >= 0 && i < W && j < H;
   const rect = (x, y, w, h, t) => {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < W && j < H) g[j][i] = t;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inside(i, j)) g[j][i] = t;
   };
   const dot = (x, y, t) => rect(x, y, 1, 1, t);
+  // 列ごとに上端と下端（小数可）を決めて塗る。斜めの辺（図書館など）に使う
+  const band = (x0, x1, top, bottom, t) => {
+    for (let i = x0; i <= x1; i++) for (let j = 0; j < H; j++) {
+      const c = j + 0.5;
+      if (c > top(i + 0.5) && c < bottom(i + 0.5)) g[j][i] = t;
+    }
+  };
 
-  // 北側（体育館のあたり）は芝、外周は植え込み
-  rect(0, 0, W, 12, 'g');
-  rect(0, 0, W, 1, 'h');
-  rect(W - 1, 0, 1, H, 'h');
-  rect(0, 0, 1, H, 'h');
+  // 北側（体育館のまわり）は芝。外周は植え込み
+  rect(0, 0, W, 13, 'g');
+  rect(45, 8, 19, 20, 'g'); // 第一校舎の東（祭りの会場の外）
 
   // 立ち入り禁止エリア（斜線）
-  rect(0, 12, 23, 2, 'n');
-  rect(25, 12, 6, 2, 'n');
-  rect(31, 9, 8, 3, 'n');
-  rect(1, 14, 2, 35, 'n');
-  rect(2, 37, 6, 5, 'n');
-  rect(18, 45, 18, 5, 'n');
-  rect(44, 43, 15, 7, 'n');
-  rect(54, 20, 5, 7, 'n');
-  rect(0, H - 1, 38, 1, 'n');
-  rect(43, H - 1, 17, 1, 'n');
+  rect(0, 13, 25, 2, 'n'); // 体育館の南の斜めの帯
+  rect(25, 11, 7, 1, 'n');
+  rect(32, 9, 9, 2, 'n'); rect(36, 8, 5, 1, 'n');
+  rect(0, 15, 3, 33, 'n'); // 西のふち
+  rect(3, 20, 1, 1, 'n');
+  rect(5, 32, 3, 8, 'n'); // メインステージの裏
+  rect(19, 44, 19, 4, 'n'); // メディア棟の南
+  rect(0, 47, 41, 1, 'n');
+  rect(55, 19, 4, 8, 'n'); // 東の工事エリア
+  rect(60, 28, 2, 9, 'n');
   // 体育館から構内へ下りる細い通路
-  rect(23, 9, 2, 5, 'p');
+  rect(25, 9, 1, 3, 'p');
+  rect(25, 12, 7, 2, 'p');
 
   // 芝・植え込み
-  rect(24, 15, 6, 10, 'g'); // 和泉のへそ
-  for (const [x, y] of [[25, 16], [28, 17], [25, 20], [28, 22], [26, 23]]) dot(x, y, 't');
-  rect(45, 8, 13, 11, 'g');
+  rect(25, 14, 6, 12, 'g'); // 和泉のへそ
+  for (const [x, y] of [[26, 15], [29, 17], [26, 20], [29, 22], [27, 24]]) dot(x, y, 't');
+  rect(12, 18, 13, 7, 'g'); // 明大マートの東の芝
+  rect(62, 28, 2, 20, 'g');
 
-  // 広場
-  rect(10, 29, 26, 10, 'q'); // パフォーマンスエリア
-  rect(10, 29, 2, 4, 'g');
-  rect(17, 31, 4, 2, 'g'); rect(22, 31, 5, 2, 'g'); rect(29, 31, 5, 2, 'g');
-  rect(17, 36, 5, 2, 'g'); rect(30, 36, 5, 2, 'g');
-  rect(36, 30, 9, 7, 'q'); // エントランスエリア
-  dot(40, 32, 't');
-  rect(13, 31, 2, 2, 'w'); // 創造の泉
+  // 中央の広場（創造の泉・パフォーマンスエリア・エントランスエリア）
+  rect(10, 25, 22, 12, 'q');
+  rect(32, 29, 13, 8, 'q');
+  rect(10, 25, 3, 1, 'h'); rect(17, 25, 8, 1, 'h'); // 広場の北の植え込み
+  rect(10, 29, 3, 4, 'g'); // 泉の西の植え込み
+  rect(16, 29, 4, 4, 'g');
+  rect(21, 27, 7, 6, 'g'); // X 字の通路で区切られた植え込み
+  rect(21, 29, 7, 1, 'q');
+  for (let k = 0; k < 7; k++) { dot(27 - k, 27 + k, 'q'); dot(21 + k, 27 + k, 'q'); }
+  rect(29, 30, 3, 3, 'g');
+  rect(33, 30, 4, 3, 'g');
+  rect(16, 34, 4, 1, 'g'); rect(21, 34, 7, 1, 'g');
+  dot(14, 30, 'w'); // 創造の泉
+  rect(40, 30, 3, 3, 'g'); dot(41, 31, 't'); // エントランスエリアの丸い植え込み
 
   // 木
-  for (const [x, y] of [[44, 27], [46, 27], [48, 27], [50, 27], [52, 27], [9, 14], [21, 22], [22, 25], [18, 39], [9, 42], [43, 29], [56, 29]]) dot(x, y, 't');
+  for (const [x, y] of [[9, 12], [20, 12], [47, 19], [52, 22], [60, 15], [62, 25], [9, 37], [20, 38], [13, 19], [23, 19]]) dot(x, y, 't');
 
-  // 建物（B で埋める。見た目は buildings で描く）
+  // 図書館の前のひさし（柱の列）
+  for (const [x, y, h] of [[46, 29, 5], [48, 29, 3], [51, 29, 2], [54, 29, 1]]) rect(x, y, 1, h, 'h');
+
+  // 和泉図書館は斜めの平行四辺形。下の辺に沿って立ち入り禁止の帯、その外は芝と敷地の外（植え込み）
+  const libTop = (x) => 35.8 - (x - 45.3) * 0.49;
+  const libBottom = (x) => 44 - (x - 45.3) * 0.57;
+  band(45, 61, libBottom, (x) => libBottom(x) + 2, 'n');
+  band(45, 63, (x) => libBottom(x) + 2, (x) => libBottom(x) + 5, 'g');
+  band(45, 63, (x) => libBottom(x) + 5, () => H + 1, 'h');
+  rect(0, 0, W, 1, 'h');
+  rect(0, 0, 1, H, 'h');
+  rect(W - 1, 0, 1, H, 'h');
+
+  // 建物（B で埋める。見た目は buildings で描く）。poly は斜めの辺のある建物（タイル単位の頂点）
+  const libPoly = [[45.3, libTop(45.3)], [60, libTop(60)], [60, libBottom(60)], [45.3, libBottom(45.3)]];
   const buildings = [
-    { id: 'gym', name: '体育館', x: 4, y: 2, w: 19, h: 9, color: 'mint' },
-    { id: 'north', name: '', x: 24, y: 1, w: 7, h: 8, color: 'gray' },
-    { id: 'clubB', name: '部室センターB棟', x: 3, y: 15, w: 6, h: 5, color: 'gray' },
-    { id: 'gakkan2', name: '第二学生会館', x: 10, y: 15, w: 7, h: 3, color: 'mint' },
-    { id: 'shokudo', name: '食堂', x: 3, y: 22, w: 6, h: 11, color: 'mint' },
-    { id: 'mart', name: '明大マート', x: 11, y: 22, w: 4, h: 4, color: 'gray' },
-    { id: 'ichi', name: '第一校舎', x: 31, y: 12, w: 11, h: 15, color: 'mint' },
-    { id: 'ichi-se', name: '', x: 42, y: 19, w: 3, h: 8, color: 'mint' }, // 第一校舎の南東の張り出し
-    { id: 'east1', name: '', x: 46, y: 9, w: 10, h: 3, color: 'gray' },
-    { id: 'east2', name: '', x: 47, y: 13, w: 5, h: 3, color: 'gray' },
-    { id: 'east3', name: '', x: 55, y: 13, w: 3, h: 6, color: 'gray' },
-    { id: 'library', name: '和泉図書館', x: 47, y: 31, w: 11, h: 12, color: 'mint' },
-    { id: 'media', name: 'メディア棟', x: 20, y: 40, w: 17, h: 5, color: 'mint' },
-    { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 43, w: 16, h: 5, color: 'mint' },
-    { id: 'guard', name: '守衛所', x: 36, y: 46, w: 2, h: 3, color: 'gray' },
+    { id: 'gym', name: '体育館', x: 4, y: 3, w: 21, h: 8, color: 'mint' },
+    { id: 'north', name: '', x: 26, y: 1, w: 7, h: 7, color: 'gray' },
+    { id: 'clubB', name: '部室センターB棟', x: 3, y: 15, w: 7, h: 5, color: 'gray' },
+    { id: 'gakkan2', name: '第二学生会館', x: 11, y: 15, w: 8, h: 3, color: 'mint' },
+    { id: 'shokudo', name: '食堂', x: 3, y: 21, w: 7, h: 11, color: 'mint' },
+    { id: 'walkway', name: '', x: 4, y: 32, w: 1, h: 8, color: 'gray' }, // 食堂とラーニングスクエアを結ぶ屋根つきの通路
+    { id: 'mart', name: '明大マート', x: 12, y: 21, w: 4, h: 4, color: 'gray' },
+    { id: 'ichi', name: '第一校舎', x: 32, y: 11, w: 9, h: 16, color: 'mint' },
+    { id: 'ichi-se', name: '', x: 41, y: 21, w: 4, h: 6, color: 'mint' }, // 第一校舎の南東の張り出し
+    { id: 'east1', name: '', x: 45, y: 9, w: 11, h: 3, color: 'gray' },
+    { id: 'east2', name: '', x: 50, y: 13, w: 5, h: 2, color: 'gray' },
+    { id: 'east3', name: '', x: 55, y: 12, w: 4, h: 6, color: 'gray' },
+    { id: 'library', name: '和泉図書館', x: 47, y: 33, w: 11, h: 4, poly: libPoly, color: 'mint' },
+    { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'mint' },
+    { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'mint' },
+    { id: 'guard', name: '守衛所', x: 38, y: 46, w: 3, h: 2, color: 'gray' },
   ];
-  for (const b of buildings) rect(b.x, b.y, b.w, b.h, 'B');
+  for (const b of buildings) {
+    if (b.poly) band(45, 59, libTop, libBottom, 'B');
+    else rect(b.x, b.y, b.w, b.h, 'B');
+  }
 
   // 入れる入口（D）と、まだ用事のない入口（扉の置き物）
   const links = [];
   const objects = [];
   const door = (x, y, to, outside) => { dot(x, y, 'D'); links.push({ x, y, to, outside }); };
-  door(39, 26, { map: 'ichi1', x: 19, y: 35 }, { x: 39, y: 27 });
-  door(8, 27, { map: 'shokudo1', x: 14, y: 4 }, { x: 9, y: 27 });
+  door(39, 26, { map: 'ichi1', x: 19, y: 35 }, { x: 39, y: 27 }); // 第一校舎は南
+  door(9, 26, { map: 'shokudo1', x: 14, y: 4 }, { x: 10, y: 26 }); // 食堂は広場に面した東
   door(13, 17, { map: 'gakkan2_1', x: 7, y: 6 }, { x: 13, y: 18 });
-  door(36, 42, { map: 'media1', x: 38, y: 8 }, { x: 37, y: 42 }); // メディア棟の入口は東
-  door(12, 43, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 42 });
+  door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
+  door(12, 40, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 39 }); // ラーニングスクエアは北
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
-  closed(12, 25, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
-  closed(52, 42, ['図書館は明大祭のあいだもしずか。']);
+  closed(14, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
+  closed(45, 42, ['図書館は明大祭のあいだもしずか。']);
   closed(13, 10, ['体育館。今日は用事がない。']);
 
-  // ステージ・本部・模擬店など（置き物）
+  // ステージ・総合インフォメーション・模擬店など（置き物）
   objects.push(
-    { type: 'stage', id: 'main', name: 'メインステージ', x: 4, y: 33, w: 5, h: 4, face: 'east' },
-    { type: 'stage', id: 'perf', name: 'パフォーマンスエリア', x: 24, y: 34, w: 4, h: 2, face: 'south' },
-    { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 38, y: 34, w: 3, h: 2, face: 'south' },
-    { type: 'info', name: '総合インフォメーション', x: 43, y: 37, w: 3, h: 2 },
-    { type: 'gate', name: '第142回明大祭', x: 38, y: 46, w: 5, h: 1, walkable: true },
-    { type: 'fountain-sign', name: '創造の泉', x: 13, y: 30, walkable: true },
+    { type: 'stage', id: 'main', name: 'メインステージ', x: 8, y: 32, w: 2, h: 4, face: 'east' },
+    { type: 'stage', id: 'perf', name: 'パフォーマンスエリア', x: 28, y: 34, w: 3, h: 2, face: 'north' },
+    { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
+    { type: 'info', name: '総合インフォメーション', x: 42, y: 39, w: 3, h: 2 },
+    { type: 'gate', name: '第142回明大祭', x: 41, y: 47, w: 4, h: 1, walkable: true },
+    { type: 'fountain-sign', name: '創造の泉', x: 14, y: 29, walkable: true },
   );
   const tents = [
-    [16, 29, '焼きそば', 'mint'], [19, 29, 'たこ焼き', 'pink'], [28, 29, 'チュロス', 'lilac'], [31, 29, 'からあげ', 'mint'],
-    [16, 22, 'クレープ', 'pink'], [19, 22, 'フランクフルト', 'lilac'],
-    [13, 38, 'わたあめ', 'mint'], [21, 38, 'かき氷', 'pink'], [26, 38, 'ポテト', 'lilac'],
-    [47, 23, 'ドリンク', 'pink'],
+    [17, 21, 'クレープ', 'pink'], [20, 21, 'フランクフルト', 'lilac'], [23, 21, '焼きそば', 'mint'],
+    [16, 35, 'たこ焼き', 'pink'], [19, 35, 'ポテト', 'lilac'],
+    [32, 34, 'チュロス', 'lilac'], [35, 34, 'からあげ', 'mint'],
+    [14, 37, 'わたあめ', 'mint'], [17, 38, 'かき氷', 'pink'],
+    [48, 31, 'ドリンク', 'pink'],
   ];
   for (const [x, y, label, color] of tents) objects.push({ type: 'tent', x, y, w: 2, h: 2, label, color });
   objects.push(
-    { type: 'bench', x: 11, y: 36, walkable: false, msg: ['ベンチでひと休み。', '……休んでいる場合じゃなかった。'] },
-    { type: 'bench', x: 22, y: 26, walkable: false, msg: ['ベンチ。模擬店のいい匂いがする。'] },
-    { type: 'vending', x: 15, y: 26, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
-    { type: 'vending', x: 45, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
-    { type: 'trash', x: 30, y: 38, walkable: false, msg: ['ごみステーション。', '分別の案内が、ちゃんと守られている。'] },
-    { type: 'trash', x: 9, y: 31, walkable: false, msg: ['ごみステーション。', '容器がいっぱいになったら回収を呼ぼう。'] },
+    { type: 'bench', x: 8, y: 38, walkable: false, msg: ['ベンチでひと休み。', '……休んでいる場合じゃなかった。'] },
+    { type: 'bench', x: 29, y: 26, walkable: false, msg: ['ベンチ。模擬店のいい匂いがする。'] },
+    { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
+    { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
+    { type: 'trash', x: 33, y: 36, walkable: false, msg: ['ごみステーション。', '分別の案内が、ちゃんと守られている。'] },
+    { type: 'trash', x: 13, y: 28, walkable: false, msg: ['ごみステーション。', '容器がいっぱいになったら回収を呼ぼう。'] },
   );
   // ちょうちん・のぼり（通れる飾り）
   const decor = [];
-  for (let x = 12; x <= 34; x += 2) decor.push({ type: 'lantern', x, y: 28 });
-  for (let y = 30; y <= 45; y += 3) decor.push({ type: 'lantern', x: 37, y }, { type: 'lantern', x: 43, y });
-  for (const [x, y] of [[36, 30], [44, 30], [10, 38], [35, 38], [9, 26], [30, 26]]) decor.push({ type: 'nobori', x, y });
+  for (let x = 12; x <= 30; x += 2) decor.push({ type: 'lantern', x, y: 26 });
+  for (const y of [29, 32, 35, 41, 44]) decor.push({ type: 'lantern', x: 38, y }, { type: 'lantern', x: 44, y: y === 29 ? 28 : y });
+  for (const [x, y] of [[37, 29], [45, 28], [9, 36], [20, 36], [31, 26], [16, 26]]) decor.push({ type: 'nobori', x, y });
 
   // 実行委員（通りすがり）が見回りをする場所
-  const staffSpots = [[12, 27], [30, 34], [41, 44], [20, 19]];
+  const staffSpots = [[12, 27], [33, 33], [41, 44], [20, 19]];
 
   const tiles = g.map((r) => r.join(''));
   return finalize({
@@ -180,7 +214,7 @@ const SHOKUDO1 = indoor({
     #..............#
     ################`,
   stairs: [{ x: 1, y: 1, spawn: { x: 2, y: 2 } }],
-  links: [{ x: 15, y: 4, to: { map: 'outdoor', x: 9, y: 27 } }],
+  links: [{ x: 15, y: 4, to: { map: 'outdoor', x: 10, y: 26 } }],
   props: [{ type: 'counter-sign', x: 7, y: 1, w: 5, label: '食堂', msg: ['今日は模擬店に人が流れて、食堂はすこし静か。'] }],
 });
 
@@ -271,7 +305,7 @@ const GAKKAN2_2 = indoor({
 });
 
 // ステージ正面の、観客が立つマス（近い列から順に）。
-//   face: 'east' ならステージの右、'south' なら下に AUDIENCE_DEPTH 列。3 マスに 1 本は通路として空ける（キーボードでも通り抜けられるように）
+//   face: 'east' ならステージの右、'south' なら下、'north' なら上に AUDIENCE_DEPTH 列。3 マスに 1 本は通路として空ける（キーボードでも通り抜けられるように）
 export const AUDIENCE_DEPTH = 5;
 export function audienceSpots(stage) {
   const east = stage.face === 'east';
@@ -280,9 +314,9 @@ export function audienceSpots(stage) {
   for (let d = 1; d <= AUDIENCE_DEPTH; d++) {
     for (let i = 0; i < len; i++) {
       if (i % 3 === 2) continue;
-      spots.push(east
-        ? { x: stage.x + stage.w - 1 + d, y: stage.y - 1 + i, dir: 'left' }
-        : { x: stage.x - 1 + i, y: stage.y + stage.h - 1 + d, dir: 'up' });
+      if (east) spots.push({ x: stage.x + stage.w - 1 + d, y: stage.y - 1 + i, dir: 'left' });
+      else if (stage.face === 'north') spots.push({ x: stage.x - 1 + i, y: stage.y - d, dir: 'down' });
+      else spots.push({ x: stage.x - 1 + i, y: stage.y + stage.h - 1 + d, dir: 'up' });
     }
   }
   return spots;

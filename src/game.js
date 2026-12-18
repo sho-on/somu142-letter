@@ -706,7 +706,7 @@ els.btnTitle.addEventListener('click', toTitle);
 // ---------------------------------------------------------------- 散策モード（テスト用）
 // 話を進めずに、どの日・どの時刻でも、どの建物のどの階へでも行ける。保存はしない。
 const FREE_TIMES = ['10:00', '11:30', '13:00', '14:30', '15:30', '16:30', '17:00', '17:30', '18:00'];
-const FREE_START = { map: 'outdoor', x: 44, y: 41 };
+const FREE_START = { map: 'outdoor', x: 43, y: 43 };
 
 function freeLabel() {
   els.freeDay.textContent = `${chapter().title}`;

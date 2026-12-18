@@ -202,7 +202,7 @@ const MEDIA1 = plan({ id: 'media1', name: 'メディア棟 1F', building: 'media
   p.floor(14, 13, 3, 2, 'Y');
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
-  for (const y of [7, 8]) p.exit(39, y, { map: 'outdoor', x: 37, y: 42 }); // 入口は東（北東と南東の部屋のあいだの通路の先）
+  for (const y of [7, 8]) p.exit(39, y, { map: 'outdoor', x: 38, y: 40 }); // 入口は東（北東と南東の部屋のあいだの通路の先）
   for (const [x, y] of [[4, 5], [5, 5], [26, 6], [27, 6]]) p.tile(x, y, 'b');
   p.tile(9, 1, 'P'); p.tile(29, 1, 'P');
 });
@@ -289,8 +289,8 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
   p.stair('c', 25, 6, [25, 7]);
   p.lift('ev', 32, 9, [31, 9]);
   p.stair('e', 34, 11, [33, 11]);
-  p.exit(22, 0, { map: 'outdoor', x: 12, y: 42 });
-  p.exit(23, 0, { map: 'outdoor', x: 12, y: 42 });
+  p.exit(22, 0, { map: 'outdoor', x: 12, y: 39 });
+  p.exit(23, 0, { map: 'outdoor', x: 12, y: 39 });
   for (const [x, y] of [[21, 4], [22, 4], [26, 3], [27, 3]]) p.tile(x, y, 'b');
   p.prop({ type: 'note', x: 9, y: 2, label: 'LS101', msg: ['大教室 LS101。西の壁ぎわが屋内ステージになっている。'] });
   p.prop({ type: 'note', x: 24, y: 1, label: 'センターアゴラ', msg: ['センターアゴラ。吹き抜けの広場で、ひと休みする人が多い。'] });

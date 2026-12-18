@@ -45,6 +45,8 @@ async function untilStill() {
 async function tapTile(x, y) {
   const vp = page.viewportSize();
   for (let k = 0; k < 12; k++) {
+    // 画面の端をタップしたとき、通りすがりの人に当たって話しかけてしまうことがある。そのときは会話を送ってから続ける
+    if ((await state()).dialog) await readDialog();
     const before = await state();
     const p = await page.evaluate(([tx, ty]) => window.__game.tileToScreen(tx, ty), [x, y]);
     const inside = p.x > 8 && p.x < vp.width - 8 && p.y > 110 && p.y < vp.height - 8;
@@ -121,12 +123,14 @@ check(s.map === 'shokudo1', `1F へ移動できる（${s.map}）`);
 s = await tapTile(15, 4);
 await wait(500);
 s = await state();
-check(s.map === 'outdoor' && s.x === 9 && s.y === 27, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
+check(s.map === 'outdoor' && s.x === 10 && s.y === 26, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
 await shot('05-outdoor');
 
 // 図書館前の総合インフォメーションの人をタップして話しかける
+//   食堂から広場を東へ抜けてから向かう（画面の端をタップして近づくので、遠回りの経路に入らないように）
+s = await tapTile(36, 28);
 for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-  s = await tapTile(44, 39);
+  s = await tapTile(43, 41);
   await wait(200);
 }
 check((await state()).dialog, '総合インフォメーションの人まで歩いて話しかけられる');
@@ -296,11 +300,11 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   // 総合インフォメーションの人の下に立って、上を向いて Enter
   await kp.evaluate(() => window.__game.goto(1));
   await kp.evaluate(() => window.__game.skipDialog());
-  await kp.evaluate(() => window.__game.teleport('outdoor', 44, 40));
+  await kp.evaluate(() => window.__game.teleport('outdoor', 43, 42));
   await kp.keyboard.press('ArrowUp');
   await kp.waitForTimeout(260);
   k = await ks();
-  check(k.x === 44 && k.y === 40, '人のいるマスには歩いて入らない');
+  check(k.x === 43 && k.y === 42, '人のいるマスには歩いて入らない');
   await kp.keyboard.press('Enter');
   await kp.waitForTimeout(200);
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');
