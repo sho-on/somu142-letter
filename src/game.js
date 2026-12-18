@@ -16,6 +16,7 @@ const els = {
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
   end: $('end'), endDay: $('end-day'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
+  btnFree: $('btn-free'), freeBar: $('free-bar'), freeDay: $('free-day'), freeTime: $('free-time'), freeWarp: $('free-warp'), freeExit: $('free-exit'),
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,6 +52,7 @@ function loadSave() {
   }
 }
 function writeSave(chapterId = game.chapter, step = game.step) {
+  if (game.free) return; // 散策モードは保存しない
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: chapterId, step, cleared: game.cleared }));
   } catch { /* 同上 */ }
@@ -68,6 +70,8 @@ window.visualViewport?.addEventListener('resize', renderer.resize);
 // ---------------------------------------------------------------- 状態
 const game = {
   started: false,
+  free: false, // 散策モード（テスト用）
+  warpOpen: false, // 散策モードのワープの一覧を開いている
   chapter: 'day1',
   step: 0,
   cleared: {},
@@ -113,6 +117,7 @@ function setMap(id, x, y, dir) {
 }
 
 function visibleStoryNpcs() {
+  if (game.free) return []; // 散策モードには話の登場人物を出さない
   return NPCS.filter((n) => {
     if (n.map !== game.map.id) return false;
     if (!isNpcVisible(n, game.chapter, game.step)) return false;
@@ -185,7 +190,7 @@ function spawnNpcs() {
 // ステージ前の人だかり。演目中は多く、始まる前は少しだけ。ステージを向いて立ったまま動かない
 function spawnAudience(map, others) {
   const p = game.player;
-  const start = stepDef()?.start;
+  const start = game.free ? null : stepDef()?.start;
   const keep = [[p.x, p.y], ...(start?.map === map.id ? [[start.x, start.y]] : []), ...others.filter((a) => a.story).map((a) => [a.x, a.y])];
   const nearKept = (x, y) => keep.some(([kx, ky]) => Math.abs(kx - x) + Math.abs(ky - y) <= 1);
   const taken = new Set(others.map((a) => `${a.x},${a.y}`));
@@ -277,7 +282,9 @@ function openFloors() {
 }
 function cancelFloors() {
   els.floors.hidden = true;
+  els.floorsList.classList.remove('warp');
   game.busy = false;
+  if (game.warpOpen) { game.warpOpen = false; return; } // ワープの一覧を閉じただけ
   // 階段の上から一歩おりる
   const p = game.player;
   const s = game.stairFrom ?? game.map.stairs[0];
@@ -334,9 +341,10 @@ async function endChapter() {
 }
 
 function updateGuide() {
-  const s = stepDef();
+  const s = game.free ? null : stepDef();
   game.target = null;
   game.routeText = '';
+  if (game.free) els.route.textContent = '';
   if (!s || !game.map || !game.player) return;
   const goalNpc = s.goal?.talk ? NPCS.find((n) => n.id === s.goal.talk) : null;
   if (!goalNpc) { els.route.textContent = ''; return; }
@@ -644,6 +652,8 @@ function drawTitleBackground(now) {
 
 // ---------------------------------------------------------------- タイトル
 function begin(chapterId, step, resume) {
+  game.free = false;
+  els.freeBar.hidden = true;
   els.title.hidden = true;
   els.end.hidden = true;
   els.hud.hidden = false;
@@ -678,14 +688,100 @@ function refreshTitle() {
 els.btnNext.addEventListener('click', () => { const id = els.btnNext.dataset.chapter; if (id) begin(id, 0, true); });
 els.btnContinue.addEventListener('click', () => { const s = loadSave(); if (s) begin(s.chapter, s.step, true); });
 els.btnDay.addEventListener('click', () => begin('day1', 0, true));
-els.btnTitle.addEventListener('click', () => {
+function toTitle() {
   els.end.hidden = true;
+  els.hud.hidden = true;
+  els.freeBar.hidden = true;
+  els.floors.hidden = true;
   els.title.hidden = false;
   game.started = false;
+  game.free = false;
+  game.warpOpen = false;
   game.map = null;
   game.busy = false;
   refreshTitle();
+}
+els.btnTitle.addEventListener('click', toTitle);
+
+// ---------------------------------------------------------------- 散策モード（テスト用）
+// 話を進めずに、どの日・どの時刻でも、どの建物のどの階へでも行ける。保存はしない。
+const FREE_TIMES = ['10:00', '11:30', '13:00', '14:30', '15:30', '16:30', '17:00', '17:30', '18:00'];
+const FREE_START = { map: 'outdoor', x: 44, y: 41 };
+
+function freeLabel() {
+  els.freeDay.textContent = `${chapter().title}`;
+  els.freeTime.textContent = `時刻 ${game.clock}`;
+}
+
+function beginFree() {
+  els.title.hidden = true;
+  els.end.hidden = true;
+  els.hud.hidden = false;
+  els.freeBar.hidden = false;
+  Object.assign(game, { started: true, free: true, chapter: CHAPTERS[0], step: 0, follower: null, map: null, player: null, busy: false });
+  setClock(FREE_TIMES[1]);
+  els.objective.textContent = '散策モード（テスト用）';
+  setMap(FREE_START.map, FREE_START.x, FREE_START.y, DIR.down);
+  freeLabel();
+  showPlace(placeName(game.map));
+}
+
+// 日や時刻を変えたら、人（ステージ前の人だかりなど）と空の色を入れ直す
+function freeRefresh() {
+  setClock(game.clock);
+  spawnNpcs();
+  freeLabel();
+}
+
+function openWarp() {
+  if (game.busy) return;
+  game.busy = true;
+  game.warpOpen = true;
+  game.player.path = [];
+  els.floorsTitle.textContent = 'どこへワープする？';
+  const places = [{ label: '屋外', ...FREE_START }];
+  for (const [building, info] of Object.entries(BUILDING_FLOORS)) {
+    for (const f of info.floors) {
+      const m = Object.values(MAPS).find((mm) => mm.building === building && mm.floor === f);
+      if (!m) continue;
+      const s = m.stairs[0].spawn;
+      places.push({ label: `${info.name} ${f}F`, map: m.id, x: s.x, y: s.y });
+    }
+  }
+  els.floorsList.classList.add('warp');
+  els.floorsList.replaceChildren(...places.map((pl) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'floor-btn';
+    b.dataset.map = pl.map;
+    b.textContent = pl.label;
+    if (pl.map === game.map.id) { b.classList.add('here'); b.disabled = true; }
+    b.addEventListener('click', () => {
+      els.floors.hidden = true;
+      els.floorsList.classList.remove('warp');
+      game.warpOpen = false;
+      game.busy = false;
+      fadeTo(() => setMap(pl.map, pl.x, pl.y, DIR.down));
+    });
+    return b;
+  }));
+  els.floors.hidden = false;
+  els.floorsList.querySelector('button:not(:disabled)')?.focus();
+}
+
+els.btnFree.addEventListener('click', beginFree);
+els.freeDay.addEventListener('click', () => {
+  if (game.busy) return;
+  game.chapter = CHAPTERS[(CHAPTERS.indexOf(game.chapter) + 1) % CHAPTERS.length];
+  freeRefresh();
 });
+els.freeTime.addEventListener('click', () => {
+  if (game.busy) return;
+  game.clock = FREE_TIMES[(FREE_TIMES.indexOf(game.clock) + 1) % FREE_TIMES.length];
+  freeRefresh();
+});
+els.freeWarp.addEventListener('click', openWarp);
+els.freeExit.addEventListener('click', () => { if (!dialog.isOpen()) toTitle(); });
 refreshTitle();
 requestAnimationFrame(frame);
 
