@@ -299,6 +299,8 @@ const ROOF = {
   ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
   // 第一校舎: 白いタイルの壁と、緑がかったガラスの窓の帯
   ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
+  // 明大マート: 白い 2 階建て、緑の日よけ
+  mart: ['#d7d8d6', '#c6c8c6', '#efefec', '#a4a7a5', '#efede7', '#4a555b'],
   // メディア棟: ガラスのカーテンウォールと、ベージュがかった灰色のパネル
   media: ['#d3d5d4', '#c2c5c4', '#eceeed', '#9fa3a2', '#d6cfc6', '#a3c0cf'],
   // 和泉図書館: 屋上庭園の緑、白いふち、銀色の横のルーバー
@@ -398,7 +400,22 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   // 正面の壁と窓
   ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
   ctx.fillStyle = win;
-  if (b.color === 'media') {
+  if (b.color === 'mart') {
+    // 白い壁の 1 階に、緑の日よけのある入口と、閉まった灰色のシャッターが並ぶ
+    const wy = y + h - wallH;
+    for (let i = x; i < x + w; i += 16) {
+      const shop = ((i - x) / 16) % 2 === 1;
+      if (shop) {
+        ctx.fillStyle = '#3d4a4f'; ctx.fillRect(i + 2, wy + 6, 12, wallH - 7);
+        ctx.fillStyle = '#2f8f3e'; ctx.fillRect(i + 1, wy + 3, 14, 4);
+        ctx.fillStyle = '#4fb15c'; ctx.fillRect(i + 1, wy + 3, 14, 1);
+      } else {
+        ctx.fillStyle = '#b9bbbb'; ctx.fillRect(i + 2, wy + 5, 12, wallH - 6);
+        ctx.fillStyle = '#a2a5a5'; for (let j = wy + 6; j < wy + wallH - 1; j += 2) ctx.fillRect(i + 2, j, 12, 1);
+      }
+    }
+    ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
+  } else if (b.color === 'media') {
     // ガラスのカーテンウォール（細かい格子）。西の端はベージュのパネル、足もとは濃い灰色の帯とピロティ
     const wy = y + h - wallH, panel = Math.round(w * 0.22);
     ctx.fillRect(x + panel, wy, w - panel, wallH - 5);

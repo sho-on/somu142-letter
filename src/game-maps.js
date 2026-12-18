@@ -121,7 +121,7 @@ function buildOutdoor() {
     { id: 'gakkan2', name: '第二学生会館', x: 11, y: 15, w: 8, h: 3, color: 'mint' },
     { id: 'shokudo', name: '食堂', x: 3, y: 21, w: 7, h: 11, color: 'mint' },
     { id: 'walkway', name: '', x: 4, y: 32, w: 1, h: 8, color: 'gray' }, // 食堂とラーニングスクエアを結ぶ屋根つきの通路
-    { id: 'mart', name: '明大マート', x: 12, y: 21, w: 4, h: 4, color: 'gray' },
+    { id: 'mart', name: '明大マート', x: 12, y: 21, w: 4, h: 4, color: 'mart' },
     { id: 'ichi', name: '第一校舎', x: 32, y: 11, w: 9, h: 16, color: 'ichi' },
     { id: 'ichi-se', name: '', x: 41, y: 21, w: 4, h: 6, color: 'ichi' }, // 第一校舎の南東の張り出し
     { id: 'east1', name: '', x: 45, y: 9, w: 11, h: 3, color: 'gray' },
@@ -147,7 +147,7 @@ function buildOutdoor() {
   door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
   door(12, 40, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 39 }); // ラーニングスクエアは北
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
-  closed(14, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
+  closed(13, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
   closed(45, 42, ['図書館は明大祭のあいだもしずか。']);
   closed(13, 10, ['体育館。今日は用事がない。']);
 
