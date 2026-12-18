@@ -33,9 +33,21 @@ function roomEdges(px, edges, c) {
 
 // ---------------------------------------------------------------- 地面のタイル
 // edges … 吹き抜け（O）のふちのうち、廊下に接している側 { up, down, left, right }
+// 建物ごとの内装。写真で確かめた建物だけ。ほかの建物はいつもの色
+//   ラーニングスクエア: 白い床と壁、木の枠のガラス張りの部屋（中は赤・橙・黄）、ガラスの手すり
+const BUILDING_THEME = {
+  ls: {
+    floor: '#ecebe7', floorLine: '#dedcd6', wall: '#b9bbbd', wallTop: '#d6d8da',
+    wood: '#c98d55', woodDark: '#a8703f', glass: ['#e9a08f', '#f0bf86', '#f2dc8e', '#f3efe6'],
+    rail: '#9fc3cf', railTop: '#e4f1f5', railPost: '#7f8a90',
+  },
+};
+let theme = null;
+
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
   const r = rng(seed);
   const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  if (theme && drawThemedTile(px, t, edges, theme, ctx, x, y, seed)) return;
   switch (t) {
     case 'g': case 't': {
       px('#a9d9a0', 0, 0, T, T);
@@ -54,6 +66,12 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       px('#efe9e0', 0, 0, T, T);
       px('#e2dbd0', 0, 15, T, 1); px('#e2dbd0', 15, 0, 1, T);
       if (r() < .3) px('#e6dfd4', Math.floor(r() * 12) + 2, Math.floor(r() * 12) + 2, 2, 1);
+      break;
+    }
+    case 'k': { // 板張りのデッキ（ラーニングスクエアの前の広場）。濃い灰色の板が横に並ぶ
+      px('#8a8c8e', 0, 0, T, T);
+      px('#77797c', 0, 3, T, 1); px('#77797c', 0, 7, T, 1); px('#77797c', 0, 11, T, 1); px('#77797c', 0, 15, T, 1);
+      px('#9a9c9e', Math.floor(r() * 10), 1 + Math.floor(r() * 4) * 4, 5, 1);
       break;
     }
     case 'q': {
@@ -171,10 +189,52 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
   }
 }
 
+// 内装のある建物のタイル。描いたら true
+function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
+  switch (t) {
+    case '.': case 'S': case 'E': case 'A': {
+      px(th.floor, 0, 0, T, T);
+      px(th.floorLine, 0, 15, T, 1); px(th.floorLine, 15, 0, 1, T);
+      if (t === 'A' && ((x + y) / T) % 3 === 0) px('#f7f6f3', 3, 3, 10, 10);
+      if (t === 'S') for (let k = 0; k < 4; k++) { px(th.wood, 1, 2 + k * 4, 14, 3); px(th.woodDark, 1, 4 + k * 4, 14, 1); }
+      if (t === 'E') { px('#d7e8ee', 2, 0, 12, T); px(th.wood, 2, 13, 12, 3); }
+      return true;
+    }
+    case '#': px(th.wall, 0, 0, T, T); px(th.wallTop, 0, 0, T, 2); return true;
+    case 'R': case 'd': {
+      // 木の枠のガラス張りの部屋。部屋ごとに中の色が違う
+      const glass = th.glass[(edges.rid ?? 0) % th.glass.length];
+      px(glass, 0, 0, T, T);
+      if (((x / T) * 5 + (y / T) * 3) % 7 === 0) { px('#fbf8f2', 3, 4, 6, 4); px('#7d6a5a', 4, 8, 4, 1); } // 机
+      if (edges.room) {
+        if (edges.up) px(th.wood, 0, 0, T, 3);
+        if (edges.down) { px(th.wood, 0, 12, T, 4); px(th.woodDark, 0, 15, T, 1); }
+        if (edges.left) px(th.wood, 0, 0, 3, T);
+        if (edges.right) px(th.wood, 13, 0, 3, T);
+      }
+      if (t === 'd') { px(th.woodDark, 3, 2, 10, 14); px('#e7f1f4', 5, 4, 6, 9); px('#5b4430', 11, 10, 1, 2); }
+      return true;
+    }
+    case 'O': {
+      px('#d9d8d3', 0, 0, T, T);
+      px('#cdccc6', 0, 15, T, 1); px('#cdccc6', 15, 0, 1, T);
+      if (edges.up) { px(th.rail, 0, 0, T, 3); px(th.railTop, 0, 0, T, 1); px(th.railPost, 3, 3, 1, 2); px(th.railPost, 11, 3, 1, 2); }
+      if (edges.down) { px('#c4c3bd', 0, 10, T, 4); px(th.rail, 0, 13, T, 3); px(th.railTop, 0, 13, T, 1); }
+      if (edges.left) { px(th.rail, 0, 0, 2, T); px(th.railTop, 0, 0, 1, T); }
+      if (edges.right) { px(th.rail, 14, 0, 2, T); px(th.railTop, 15, 0, 1, T); }
+      return true;
+    }
+    default: return false;
+  }
+}
+
 // ---------------------------------------------------------------- 建物（屋上を見下ろした絵）
+//   [屋上, 屋上の模様, 屋上のふち（明）, ふち（暗）, 正面の壁, 窓]
 const ROOF = {
   mint: ['#86c9bb', '#6fb7a8', '#a7dbcf', '#4f9c8c'],
   gray: ['#c9cbc8', '#b5b8b4', '#dfe1de', '#9a9d99'],
+  // ラーニングスクエア: 白いコンクリートの段々のテラスと、木の箱、濃い色のガラス
+  ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
 };
 // 凸多角形 poly（タイル単位）を、縦の線 px で切ったときの上端と下端（ピクセル）
 function polySpan(poly, px) {
@@ -214,17 +274,26 @@ function drawPolyBuilding(ctx, b, ox, oy) {
 
 export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   if (b.poly) { drawPolyBuilding(ctx, b, ox, oy); return; }
-  const [base, shade, light, edge] = ROOF[b.color] ?? ROOF.gray;
+  const [base, shade, light, edge, wall = '#f4f1ea', win = '#9cc7d8'] = ROOF[b.color] ?? ROOF.gray;
   const x = b.x * T - ox, y = b.y * T - oy, w = b.w * T, h = b.h * T;
   const wallH = Math.min(T, h / 3);
   ctx.fillStyle = base; ctx.fillRect(x, y, w, h - wallH);
   ctx.fillStyle = light; ctx.fillRect(x, y, w, 2);
-  ctx.fillStyle = shade;
-  for (let i = x + 8; i < x + w - 4; i += 24) ctx.fillRect(i, y + 6, 10, Math.max(4, h - wallH - 12));
+  if (b.color === 'ls') {
+    // 南へ下がっていく段々のテラス（明るい線）と、ところどころの木の箱
+    const roofH = h - wallH;
+    for (let j = y + 10; j < y + roofH - 6; j += 12) { ctx.fillStyle = edge; ctx.fillRect(x, j, w, 1); ctx.fillStyle = light; ctx.fillRect(x, j + 1, w, 2); }
+    ctx.fillStyle = shade;
+    let k = 0;
+    for (let j = y + 4; j < y + roofH - 10; j += 12, k++) for (let i = x + 6 + (k % 2) * 14; i < x + w - 12; i += 28) ctx.fillRect(i, j, 10, 6);
+  } else {
+    ctx.fillStyle = shade;
+    for (let i = x + 8; i < x + w - 4; i += 24) ctx.fillRect(i, y + 6, 10, Math.max(4, h - wallH - 12));
+  }
   ctx.fillStyle = edge; ctx.fillRect(x, y + h - wallH - 2, w, 2);
   // 正面の壁と窓
-  ctx.fillStyle = '#f4f1ea'; ctx.fillRect(x, y + h - wallH, w, wallH);
-  ctx.fillStyle = '#9cc7d8';
+  ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
+  ctx.fillStyle = win;
   for (let i = x + 3; i < x + w - 6; i += 8) ctx.fillRect(i, y + h - wallH + 3, 5, Math.max(3, wallH - 7));
   ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
 }
@@ -263,6 +332,12 @@ export function drawObject(ctx, o, ox, oy, t) {
       px(COLORS.purpleDark, 0, 12, 48, 3);
       px('#ffffff', 0, 0, 48, 1);
       px('#c8a77f', 6, 22, 36, 6);
+      break;
+    }
+    case 'cafe': { // 白い長いテーブルと赤い椅子
+      const w = (o.w ?? 1) * T;
+      for (let i = 2; i < w - 4; i += 8) { px('#d8433a', i, 1, 5, 4); px('#d8433a', i, 12, 5, 4); px('#a8302a', i, 4, 5, 1); px('#a8302a', i, 15, 5, 1); }
+      px('#fafaf8', 0, 5, w, 7); px('#d9d9d4', 0, 11, w, 1);
       break;
     }
     case 'vending': {
@@ -401,6 +476,7 @@ export function personSprite(look, dir, frame) {
 // ---------------------------------------------------------------- マップ全体を一枚に描いておく（動かない層）
 export function renderMapLayer(map) {
   const [c, ctx] = canvas(map.w * T, map.h * T);
+  theme = BUILDING_THEME[map.building] ?? null;
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
       let t = map.tiles[y][x];
@@ -411,10 +487,11 @@ export function renderMapLayer(map) {
       const other = (i, j) => rid(i, j) !== rid(x, y);
       let edges;
       if (t === 'O') edges = { up: open(x, y - 1), down: open(x, y + 1), left: open(x - 1, y), right: open(x + 1, y) };
-      else if (map.roomId && rid(x, y) >= 0) edges = { room: true, up: other(x, y - 1), down: other(x, y + 1), left: other(x - 1, y), right: other(x + 1, y) };
+      else if (map.roomId && rid(x, y) >= 0) edges = { room: true, rid: rid(x, y), up: other(x, y - 1), down: other(x, y + 1), left: other(x - 1, y), right: other(x + 1, y) };
       drawTile(ctx, t, x * T, y * T, x * 7919 + y * 104729, edges);
     }
   }
+  theme = null;
   for (const b of map.buildings) drawBuilding(ctx, b);
   // 建物の入口（入れるもの）
   for (const l of map.links) {
@@ -423,6 +500,6 @@ export function renderMapLayer(map) {
     ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
     ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
   }
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash') drawObject(ctx, o, 0, 0, 0);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

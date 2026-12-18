@@ -5,7 +5,7 @@
 // 食堂と第二学生会館は架空の間取り。教室番号やサークル名は出さない。
 //
 // タイル（1 文字）
-//   屋外: p 舗装 / q 広場 / g 芝 / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
+//   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
 //   屋内: . 床 / # 壁 / _ 建物の外 / R 教室（中には入れない） / U お手洗い / d 教室の扉 / S 階段 / V エレベーター / E 出口
 //         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
@@ -78,6 +78,8 @@ function buildOutdoor() {
   for (const [x, y] of [[26, 15], [29, 17], [26, 20], [29, 22], [27, 24]]) dot(x, y, 't');
   rect(12, 18, 13, 7, 'g'); // 明大マートの東の芝
   rect(62, 28, 2, 20, 'g');
+  rect(8, 36, 13, 4, 'k'); // ラーニングスクエアの前は板張りのデッキ
+  rect(19, 40, 2, 4, 'k');
 
   // 中央の広場（創造の泉・パフォーマンスエリア・エントランスエリア）
   rect(10, 25, 22, 12, 'q');
@@ -127,7 +129,7 @@ function buildOutdoor() {
     { id: 'east3', name: '', x: 55, y: 12, w: 4, h: 6, color: 'gray' },
     { id: 'library', name: '和泉図書館', x: 47, y: 33, w: 11, h: 4, poly: libPoly, color: 'mint' },
     { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'mint' },
-    { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'mint' },
+    { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'ls' },
     { id: 'guard', name: '守衛所', x: 38, y: 46, w: 3, h: 2, color: 'gray' },
   ];
   for (const b of buildings) {
@@ -167,7 +169,7 @@ function buildOutdoor() {
   ];
   for (const [x, y, label, color] of tents) objects.push({ type: 'tent', x, y, w: 2, h: 2, label, color });
   objects.push(
-    { type: 'bench', x: 8, y: 38, walkable: false, msg: ['ベンチでひと休み。', '……休んでいる場合じゃなかった。'] },
+    { type: 'cafe', x: 8, y: 38, w: 3, walkable: false, msg: ['白い長テーブルと赤い椅子。', 'ラーニングスクエアの前は、ひと休みする人でいっぱい。'] },
     { type: 'bench', x: 29, y: 26, walkable: false, msg: ['ベンチ。模擬店のいい匂いがする。'] },
     { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
     { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
