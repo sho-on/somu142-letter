@@ -301,6 +301,10 @@ const ROOF = {
   ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
   // 食堂: 銀灰色の小さなタイルの壁と、白い枠の大きなガラス窓
   cafeteria: ['#d6d8d8', '#c4c7c8', '#eeefef', '#a0a4a6', '#c3c6c8', '#4e5e72'],
+  // 体育館: 学内のイラストマップに合わせた、薄い藤色の屋根と白い壁
+  gym: ['#cfccd9', '#bdb9ca', '#e7e5ee', '#9c98ad', '#f2f1f4', '#9fb4c4'],
+  // 第二学生会館・部室センター: クリーム色の屋根と白い壁
+  club: ['#e5dcc8', '#d6ccb5', '#f3eee2', '#b3a88f', '#f4f1ea', '#9fb4c4'],
   // 明大マート: 白い 2 階建て、緑の日よけ
   mart: ['#d7d8d6', '#c6c8c6', '#efefec', '#a4a7a5', '#efede7', '#4a555b'],
   // メディア棟: ガラスのカーテンウォールと、ベージュがかった灰色のパネル
@@ -490,6 +494,11 @@ export function drawObject(ctx, o, ox, oy, t) {
       for (let i = 6; i < w - 4; i += 10) px(on ? '#ffe9a8' : '#f3b6c2', i, 4, 3, 3);
       break;
     }
+    case 'relief': { // 石の台座にはめこんだレリーフ
+      px('#8d8a84', 2, 6, 12, 10); px('#a9a59e', 2, 6, 12, 2); px('#6f6c67', 2, 15, 12, 1);
+      px('#b48f4f', 4, 0, 8, 8); px('#d4b06a', 5, 1, 6, 6); px('#8f6f38', 7, 2, 2, 3); px('#8f6f38', 6, 5, 4, 1);
+      break;
+    }
     case 'info': { // 総合インフォメーションのテント
       px('#8a8a8a', 1, 12, 1, 20); px('#8a8a8a', 46, 12, 1, 20);
       px('#fffaf0', 2, 16, 44, 14);
@@ -666,6 +675,6 @@ export function renderMapLayer(map) {
     ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
     ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
   }
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe') drawObject(ctx, o, 0, 0, 0);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'relief') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

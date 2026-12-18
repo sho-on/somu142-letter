@@ -64,6 +64,7 @@ function buildOutdoor() {
   rect(32, 9, 9, 2, 'n'); rect(36, 8, 5, 1, 'n');
   rect(0, 15, 3, 33, 'n'); // 西のふち
   rect(3, 20, 1, 1, 'n');
+  rect(0, 17, 3, 1, 'p'); // 西門（部室センターの C棟と A棟のあいだ）
   rect(5, 32, 3, 8, 'n'); // メインステージの裏
   rect(19, 44, 19, 4, 'n'); // メディア棟の南
   rect(0, 47, 41, 1, 'n');
@@ -94,7 +95,7 @@ function buildOutdoor() {
   rect(33, 30, 4, 3, 'g');
   rect(16, 34, 4, 1, 'g'); rect(21, 34, 7, 1, 'g');
   dot(14, 30, 'w'); // 創造の泉
-  rect(40, 30, 3, 3, 'g'); dot(41, 31, 't'); // エントランスエリアの丸い植え込み
+  rect(40, 30, 3, 3, 'g'); // エントランスエリアの丸い植え込み（真ん中に創立者レリーフ）
 
   // 木
   for (const [x, y] of [[9, 12], [20, 12], [47, 19], [52, 22], [60, 15], [62, 25], [9, 37], [20, 38], [13, 19], [23, 19]]) dot(x, y, 't');
@@ -115,18 +116,20 @@ function buildOutdoor() {
   // 建物（B で埋める。見た目は buildings で描く）。poly は斜めの辺のある建物（タイル単位の頂点）
   const libPoly = [[45.3, libTop(45.3)], [60, libTop(60)], [60, libBottom(60)], [45.3, libBottom(45.3)]];
   const buildings = [
-    { id: 'gym', name: '体育館', x: 4, y: 3, w: 21, h: 8, color: 'mint' },
-    { id: 'north', name: '', x: 26, y: 1, w: 7, h: 7, color: 'gray' },
-    { id: 'clubB', name: '部室センターB棟', x: 3, y: 15, w: 7, h: 5, color: 'gray' },
-    { id: 'gakkan2', name: '第二学生会館', x: 11, y: 15, w: 8, h: 3, color: 'mint' },
+    { id: 'gym', name: '体育館 西棟', x: 4, y: 3, w: 21, h: 8, color: 'gym' },
+    { id: 'gym-east', name: '体育館 東棟', x: 26, y: 1, w: 7, h: 7, color: 'gym' },
+    { id: 'clubC', name: 'C棟', x: 3, y: 15, w: 3, h: 2, color: 'club' }, // 部室センター
+    { id: 'clubB', name: 'B棟', x: 7, y: 15, w: 3, h: 2, color: 'club' },
+    { id: 'clubA', name: '部室センターA棟', x: 3, y: 18, w: 7, h: 2, color: 'club' },
+    { id: 'gakkan2', name: '第二学生会館', x: 11, y: 15, w: 8, h: 3, color: 'club' },
     { id: 'shokudo', name: '食堂', x: 3, y: 21, w: 7, h: 11, color: 'cafeteria' },
     { id: 'walkway', name: '', x: 4, y: 32, w: 1, h: 8, color: 'gray' }, // 食堂とラーニングスクエアを結ぶ屋根つきの通路
     { id: 'mart', name: '明大マート', x: 12, y: 21, w: 4, h: 4, color: 'mart' },
     { id: 'ichi', name: '第一校舎', x: 32, y: 11, w: 9, h: 16, color: 'ichi' },
     { id: 'ichi-se', name: '', x: 41, y: 21, w: 4, h: 6, color: 'ichi' }, // 第一校舎の南東の張り出し
-    { id: 'east1', name: '', x: 45, y: 9, w: 11, h: 3, color: 'gray' },
-    { id: 'east2', name: '', x: 50, y: 13, w: 5, h: 2, color: 'gray' },
-    { id: 'east3', name: '', x: 55, y: 12, w: 4, h: 6, color: 'gray' },
+    { id: 'lab', name: '研究棟', x: 45, y: 9, w: 11, h: 3, color: 'gray' },
+    { id: 'lab2', name: '第二研究棟', x: 50, y: 13, w: 5, h: 2, color: 'gray' },
+    { id: 'liaison', name: 'リエゾン棟', x: 55, y: 12, w: 4, h: 6, color: 'gray' },
     { id: 'library', name: '和泉図書館', x: 47, y: 33, w: 11, h: 4, poly: libPoly, color: 'library' },
     { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'media' },
     { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'ls' },
@@ -158,7 +161,10 @@ function buildOutdoor() {
     { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
     { type: 'info', name: '総合インフォメーション', x: 42, y: 39, w: 3, h: 2 },
     { type: 'gate', name: '第142回明大祭', x: 41, y: 47, w: 4, h: 1, walkable: true },
-    { type: 'fountain-sign', name: '創造の泉', x: 14, y: 29, walkable: true },
+    { type: 'place-sign', name: '創造の泉', x: 14, y: 29, walkable: true },
+    { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
+    { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
+    { type: 'relief', name: '創立者レリーフ', x: 41, y: 31, walkable: false, msg: ['創立者のレリーフ。', '明大祭の 3 日間も、ここから構内を見守っている。'] },
   );
   const tents = [
     [17, 21, 'クレープ', 'pink'], [20, 21, 'フランクフルト', 'lilac'], [23, 21, '焼きそば', 'mint'],

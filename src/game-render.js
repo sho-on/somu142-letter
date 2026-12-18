@@ -264,7 +264,8 @@ export function createRenderer(canvas, { hud }) {
         case 'tent': label(o.label, ox, oy + 4, { size: 4.6 }); break;
         case 'info': label('総合インフォメーション', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 11 }); break;
         case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, min: 13, border: '#7b5aa6' }); break;
-        case 'fountain-sign': label('創造の泉', ox, oy + 2, { size: 4.4, bold: false }); break;
+        case 'place-sign': label(o.name, ox, oy + 2, { size: 4.4, bold: false }); break;
+        case 'relief': label(o.name, ox, oy - 4, { size: 4.4, bold: false }); break;
         case 'room-door': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: '#fffdf8', border: '#beaecc' }); break;
         case 'counter-sign': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: 'rgba(47,125,111,.9)', fg: '#fff' }); break;
         case 'note': if (o.label) label(o.label, ox, oy + 2, { size: 4.4 }); break;
