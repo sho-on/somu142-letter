@@ -122,8 +122,8 @@ function buildOutdoor() {
     { id: 'shokudo', name: '食堂', x: 3, y: 21, w: 7, h: 11, color: 'mint' },
     { id: 'walkway', name: '', x: 4, y: 32, w: 1, h: 8, color: 'gray' }, // 食堂とラーニングスクエアを結ぶ屋根つきの通路
     { id: 'mart', name: '明大マート', x: 12, y: 21, w: 4, h: 4, color: 'gray' },
-    { id: 'ichi', name: '第一校舎', x: 32, y: 11, w: 9, h: 16, color: 'mint' },
-    { id: 'ichi-se', name: '', x: 41, y: 21, w: 4, h: 6, color: 'mint' }, // 第一校舎の南東の張り出し
+    { id: 'ichi', name: '第一校舎', x: 32, y: 11, w: 9, h: 16, color: 'ichi' },
+    { id: 'ichi-se', name: '', x: 41, y: 21, w: 4, h: 6, color: 'ichi' }, // 第一校舎の南東の張り出し
     { id: 'east1', name: '', x: 45, y: 9, w: 11, h: 3, color: 'gray' },
     { id: 'east2', name: '', x: 50, y: 13, w: 5, h: 2, color: 'gray' },
     { id: 'east3', name: '', x: 55, y: 12, w: 4, h: 6, color: 'gray' },

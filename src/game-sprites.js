@@ -235,6 +235,8 @@ const ROOF = {
   gray: ['#c9cbc8', '#b5b8b4', '#dfe1de', '#9a9d99'],
   // ラーニングスクエア: 白いコンクリートの段々のテラスと、木の箱、濃い色のガラス
   ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
+  // 第一校舎: 白いタイルの壁と、緑がかったガラスの窓の帯
+  ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
   // 和泉図書館: 屋上庭園の緑、白いふち、銀色の横のルーバー
   library: ['#a3b06e', '#8b9a58', '#f3f4f2', '#b4b8b7'],
 };
@@ -311,11 +313,32 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
     ctx.fillStyle = shade;
     for (let i = x + 8; i < x + w - 4; i += 24) ctx.fillRect(i, y + 6, 10, Math.max(4, h - wallH - 12));
   }
+  if (b.id === 'ichi') {
+    // 中央の吹き抜けの天窓
+    const sx = x + Math.round(w * 0.28), sy = y + Math.round(h * 0.42), sw = Math.round(w * 0.3), sh = Math.round(h * 0.26);
+    ctx.fillStyle = edge; ctx.fillRect(sx - 2, sy - 2, sw + 4, sh + 4);
+    ctx.fillStyle = '#b9d7d6'; ctx.fillRect(sx, sy, sw, sh);
+    ctx.fillStyle = '#e4f2f1';
+    for (let j = sy + 3; j < sy + sh; j += 8) ctx.fillRect(sx, j, sw, 1);
+    ctx.fillRect(sx + Math.floor(sw / 2), sy, 1, sh);
+  }
   ctx.fillStyle = edge; ctx.fillRect(x, y + h - wallH - 2, w, 2);
   // 正面の壁と窓
   ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
   ctx.fillStyle = win;
-  for (let i = x + 3; i < x + w - 6; i += 8) ctx.fillRect(i, y + h - wallH + 3, 5, Math.max(3, wallH - 7));
+  if (b.color === 'ichi') {
+    // 白いタイルの壁に、横に長く続く窓の帯（細い縦の桟）。1 階は柱の並ぶピロティ
+    const wy = y + h - wallH;
+    ctx.fillRect(x + 2, wy + 2, w - 4, 5);
+    ctx.fillStyle = wall;
+    for (let i = x + 2; i < x + w - 2; i += 6) ctx.fillRect(i, wy + 2, 1, 5);
+    for (let i = x + 2; i < x + w - 2; i += 48) ctx.fillRect(i + 22, wy + 2, 4, 5); // 窓の帯の切れ目
+    ctx.fillStyle = '#5d6468'; ctx.fillRect(x + 2, wy + 10, w - 4, wallH - 11);
+    ctx.fillStyle = wall;
+    for (let i = x + 2; i < x + w - 2; i += 16) ctx.fillRect(i, wy + 10, 3, wallH - 11); // 柱
+  } else {
+    for (let i = x + 3; i < x + w - 6; i += 8) ctx.fillRect(i, y + h - wallH + 3, 5, Math.max(3, wallH - 7));
+  }
   ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
 }
 
