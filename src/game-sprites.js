@@ -53,6 +53,12 @@ BUILDING_THEME.shokudo1 = {
   floor: '#b97a45', floorLine: '#9f6434', floorTile: 0, plank: '#c98d56',
   chair: '#3a3a3e', chairDark: '#232326', stair: '#e6ded0', stairDark: '#b9ad99', sofa: '#d3c3a8', sofaDark: '#b5a283',
 };
+// 食堂 2F: 濃い色の木の床、灰色がかったテーブルと黒い椅子、キャメルのソファ、こげ茶の植え込みの箱
+BUILDING_THEME.shokudo2 = {
+  ...BUILDING_THEME.shokudo1,
+  floor: '#6e4b33', floorLine: '#5a3c28', plank: '#7f5a3f', stair: '#d8cfc0', stairDark: '#a99d8a',
+  table: '#cfcac0', tableEdge: '#aaa59b', sofa: '#c49a68', sofaDark: '#a37a4b', planter: '#4a3426',
+};
 let theme = null;
 
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
@@ -219,6 +225,13 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
       return true;
     }
     case '#': px(th.wall, 0, 0, T, T); px(th.wallTop, 0, 0, T, 2); return true;
+    case 'P': {
+      if (!th.planter) return false;
+      drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
+      px(th.planter, 1, 7, 14, 8); px('#3a281c', 1, 14, 14, 1);
+      px('#4f9c6a', 0, 2, 7, 6); px('#6fbb83', 5, 1, 7, 6); px('#8fd29d', 9, 3, 6, 5); px('#3f7d55', 3, 6, 10, 1);
+      return true;
+    }
     case 'b': {
       if (!th.sofa) return false;
       drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
