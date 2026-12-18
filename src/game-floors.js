@@ -176,7 +176,7 @@ const ICHI4 = plan({ id: 'ichi4', name: '第一校舎 4F', building: 'ichi', flo
 
 // ---------------------------------------------------------------- メディア棟
 // 東西に長い建物。上の階は北に教室の列、中央に東西の廊下（光庭・エレベーター・階段・エスカレーター・お手洗い）、南に教室の列。
-// 1F〜3F は形が不規則。エレベーター（ev）は西寄り、階段（c）はそのすぐ東。
+// 1F〜3F は形が不規則。エレベーター（ev）は西寄り、階段（c）はそのすぐ東。入口は 1F の東。
 const MEDIA_W = 40, MEDIA_H = 17;
 
 function mediaUpper(p, north, south, middle) {
@@ -202,8 +202,7 @@ const MEDIA1 = plan({ id: 'media1', name: 'メディア棟 1F', building: 'media
   p.floor(14, 13, 3, 2, 'Y');
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
-  for (const x of [17, 18]) p.exit(x, 0, { map: 'outdoor', x: 28, y: 39 });
-  for (const x of [11, 12]) p.exit(x, 16, { map: 'outdoor', x: 25, y: 45 });
+  for (const y of [7, 8]) p.exit(39, y, { map: 'outdoor', x: 37, y: 42 }); // 入口は東（北東と南東の部屋のあいだの通路の先）
   for (const [x, y] of [[4, 5], [5, 5], [26, 6], [27, 6]]) p.tile(x, y, 'b');
   p.tile(9, 1, 'P'); p.tile(29, 1, 'P');
 });

@@ -58,7 +58,6 @@ function buildOutdoor() {
   rect(1, 14, 2, 35, 'n');
   rect(2, 37, 6, 5, 'n');
   rect(18, 45, 18, 5, 'n');
-  rect(18, 45, 18, 1, 'p'); // メディア棟の南口の前の通路
   rect(44, 43, 15, 7, 'n');
   rect(54, 20, 5, 7, 'n');
   rect(0, H - 1, 38, 1, 'n');
@@ -110,8 +109,7 @@ function buildOutdoor() {
   door(39, 26, { map: 'ichi1', x: 19, y: 35 }, { x: 39, y: 27 });
   door(8, 27, { map: 'shokudo1', x: 14, y: 4 }, { x: 9, y: 27 });
   door(13, 17, { map: 'gakkan2_1', x: 7, y: 6 }, { x: 13, y: 18 });
-  door(28, 40, { map: 'media1', x: 17, y: 1 }, { x: 28, y: 39 });
-  door(25, 44, { map: 'media1', x: 11, y: 15 }, { x: 25, y: 45 }); // メディア棟の南口
+  door(36, 42, { map: 'media1', x: 38, y: 8 }, { x: 37, y: 42 }); // メディア棟の入口は東
   door(12, 43, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 42 });
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
   closed(12, 25, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
