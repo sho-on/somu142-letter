@@ -42,7 +42,7 @@ const BUILDING_THEME = {
     rail: '#9fc3cf', railTop: '#e4f1f5', railPost: '#7f8a90',
   },
 };
-// 食堂: 灰色の石のタイルの床、白い壁、明るい木のテーブルと黄緑の椅子
+// 食堂（各階の共通）: 灰色の石のタイルの床、白い壁、明るい木のテーブルと黄緑の椅子。階ごとの違いは下で上書き
 BUILDING_THEME.shokudo = {
   floor: '#bdb9b2', floorLine: '#aaa69f', floorTile: 8, wall: '#ece9e2', wallTop: '#f8f6f1',
   wood: '#c9a77c', woodDark: '#a88659', table: '#eee2cc', tableEdge: '#d2c1a2', chair: '#a9c84a', chairDark: '#86a533',
@@ -58,6 +58,14 @@ BUILDING_THEME.shokudo2 = {
   ...BUILDING_THEME.shokudo1,
   floor: '#6e4b33', floorLine: '#5a3c28', plank: '#7f5a3f', stair: '#d8cfc0', stairDark: '#a99d8a',
   table: '#cfcac0', tableEdge: '#aaa59b', sofa: '#c49a68', sofaDark: '#a37a4b', planter: '#4a3426',
+};
+// 食堂 3F: 灰色の石のタイルの床、明るい木のテーブル、オレンジと青灰色の椅子、紺のソファ席
+BUILDING_THEME.shokudo3 = {
+  ...BUILDING_THEME.shokudo,
+  floor: '#aaa49c', floorLine: '#97918a',
+  table: '#e2cfae', tableEdge: '#c4ad87',
+  chairs: [['#e0784a', '#bb5a31'], ['#8fa6b4', '#6f8796']],
+  sofa: '#2f3a55', sofaDark: '#c9a77c',
 };
 let theme = null;
 
@@ -242,10 +250,12 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
       if (!th.table) return false;
       drawThemedTile(px, '.', edges, th, ctx, x, y, seed);
       if (t === 'T') {
-        // 明るい木のテーブルと、上下の黄緑の椅子
-        px(th.chair, 3, 0, 4, 3); px(th.chair, 10, 0, 4, 3); px(th.chairDark, 3, 2, 4, 1); px(th.chairDark, 10, 2, 4, 1);
+        // 明るい木のテーブルと、上下の椅子（色が交互に変わる階もある）
+        const [c1, d1] = th.chairs ? th.chairs[(x / T) % th.chairs.length] : [th.chair, th.chairDark];
+        const [c2, d2] = th.chairs ? th.chairs[(x / T + 1) % th.chairs.length] : [th.chair, th.chairDark];
+        px(c1, 3, 0, 4, 3); px(c2, 10, 0, 4, 3); px(d1, 3, 2, 4, 1); px(d2, 10, 2, 4, 1);
         px(th.table, 0, 4, T, 8); px(th.tableEdge, 0, 11, T, 1);
-        px(th.chair, 3, 13, 4, 3); px(th.chair, 10, 13, 4, 3); px(th.chairDark, 3, 15, 4, 1); px(th.chairDark, 10, 15, 4, 1);
+        px(c2, 3, 13, 4, 3); px(c1, 10, 13, 4, 3); px(d2, 3, 15, 4, 1); px(d1, 10, 15, 4, 1);
       } else {
         px(th.table, 0, 2, T, 12); px(th.wood, 0, 11, T, 3); px('#f7f1e4', 0, 2, T, 2);
       }
