@@ -299,6 +299,8 @@ const ROOF = {
   ls: ['#e4e5e2', '#c98d55', '#f6f6f3', '#a3a6a3', '#efefec', '#3e4a54'],
   // 第一校舎: 白いタイルの壁と、緑がかったガラスの窓の帯
   ichi: ['#dedfdc', '#cdcfcb', '#f5f5f2', '#a9aca9', '#f2f2ee', '#8db7ab'],
+  // 食堂: 銀灰色の小さなタイルの壁と、白い枠の大きなガラス窓
+  cafeteria: ['#d6d8d8', '#c4c7c8', '#eeefef', '#a0a4a6', '#c3c6c8', '#4e5e72'],
   // 明大マート: 白い 2 階建て、緑の日よけ
   mart: ['#d7d8d6', '#c6c8c6', '#efefec', '#a4a7a5', '#efede7', '#4a555b'],
   // メディア棟: ガラスのカーテンウォールと、ベージュがかった灰色のパネル
@@ -387,6 +389,12 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
     ctx.fillStyle = '#d6cfc6'; ctx.fillRect(x, y, panel, h - wallH - 2);
     ctx.fillStyle = '#c3bbb1'; ctx.fillRect(x + panel - 1, y, 1, h - wallH - 2);
   }
+  if (b.color === 'cafeteria') {
+    // 入口のある東の面のガラス窓を、屋上の東のふちの帯で見せる
+    ctx.fillStyle = '#f2f3f3'; ctx.fillRect(x + w - 6, y, 6, h - wallH - 2);
+    ctx.fillStyle = win;
+    for (let j = y + 2; j < y + h - wallH - 4; j += 10) ctx.fillRect(x + w - 5, j, 4, 8);
+  }
   if (b.id === 'ichi') {
     // 中央の吹き抜けの天窓
     const sx = x + Math.round(w * 0.28), sy = y + Math.round(h * 0.42), sw = Math.round(w * 0.3), sh = Math.round(h * 0.26);
@@ -400,7 +408,20 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   // 正面の壁と窓
   ctx.fillStyle = wall; ctx.fillRect(x, y + h - wallH, w, wallH);
   ctx.fillStyle = win;
-  if (b.color === 'mart') {
+  if (b.color === 'cafeteria') {
+    // 銀灰色の小さなタイルの壁に、白い枠の大きなガラス窓。窓の下にひさし
+    const wy = y + h - wallH;
+    ctx.fillStyle = '#a9adb0';
+    for (let j = wy + 1; j < wy + wallH; j += 2) ctx.fillRect(x, j, w, 1);
+    for (let i = x + 4; i < x + w - 6; i += 14) {
+      ctx.fillStyle = '#f2f3f3'; ctx.fillRect(i, wy + 1, 12, 9);
+      ctx.fillStyle = win; ctx.fillRect(i + 1, wy + 2, 5, 7); ctx.fillRect(i + 7, wy + 2, 4, 7);
+      ctx.fillStyle = '#7d8fa3'; ctx.fillRect(i + 1, wy + 2, 5, 1); ctx.fillRect(i + 7, wy + 2, 4, 1);
+    }
+    ctx.fillStyle = '#f7f7f5'; ctx.fillRect(x, wy + 11, w, 2);
+    ctx.fillStyle = '#6a6e72'; ctx.fillRect(x, wy + 13, w, 2);
+    ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
+  } else if (b.color === 'mart') {
     // 白い壁の 1 階に、緑の日よけのある入口と、閉まった灰色のシャッターが並ぶ
     const wy = y + h - wallH;
     for (let i = x; i < x + w; i += 16) {
