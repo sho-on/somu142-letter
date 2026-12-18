@@ -54,7 +54,7 @@ function buildOutdoor() {
     }
   };
 
-  // 北側（体育館のまわり）は芝。外周は植え込み
+  // 北側（体育館のまわり）は芝
   rect(0, 0, W, 13, 'g');
   rect(45, 8, 19, 20, 'g'); // 第一校舎の東（祭りの会場の外）
 
@@ -85,7 +85,6 @@ function buildOutdoor() {
   // 中央の広場（創造の泉・パフォーマンスエリア・エントランスエリア）
   rect(10, 25, 22, 12, 'q');
   rect(32, 29, 13, 8, 'q');
-  rect(10, 25, 3, 1, 'h'); rect(17, 25, 8, 1, 'h'); // 広場の北の植え込み
   rect(10, 29, 3, 4, 'g'); // 泉の西の植え込み
   rect(16, 29, 4, 4, 'g');
   rect(21, 27, 7, 6, 'g'); // X 字の通路で区切られた植え込み
@@ -100,18 +99,13 @@ function buildOutdoor() {
   // 木
   for (const [x, y] of [[9, 12], [20, 12], [47, 19], [52, 22], [60, 15], [62, 25], [9, 37], [20, 38], [13, 19], [23, 19]]) dot(x, y, 't');
 
-  // 図書館の前のひさし（柱の列）
-  for (const [x, y, h] of [[46, 29, 5], [48, 29, 3], [51, 29, 2], [54, 29, 1]]) rect(x, y, 1, h, 'h');
 
-  // 和泉図書館は斜めの平行四辺形。下の辺に沿って立ち入り禁止の帯、その外は芝と敷地の外（植え込み）
+  // 和泉図書館は斜めの平行四辺形。下の辺に沿って立ち入り禁止の帯、その外は芝
   const libTop = (x) => 35.8 - (x - 45.3) * 0.49;
   const libBottom = (x) => 44 - (x - 45.3) * 0.57;
   band(45, 61, libBottom, (x) => libBottom(x) + 2, 'n');
   band(45, 63, (x) => libBottom(x) + 2, (x) => libBottom(x) + 5, 'g');
-  band(45, 63, (x) => libBottom(x) + 5, () => H + 1, 'h');
-  rect(0, 0, W, 1, 'h');
-  rect(0, 0, 1, H, 'h');
-  rect(W - 1, 0, 1, H, 'h');
+  band(45, 63, (x) => libBottom(x) + 5, () => H + 1, 'g');
 
   // 建物（B で埋める。見た目は buildings で描く）。poly は斜めの辺のある建物（タイル単位の頂点）
   const libPoly = [[45.3, libTop(45.3)], [60, libTop(60)], [60, libBottom(60)], [45.3, libBottom(45.3)]];
@@ -200,7 +194,6 @@ function buildOutdoor() {
   staffSpots.forEach((p) => { p[1] += NORTH; });
   const top = Array.from({ length: NORTH }, () => Array(W).fill('g'));
   const all = [...top, ...g];
-  for (let x = 1; x < W - 1; x++) if (all[NORTH][x] === 'h') all[NORTH][x] = 'g'; // もとの北のふちの植え込みは外す
   const fill = (x, y, w, h, t) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) all[j][i] = t; };
   // グラウンド（人工芝）とテニスコート。まわりは緑のフェンス
   fill(1, 1, 7, 9, 'f'); fill(2, 2, 5, 7, 'c');
@@ -211,8 +204,6 @@ function buildOutdoor() {
     { type: 'place-sign', name: 'グラウンド', x: 17, y: 1, walkable: true },
     { type: 'place-sign', name: 'テニスコート', x: 4, y: 1, walkable: true },
   );
-  for (let x = 0; x < W; x++) all[0][x] = 'h';
-  for (let y = 0; y < NORTH; y++) { all[y][0] = 'h'; all[y][W - 1] = 'h'; }
   const tiles = all.map((r) => r.join(''));
   return finalize({
     id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H + NORTH, tiles, buildings, objects, decor, links, staffSpots,
