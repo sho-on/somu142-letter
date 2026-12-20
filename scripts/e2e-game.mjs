@@ -90,7 +90,7 @@ await shot('03-room');
 }
 
 // 階段をタップ → 3F の本部へ
-s = await tapTile(1, 1);
+s = await tapTile(14, 1);
 check((await state()).tapFx, 'タップした場所に手ごたえ（輪）が出る');
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '階段に乗ると行き先の階のメニューが出る');
@@ -112,7 +112,7 @@ s = await state();
 check(s.step === 1, `次のステップへ進む（step ${s.step}）`);
 
 // 階段で 1F へ
-s = await tapTile(1, 1);
+s = await tapTile(14, 1);
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 await page.tap('.floor-btn[data-floor="1"]');
 await wait(500);
@@ -155,11 +155,11 @@ await wait(400);
 await readDialog();
 s = await state();
 check(s.step === 4 && s.map === 'outdoor' && s.follower, `続きから再開できる（step ${s.step} ${s.map}）`);
-check(s.target?.x === 33 && s.target?.y === 36, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
+check(s.target?.x === 35 && s.target?.y === 36, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
 await shot('07-follower');
 
 // 第一校舎へ入り、階段で 3F へ
-s = await tapTile(33, 36);
+s = await tapTile(35, 36);
 await wait(500);
 s = await state();
 check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);

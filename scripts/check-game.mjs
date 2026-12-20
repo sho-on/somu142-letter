@@ -5,6 +5,7 @@
 //   - ストーリーの人・開始地点が、立てるマスにいる
 //   - タイムテーブルの時刻が会場ごとに重なっていない
 //   - ステージ前に観客の立てるマスが足りている
+//   - ラーニングスクエアの廊下が 2 マス以上ある
 //   - 教室の企画（ROOM_PROJECTS）が、どれもどこかの部屋の札になっている。札が長すぎない
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
@@ -63,6 +64,19 @@ for (const map of Object.values(MAPS)) {
     if (t === 'S' || t === 'V') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
     if (t === 'Z') check(map.escalators.some((e) => e.x === x && e.y === y), `${map.id} (${x},${y}) のエスカレーターが登録されていない`);
   }
+}
+
+// ---- ラーニングスクエアの廊下は 2 マス以上（教室の机のあいだは除く）
+// 通れるマスが、上下（か左右）を壁や部屋にはさまれて 2 マス以上続いていたら、幅 1 マスの廊下とみなす
+for (const map of Object.values(MAPS).filter((m) => m.building === 'ls')) {
+  const sol = (x, y) => x < 0 || y < 0 || x >= map.w || y >= map.h || (map.solid[y * map.w + x] === 1 && map.tiles[y][x] !== 'T');
+  const open = (x, y) => !sol(x, y) && !map.trigger[y * map.w + x];
+  const pinchV = (x, y) => open(x, y) && sol(x, y - 1) && sol(x, y + 1);
+  const pinchH = (x, y) => open(x, y) && sol(x - 1, y) && sol(x + 1, y);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    check(!(pinchV(x, y) && pinchV(x + 1, y)) && !(pinchH(x, y) && pinchH(x, y + 1)), `${map.id} (${x},${y}) の廊下が 1 マスしかない`);
+  }
+  pass();
 }
 
 // ---- ストーリー

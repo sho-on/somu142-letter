@@ -137,7 +137,7 @@ function buildOutdoor() {
   const links = [];
   const objects = [];
   const door = (x, y, to, outside) => { dot(x, y, 'D'); links.push({ x, y, to, outside }); };
-  door(33, 26, { map: 'ichi1', x: 6, y: 35 }, { x: 33, y: 27 }); // 第一校舎は南の西寄り（明大マートの側）
+  door(35, 26, { map: 'ichi1', x: 11, y: 35 }, { x: 35, y: 27 }); // 第一校舎は南。屋根の天窓の中心の真下
   door(9, 26, { map: 'shokudo1', x: 14, y: 4 }, { x: 10, y: 26 }); // 食堂は広場に面した東
   door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
   door(16, 40, { map: 'ls1', x: 30, y: 1 }, { x: 16, y: 39 }); // ラーニングスクエアは北の東寄り
@@ -198,7 +198,7 @@ function buildOutdoor() {
     { type: 'bench', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
     { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
     { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
-    { type: 'trash', x: 36, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
+    { type: 'trash', x: 38, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
     { type: 'trash', x: 37, y: 44, walkable: false, msg: ['メディア棟の横のごみステーション。', '正門から入ってきた人がよく使う。'] },
     { type: 'trash', x: 20, y: 44, walkable: false, msg: ['ラーニングスクエアとメディア棟のあいだのごみステーション。', '模擬店のごみで、容器がいっぱいになってきた。'] },
     { type: 'trash', x: 53, y: 44, walkable: false, msg: ['図書館の休憩所のごみステーション。'] },
@@ -257,7 +257,7 @@ const SHOKUDO1 = indoor({
   id: 'shokudo1', name: '食堂 1F', building: 'shokudo', floor: 1,
   ascii: `
     ################
-    #S.....CCCCC...#
+    #......CCCCC..S#
     #..............#
     #.TT..TT..TT...#
     #..............E
@@ -266,7 +266,7 @@ const SHOKUDO1 = indoor({
     #.TT..TT..TT..P#
     #..............#
     ################`,
-  stairs: [{ x: 1, y: 1, spawn: { x: 2, y: 2 } }],
+  stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }], // 階段は北東
   links: [{ x: 15, y: 4, to: { map: 'outdoor', x: 10, y: 36 } }],
   props: [{ type: 'counter-sign', x: 7, y: 1, w: 5, label: '食堂', msg: ['今日は模擬店に人が流れて、食堂はすこし静か。'] }],
 });
@@ -275,7 +275,7 @@ const SHOKUDO2 = indoor({
   id: 'shokudo2', name: '食堂 2F 本部', building: 'shokudo', floor: 2,
   ascii: `
     ################
-    #S...WWWW...KKK#
+    #KKK.WWWW.....S#
     #..............#
     #..TTTTTTTT....#
     #..............#
@@ -284,10 +284,10 @@ const SHOKUDO2 = indoor({
     #P...........XX#
     #..............#
     ################`,
-  stairs: [{ x: 1, y: 1, spawn: { x: 1, y: 2 } }],
+  stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }], // 階段は北東
   props: [
     { type: 'note', x: 5, y: 1, w: 4, label: 'ホワイトボード', msg: ['ホワイトボードに今日の動きが書いてある。', '「11:00 Opening／17:10 Fight on the Stage」'] },
-    { type: 'note', x: 12, y: 1, w: 3, msg: ['棚には無線機の充電器がずらり。', '充電を忘れると一日がつらい。'] },
+    { type: 'note', x: 1, y: 1, w: 3, msg: ['棚には無線機の充電器がずらり。', '充電を忘れると一日がつらい。'] },
     { type: 'note', x: 13, y: 5, w: 2, h: 3, msg: ['段ボールの山。', '中身は予備のガムテープと軍手と養生テープ。'] },
   ],
 });
@@ -296,7 +296,7 @@ const SHOKUDO3 = indoor({
   id: 'shokudo3', name: '食堂 3F 本部', building: 'shokudo', floor: 3,
   ascii: `
     ################
-    #S...WWWW...KKK#
+    #KKK.WWWW.....S#
     #..............#
     #..TTTTTTTT....#
     #..............#
@@ -305,10 +305,10 @@ const SHOKUDO3 = indoor({
     #P...........XX#
     #..............#
     ################`,
-  stairs: [{ x: 1, y: 1, spawn: { x: 1, y: 2 } }],
+  stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }], // 階段は北東
   props: [
     { type: 'note', x: 5, y: 1, w: 4, label: '本部', msg: ['本部のホワイトボード。各局の動きと、今日のステージの時間がびっしり。'] },
-    { type: 'note', x: 12, y: 1, w: 3, msg: ['無線機の充電器がずらり。', '充電を忘れると一日がつらい。'] },
+    { type: 'note', x: 1, y: 1, w: 3, msg: ['無線機の充電器がずらり。', '充電を忘れると一日がつらい。'] },
     { type: 'note', x: 13, y: 5, w: 2, h: 3, msg: ['予備の備品の段ボール。'] },
   ],
 });

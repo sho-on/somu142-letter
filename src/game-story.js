@@ -86,7 +86,7 @@ export const NPCS = [
   },
   // 3日目
   {
-    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 29, y: 10, dir: 'down', chapter: 'day3',
+    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 29, y: 6, dir: 'up', chapter: 'day3',
     talk: [{ who: 'メディア棟の実行委員', text: '5F は奥まってるから、案内がだいじなんだよね。' }],
   },
   {
@@ -410,7 +410,7 @@ export const STORY = {
       {
         id: 'meidaio',
         clock: '13:45',
-        start: { map: 'media5', x: 27, y: 10, dir: 'right' },
+        start: { map: 'media5', x: 27, y: 6, dir: 'right' },
         enter: [
           { radio: true, text: '本部より全体。14:00 から明大王です。メインステージの客席整理、手の空いている人お願いします。どうぞ。' },
         ],
