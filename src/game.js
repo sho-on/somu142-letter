@@ -393,7 +393,7 @@ async function interactNpc(a) {
 }
 
 async function interactObject(o) {
-  if (o.type === 'tent') { await say(SHOP_LINES(o.label)); return; }
+  if (o.type === 'tent') { await say(o.msg ?? SHOP_LINES(o.label)); return; }
   if (o.type === 'stage') {
     const venue = o.id;
     const { now, next } = stageStatus(chapter().day, venue, toMin(game.clock));
