@@ -158,6 +158,7 @@ function buildOutdoor() {
     { type: 'place-sign', name: '創造の泉', x: 14, y: 29, walkable: true },
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
     { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
+    { type: 'place-sign', name: '和泉のへそ', x: 27, y: 19, walkable: true },
     { type: 'relief', name: '創立者レリーフ', x: 41, y: 31, walkable: false, msg: ['創立者のレリーフ。', '明大祭の 3 日間も、ここから構内を見守っている。'] },
   );
   const tents = [
@@ -170,11 +171,18 @@ function buildOutdoor() {
   for (const [x, y, label, color] of tents) objects.push({ type: 'tent', x, y, w: 2, h: 2, label, color });
   objects.push(
     { type: 'cafe', x: 8, y: 38, w: 3, walkable: false, msg: ['白い長テーブルと赤い椅子。', 'ラーニングスクエアの前は、ひと休みする人でいっぱい。'] },
-    { type: 'bench', x: 29, y: 26, walkable: false, msg: ['ベンチ。模擬店のいい匂いがする。'] },
+    // 屋外の休憩所・ごみステーション（GS）・自販機は、明大祭公式サイトのキャンパスマップの説明どおりの場所に置く
+    { type: 'bench', x: 28, y: 23, walkable: false, msg: ['ベンチ。和泉のへそでひと休み。', '模擬店のいい匂いがする。'] },
+    { type: 'bench', x: 16, y: 18, walkable: false, msg: ['第二学生会館の前のベンチ。', 'ここでひと息ついている人が多い。'] },
+    { type: 'bench', x: 11, y: 30, walkable: false, msg: ['創造の泉のそばのベンチ。', 'メインステージの音がよく聞こえる。'] },
+    { type: 'bench', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
     { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
     { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
-    { type: 'trash', x: 33, y: 36, walkable: false, msg: ['ごみステーション。', '分別の案内が、ちゃんと守られている。'] },
-    { type: 'trash', x: 13, y: 28, walkable: false, msg: ['ごみステーション。', '容器がいっぱいになったら回収を呼ぼう。'] },
+    { type: 'trash', x: 34, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
+    { type: 'trash', x: 37, y: 44, walkable: false, msg: ['メディア棟の横のごみステーション。', '正門から入ってきた人がよく使う。'] },
+    { type: 'trash', x: 20, y: 44, walkable: false, msg: ['ラーニングスクエアとメディア棟のあいだのごみステーション。', '模擬店のごみで、容器がいっぱいになってきた。'] },
+    { type: 'trash', x: 53, y: 44, walkable: false, msg: ['図書館の休憩所のごみステーション。'] },
+    { type: 'trash', x: 16, y: 24, walkable: false, msg: ['明大マートの横のごみステーション。', '容器がいっぱいになったら回収を呼ぼう。'] },
   );
   // ちょうちん・のぼり（通れる飾り）
   const decor = [];

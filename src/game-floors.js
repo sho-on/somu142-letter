@@ -12,18 +12,46 @@
 //   exit   … 外への出口（E）
 // 最後に、建物の外（_）のうち中に接しているマスを、自動で外壁（#）にする。
 
-const GENRES = ['展示', '体験', '喫茶', '展示', 'ゲーム', '休憩室', '展示', 'トーク', '体験', '謎解き', '展示', '喫茶'];
+// 階ごとの企画ジャンルの数（第142回明大祭公式サイトの企画一覧を、建物・階ごとに数えたもの）。
+// ジャンル名はゲーム内の札の言葉に直している（参加体験→体験、音楽→ライブ、ゲスト→トーク）。
+// 札の数より部屋が多い階は、残りを「空き教室」にする。
+const FLOOR_GENRES = {
+  ichi1: { 休憩室: 1 },
+  ichi2: { トーク: 6, 体験: 2, 喫茶: 2, 休憩室: 1 },
+  ichi3: { 体験: 7, 喫茶: 2, 展示: 2, 休憩室: 1 },
+  ichi4: { 体験: 2, 喫茶: 3, 展示: 3, パフォーマンス: 1, 休憩室: 1 },
+  media1: { 休憩室: 1 },
+  media3: { トーク: 1, パフォーマンス: 1 },
+  media4: { 体験: 4, 展示: 2, 休憩室: 1 },
+  media5: { 体験: 4, 展示: 6 },
+  media6: { 体験: 3, 展示: 4 },
+  ls2: { 体験: 1, 展示: 2, ライブ: 2 },
+  ls3: { 展示: 3 },
+  ls4: { ダンス: 1, パフォーマンス: 1, 体験: 2, 展示: 2, ライブ: 3 },
+  ls5: { パフォーマンス: 1, 体験: 1, 展示: 3, ライブ: 5 },
+  ls6: { トーク: 1, ライブ: 1 },
+};
+
+// 同じジャンルが隣どうしに固まらないよう、多いジャンルから一つずつ順に取り出して並べる
+export function genrePool(counts = {}) {
+  const left = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const pool = [];
+  while (left.some(([, n]) => n > 0)) for (const e of left) if (e[1] > 0) { pool.push(e[0]); e[1]--; }
+  return pool;
+}
 
 const ROOM_MSG = {
   展示: '展示企画。写真やパネルが並んでいる。',
   体験: '体験企画。にぎやかな声が聞こえる。',
   喫茶: '喫茶企画。いい香りがする。',
-  ゲーム: 'ゲーム企画。廊下まで歓声が聞こえる。',
   休憩室: '休憩室。ひと休みしている人が多い。',
   トーク: 'トーク企画。笑い声が聞こえる。',
-  謎解き: '謎解き企画。廊下まで行列ができている。',
+  ライブ: 'ライブ企画。演奏の音が廊下まで響いている。',
+  パフォーマンス: 'パフォーマンス企画。拍手が聞こえる。',
+  ダンス: 'ダンス企画。音楽に合わせて床が少し揺れている。',
   お手洗い: 'お手洗い。',
   講義室: '大きな講義室。今日は使っていない。',
+  空き教室: 'この教室は、今日は使っていない。',
   診療所: '診療所。具合の悪い人は、ここで休める。',
   救護: '救護の部屋。ばんそうこうと保冷剤のストックを確認。',
   落とし物: '落とし物の一時置き場。届いたものは総合インフォメーションに回す。',
@@ -34,7 +62,8 @@ function plan(meta, build) {
   const g = Array.from({ length: h }, () => Array(w).fill('_'));
   const roomId = new Array(w * h).fill(-1);
   const doors = [], stairs = [], links = [], props = [];
-  let rooms = 0, genre = meta.floor * 5;
+  let rooms = 0;
+  const pool = genrePool(FLOOR_GENRES[meta.id]);
   const inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
   const fill = (x, y, ww, hh, t) => {
     for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (inb(i, j)) g[j][i] = t;
@@ -43,9 +72,9 @@ function plan(meta, build) {
     floor: (x, y, ww, hh, t = '.') => fill(x, y, ww, hh, t),
     out: (x, y, ww, hh) => fill(x, y, ww, hh, '_'),
     tile: (x, y, t) => fill(x, y, 1, 1, t),
-    // label を省くと、企画のジャンルを順に割り当てる
+    // label を省くと、その階の企画のジャンルを順に割り当てる（尽きたら空き教室）
     room(x, y, ww, hh, door, label) {
-      label ??= GENRES[genre++ % GENRES.length];
+      label ??= pool.shift() ?? '空き教室';
       const id = rooms++;
       fill(x, y, ww, hh, label === 'お手洗い' ? 'U' : 'R');
       for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (inb(i, j)) roomId[j * w + i] = id;
@@ -149,7 +178,7 @@ const ICHI3 = plan({ id: 'ichi3', name: '第一校舎 3F', building: 'ichi', flo
   p.floor(1, 11, 21, 2);                  // 北の廊下
   p.room(1, 13, 6, 8, [6, 16]);
   p.room(1, 21, 6, 4, [6, 22]);
-  p.room(1, 25, 6, 4, [6, 26], '謎解き');
+  p.room(1, 25, 6, 4, [6, 26]);
   p.room(1, 29, 4, 3, [4, 29]);
   p.room(17, 13, 5, 4, [17, 14]);
   p.room(17, 17, 5, 4, [17, 18]);
