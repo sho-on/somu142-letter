@@ -48,7 +48,7 @@ export const NPCS = [
     talk: [{ who: '本部', text: 'なんかあったら、すぐ無線ちょうだい。報連相だいじに！' }],
   },
   {
-    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 43, y: 51, dir: 'down',
+    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 42, y: 49, dir: 'left',
     talk: [{ who: '総合インフォメーション', text: '迷子・落とし物・道案内、ぜんぶここで受け付けてます！' }],
   },
   {
@@ -86,7 +86,7 @@ export const NPCS = [
   },
   // 3日目
   {
-    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 10, y: 10, dir: 'down', chapter: 'day3',
+    id: 'media_staff', name: 'メディア棟の実行委員', look: 'staff2', map: 'media5', x: 29, y: 10, dir: 'down', chapter: 'day3',
     talk: [{ who: 'メディア棟の実行委員', text: '5F は奥まってるから、案内がだいじなんだよね。' }],
   },
   {
@@ -410,7 +410,7 @@ export const STORY = {
       {
         id: 'meidaio',
         clock: '13:45',
-        start: { map: 'media5', x: 12, y: 10, dir: 'left' },
+        start: { map: 'media5', x: 27, y: 10, dir: 'right' },
         enter: [
           { radio: true, text: '本部より全体。14:00 から明大王です。メインステージの客席整理、手の空いている人お願いします。どうぞ。' },
         ],

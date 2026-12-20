@@ -567,13 +567,23 @@ export function drawObject(ctx, o, ox, oy, t) {
       }
       break;
     }
-    case 'info': { // 総合インフォメーションのテント
-      px('#8a8a8a', 1, 12, 1, 20); px('#8a8a8a', 46, 12, 1, 20);
-      px('#fffaf0', 2, 16, 44, 14);
-      px(COLORS.purple, 0, 0, 48, 14);
-      px(COLORS.purpleDark, 0, 12, 48, 3);
-      px('#ffffff', 0, 0, 48, 1);
-      px('#c8a77f', 6, 22, 36, 6);
+    case 'info': { // 総合インフォメーションのテント（西向き。西の辺に受付の机、東に紫の屋根）
+      const w = o.w * T, h = o.h * T;
+      px('#8a8a8a', 1, 2, 1, h - 4); px('#8a8a8a', 1, h - 3, 10, 1);
+      px('#fffaf0', 2, 4, 10, h - 8);
+      px('#c8a77f', 4, 8, 6, h - 16);
+      px(COLORS.purple, 12, 0, w - 12, h - 2);
+      px(COLORS.purpleDark, 10, 0, 3, h - 2);
+      px('#ffffff', w - 1, 0, 1, h - 2);
+      break;
+    }
+    case 'planter-round': { // 丸い植え込み
+      const w = o.w * T, r = w / 2;
+      for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+        const d = Math.hypot(i + 0.5 - r, j + 0.5 - r);
+        if (d < r - 0.5) px(d > r - 2.5 ? '#c9c2b3' : d > r - 4 ? '#5aa86e' : (i * 7 + j * 13) % 11 === 0 ? '#bfe5b5' : '#8fcf86', i, j);
+      }
+      px('#4f9c6a', r - 4, r - 5, 8, 7); px('#7a5a3e', r - 1, r + 1, 2, 3); // 中の低い木
       break;
     }
     case 'cafe': { // 白い長いテーブルと赤い椅子
@@ -774,6 +784,6 @@ export function renderMapLayer(map) {
   }
   for (const e of map.escalators ?? []) drawEscalatorArrow(ctx, e);
   for (const o of map.objects) if (o.type === 'room-door' && o.toilet) drawToiletSign(ctx, o);
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'planter-round' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

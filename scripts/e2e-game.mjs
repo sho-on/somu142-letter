@@ -130,7 +130,7 @@ await shot('05-outdoor');
 //   食堂から広場を東へ抜けてから向かう（画面の端をタップして近づくので、遠回りの経路に入らないように）
 s = await tapTile(36, 38);
 for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-  s = await tapTile(43, 51);
+  s = await tapTile(42, 49);
   await wait(200);
 }
 check((await state()).dialog, '総合インフォメーションの人まで歩いて話しかけられる');
@@ -297,14 +297,14 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
     if (k.x !== before[0] || k.y !== before[1]) break;
   }
   check(k.x !== before[0] || k.y !== before[1], `矢印キーで 1 マス歩ける（${before} → ${k.x},${k.y}）`);
-  // 総合インフォメーションの人の下に立って、上を向いて Enter
+  // 総合インフォメーションの人の西に立って、東を向いて Enter
   await kp.evaluate(() => window.__game.goto(1));
   await kp.evaluate(() => window.__game.skipDialog());
-  await kp.evaluate(() => window.__game.teleport('outdoor', 43, 52));
-  await kp.keyboard.press('ArrowUp');
+  await kp.evaluate(() => window.__game.teleport('outdoor', 41, 49));
+  await kp.keyboard.press('ArrowRight');
   await kp.waitForTimeout(260);
   k = await ks();
-  check(k.x === 43 && k.y === 52, '人のいるマスには歩いて入らない');
+  check(k.x === 41 && k.y === 49, '人のいるマスには歩いて入らない');
   await kp.keyboard.press('Enter');
   await kp.waitForTimeout(200);
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');

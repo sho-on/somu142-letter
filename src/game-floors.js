@@ -11,7 +11,8 @@
 //   room   … 中に入れない部屋。扉の位置と札を一緒に決める。札が「お手洗い」ならお手洗いの色になり、札の代わりに扉へ男女のアイコンを描く。
 //            札の代わりに { room: '305' } を渡すと、ROOM_PROJECTS のその教室の企画を札にする（企画がなければ empty か空き教室）
 //   stair  … 階段（S）。lift … エレベーター（V）。どちらも乗ると階を選べる。同じ id どうしがつながる
-//   exit   … 外への出口（E）
+//   exit   … 外への出口（E）。esc … エスカレーターの乗り口（Z）。乗るとすぐ 1 つ上（下）の階へ行く
+// meta に mirror: true を付けると、書いた間取りを最後に東西反転する（パンフレットの図の東西が逆の建物）。
 // 最後に、建物の外（_）のうち中に接しているマスを、自動で外壁（#）にする。
 
 // 教室ごとの企画（第142回明大祭の公式サイトの企画一覧とパンフレットから）。建物ごとに、教室番号を鍵にする。
@@ -171,6 +172,17 @@ function plan(meta, build) {
     }
   }
   for (const [x, y] of walls) g[y][x] = '#';
+  // mirror: 図の東西が逆の建物は、図のとおりに書いてから、ここで東西を反転する
+  if (meta.mirror) {
+    const fx = (o) => { o.x = w - 1 - o.x; if (o.spawn) o.spawn.x = w - 1 - o.spawn.x; };
+    g.forEach((r) => r.reverse());
+    for (let y = 0; y < h; y++) {
+      const row = roomId.slice(y * w, y * w + w).reverse();
+      for (let x = 0; x < w; x++) roomId[y * w + x] = row[x];
+    }
+    [...doors, ...stairs, ...escalators, ...links].forEach(fx);
+    for (const o of props) o.x = w - (o.w ?? 1) - o.x;
+  }
   return { ...meta, tiles: g.map((r) => r.join('')), roomId, doors, stairs, escalators, links, props };
 }
 
@@ -275,8 +287,10 @@ const ICHI4 = plan({ id: 'ichi4', name: '第一校舎 4F', building: 'ichi', flo
 
 // ---------------------------------------------------------------- メディア棟
 // 東西に長い建物。上の階は北に教室の列、中央に東西の廊下（光庭・エレベーター・階段・エスカレーター・お手洗い）、南に教室の列。
-// 1F〜3F は形が不規則。エレベーター（ev）は西寄り、階段（c）はそのすぐ東。入口は 1F の東。
+// パンフレットの図は東西が逆なので、座標と方角のコメントは図のまま（図の東＝実際の西）で書き、mirror で反転する。
+// 1F〜3F は形が不規則。エレベーター（ev）は図の西寄り、階段（c）はそのすぐ東。入口は 1F の実際の東（図の西）。
 const MEDIA_W = 40, MEDIA_H = 17, MEDIA_TOP = 6;
+const media = (floor) => ({ id: `media${floor}`, name: `メディア棟 ${floor}F`, building: 'media', floor, w: MEDIA_W, h: MEDIA_H, mirror: true });
 
 // 教室番号は、北の列が西から 01・02…、南の列はその続きを東から数える
 function mediaUpper(p, floor, north, south, middle) {
@@ -286,9 +300,9 @@ function mediaUpper(p, floor, north, south, middle) {
   south.forEach(([x0, x1], i) => p.room(x0, 11, x1 - x0 + 1, 5, [Math.floor((x0 + x1) / 2), 11], no(north.length + south.length - i)));
   p.lift('ev', 7, 7, [8, 7]);
   p.stair('c', 12, 8, [12, 9]);
-  p.floor(16, 7, 7, 2, 'Y');
-  if (floor < MEDIA_TOP) p.esc('up', 15, 7, [14, 7]);
-  p.esc('down', 23, 8, [24, 8]);
+  p.floor(17, 7, 3, 1, 'Y');
+  if (floor < MEDIA_TOP) p.esc('up', 16, 7, [15, 7]);
+  p.esc('down', 20, 7, [21, 7]);
   p.room(25, 6, 6, 4, [27, 9], 'お手洗い');
   middle?.(p);
 }
@@ -296,7 +310,7 @@ function mediaUpper(p, floor, north, south, middle) {
 const MEDIA_NORTH10 = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 19], [20, 23], [24, 27], [28, 31], [32, 34], [35, 38]];
 const MEDIA_SOUTH8 = [[1, 3], [4, 7], [15, 18], [19, 22], [23, 26], [27, 29], [30, 33], [34, 38]];
 
-const MEDIA1 = plan({ id: 'media1', name: 'メディア棟 1F', building: 'media', floor: 1, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA1 = plan(media(1), (p) => {
   p.floor(1, 1, 38, 15);
   p.out(1, 1, 7, 2);                      // 北西の角は外
   p.floor(31, 1, 8, 6, 'A');              // 北東の開けたラウンジ（壁のない休憩スペース）
@@ -304,16 +318,16 @@ const MEDIA1 = plan({ id: 'media1', name: 'メディア棟 1F', building: 'media
   p.prop({ type: 'note', x: 34, y: 1, label: 'ラウンジ', msg: ['1F のラウンジ。ソファでひと休みできる。'] });
   p.room(23, 10, 16, 6, [25, 10]);
   p.room(18, 12, 5, 4, [20, 12], 'お手洗い');
-  p.floor(14, 13, 3, 2, 'Y');
+  p.floor(14, 13, 3, 1, 'Y');
   p.esc('up', 13, 13, [12, 13]);
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
-  for (const y of [7, 8]) p.exit(39, y, { map: 'outdoor', x: 38, y: 50 }); // 入口は東（北東と南東の部屋のあいだの通路の先）
+  for (const y of [7, 8]) p.exit(0, y, { map: 'outdoor', x: 38, y: 50 }); // 入口は実際の東（図の西の端）
   for (const [x, y] of [[4, 5], [5, 5], [26, 6], [27, 6]]) p.tile(x, y, 'b');
   p.tile(9, 1, 'P'); p.tile(29, 1, 'P');
 });
 
-const MEDIA2 = plan({ id: 'media2', name: 'メディア棟 2F', building: 'media', floor: 2, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA2 = plan(media(2), (p) => {
   p.floor(9, 1, 30, 15);
   p.floor(7, 7, 2, 3);                    // 西へ突き出した廊下
   p.out(9, 10, 6, 6);                     // 南西は外
@@ -321,14 +335,14 @@ const MEDIA2 = plan({ id: 'media2', name: 'メディア棟 2F', building: 'media
   p.room(13, 1, 6, 6, [15, 6]);
   p.room(19, 1, 10, 6, [23, 6]);
   p.room(30, 1, 9, 6, [33, 6], '講義室');
-  p.floor(17, 8, 5, 1, 'Y');
-  p.esc('up', 16, 8, [15, 8]); p.esc('down', 22, 8, [23, 8]);
+  p.floor(17, 8, 3, 1, 'Y');
+  p.esc('up', 16, 8, [15, 8]); p.esc('down', 20, 8, [21, 8]);
   p.room(24, 12, 6, 4, [26, 12], 'お手洗い');
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
 });
 
-const MEDIA3 = plan({ id: 'media3', name: 'メディア棟 3F', building: 'media', floor: 3, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA3 = plan(media(3), (p) => {
   p.floor(1, 1, 38, 15);
   p.out(1, 10, 14, 6);                    // 南西は外
   p.room(1, 1, 8, 6, [4, 6], '講義室');
@@ -338,13 +352,13 @@ const MEDIA3 = plan({ id: 'media3', name: 'メディア棟 3F', building: 'media
   p.room(31, 8, 8, 8, [31, 11]);
   p.room(15, 10, 9, 6, [19, 10]);
   p.room(24, 10, 5, 6, [26, 10], 'お手洗い');
-  p.floor(16, 8, 7, 1, 'Y');
-  p.esc('up', 15, 8, [14, 8]); p.esc('down', 23, 8, [24, 8]);
+  p.floor(17, 8, 3, 1, 'Y');
+  p.esc('up', 16, 8, [15, 8]); p.esc('down', 20, 8, [21, 8]);
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
 });
 
-const MEDIA4 = plan({ id: 'media4', name: 'メディア棟 4F', building: 'media', floor: 4, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA4 = plan(media(4), (p) => {
   mediaUpper(p, 4, [[1, 4], [5, 8], [9, 12], [13, 16], [17, 19], [20, 23], [24, 27], [28, 32], [33, 38]],
     [[1, 7], [8, 15], [16, 22], [23, 29], [30, 38]], (q) => {
       q.floor(1, 6, 6, 4, 'A');
@@ -354,7 +368,7 @@ const MEDIA4 = plan({ id: 'media4', name: 'メディア棟 4F', building: 'media
     });
 });
 
-const MEDIA5 = plan({ id: 'media5', name: 'メディア棟 5F', building: 'media', floor: 5, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA5 = plan(media(5), (p) => {
   mediaUpper(p, 5, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
     q.floor(2, 6, 5, 4, 'O');
     q.floor(31, 6, 6, 4, 'O');
@@ -364,7 +378,7 @@ const MEDIA5 = plan({ id: 'media5', name: 'メディア棟 5F', building: 'media
   });
 });
 
-const MEDIA6 = plan({ id: 'media6', name: 'メディア棟 6F', building: 'media', floor: 6, w: MEDIA_W, h: MEDIA_H }, (p) => {
+const MEDIA6 = plan(media(6), (p) => {
   mediaUpper(p, 6, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
     q.floor(2, 6, 5, 4, 'O');
     q.floor(31, 6, 6, 4, 'O');
@@ -392,8 +406,8 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
   p.floor(2, 5, 2, 6, 'G');                                    // 舞台（西の壁ぎわ）
   for (const x of [6, 8, 10, 12]) { p.floor(x, 4, 1, 2, 'T'); p.floor(x, 10, 1, 2, 'T'); }
   p.floor(19, 2, 10, 5, 'A');                                  // センターアゴラ
-  p.room(17, 8, 5, 6, [19, 8], 'お手洗い');
-  p.floor(26, 11, 4, 2, 'Y');
+  p.room(19, 9, 4, 6, [19, 10], 'お手洗い');                // LS101 の南の出入口をふさがない位置
+  p.floor(26, 11, 3, 1, 'Y');
   p.esc('up', 25, 11, [24, 11]);
   p.stair('c', 25, 6, [25, 7]);
   p.lift('ev', 32, 9, [31, 9]);
@@ -407,7 +421,7 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
 
 // 2F: パンフレットの図（斜めの図を真上から見た形に直したもの）に合わせる。
 // 北に小教室 4 つ、南西に大教室 LS202 B（西・広い）と A、南のまん中に LS201。
-// まん中から東は 2F アゴラと吹き抜けで、吹き抜けには東へ渡る通路が 1 本ある
+// まん中から東は 2F アゴラと吹き抜け（まん中は通れない）。各階をつなぐ階段（c）は吹き抜けの中にある
 const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 'ls', floor: 2, w: LS_W, h: LS_H }, (p) => {
   p.floor(1, 1, 35, 11);
   for (const [x0, x1, no] of [[1, 4, 'LS203'], [5, 7, 'LS204'], [8, 11, 'LS205'], [12, 15, 'LS206']]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3], { room: no });
@@ -416,11 +430,10 @@ const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 
   p.floor(16, 1, 7, 4, 'A');                                       // 2F アゴラ
   p.floor(17, 5, 6, 2, 'A');
   p.floor(23, 2, 8, 5, 'O');                                       // 吹き抜け
-  p.floor(23, 4, 8, 1);                                            // 吹き抜けを東へ渡る通路
   p.room(19, 8, 5, 4, [21, 8], { room: 'LS201' });
-  p.floor(26, 10, 4, 2, 'Y');
-  p.esc('up', 25, 10, [24, 10]); p.esc('down', 30, 11, [31, 11]);
-  p.stair('c', 18, 5, [18, 6]);
+  p.floor(26, 11, 3, 1, 'Y');
+  p.esc('up', 25, 11, [24, 11]); p.esc('down', 29, 11, [30, 11]);
+  p.stair('c', 26, 6, [26, 7]);                                    // 吹き抜けの中の階段
   lsEast(p);
   p.prop({ type: 'note', x: 16, y: 1, label: '2F アゴラ', msg: ['2F のアゴラ。下のセンターアゴラが見下ろせる。'] });
 });
@@ -438,9 +451,9 @@ const LS3 = plan({ id: 'ls3', name: 'ラーニングスクエア 3F', building: 
   p.room(10, 8, 4, 4, [11, 8], { room: 'LS302' });
   p.room(14, 8, 4, 4, [15, 8], { room: 'LS301' });
   p.floor(18, 9, 4, 3, 'O');
-  p.floor(25, 10, 4, 2, 'Y');
-  p.esc('up', 24, 10, [23, 10]); p.esc('down', 29, 11, [30, 11]);
-  p.stair('c', 26, 7, [26, 8]);
+  p.floor(25, 11, 3, 1, 'Y');
+  p.esc('up', 24, 11, [23, 11]); p.esc('down', 28, 11, [29, 11]);
+  p.stair('c', 20, 5, [20, 6]);                                    // 吹き抜けの中の階段
   lsEast(p);
   p.prop({ type: 'note', x: 1, y: 4, label: 'ラーニングプラザ', msg: ['ラーニングプラザ。丸いテーブルで勉強や打ち合わせができる。'] });
   p.prop({ type: 'note', x: 35, y: 1, msg: ['この先の連絡通路は、今日は通れない。'] });
@@ -457,8 +470,8 @@ const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 
   p.room(10, 6, 8, 6, [13, 6], { room: 'LS401', empty: '講義室' });
   p.floor(19, 7, 1, 2, 'Y');                                   // LS401 のすぐ東のエスカレーター
   p.floor(24, 4, 8, 6, 'A');                                   // 4F アゴラ
-  p.floor(26, 11, 4, 1, 'Y');
-  p.esc('up', 25, 11, [24, 11]); p.esc('down', 30, 11, [31, 11]);
+  p.floor(26, 11, 3, 1, 'Y');
+  p.esc('up', 25, 11, [24, 11]); p.esc('down', 29, 11, [30, 11]);
   p.stair('c', 27, 7, [27, 8]);
   lsEast(p, { wc: [33, 4, 3, 4] });
   p.prop({ type: 'note', x: 24, y: 4, label: '4F アゴラ', msg: ['4F のアゴラ。'] });
@@ -472,10 +485,10 @@ function lsUpper(p, floor, north) {
   p.room(1, 6, 10, 6, [5, 6], { room: `LS${floor}02`, empty: '講義室' });
   p.room(11, 6, 10, 6, [15, 6], { room: `LS${floor}01`, empty: '講義室' });
   p.floor(26, 6, 4, 3, 'O');
-  p.floor(26, 11, 4, 1, 'Y');
+  p.floor(26, 11, 3, 1, 'Y');
   if (floor < LS_TOP) p.esc('up', 25, 11, [24, 11]);
-  p.esc('down', 30, 11, [31, 11]);
-  p.stair('c', 25, 7, [24, 7]);
+  p.esc('down', 29, 11, [30, 11]);
+  p.stair('c', 27, 8, [27, 9]);                                    // 吹き抜けの中の階段
   lsEast(p, { wc: [33, 4, 3, 4] });
 }
 
