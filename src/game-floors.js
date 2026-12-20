@@ -111,12 +111,15 @@ export const ROOM_PROJECTS = {
 const ROOM_MSG = {
   休憩室: '休憩室。ひと休みしている人が多い。',
   お手洗い: 'お手洗い。',
+  教員控室: '教員控室。ここから先は入れない。',
   講義室: '大きな講義室。今日は使っていない。',
   空き教室: 'この教室は、今日は使っていない。',
   診療所: '診療所。具合の悪い人は、ここで休める。',
   救護: '救護の部屋。ばんそうこうと保冷剤のストックを確認。',
   落とし物: '落とし物の一時置き場。届いたものは総合インフォメーションに回す。',
 };
+
+const UNSIGNED = new Set(['空き教室', '講義室']);
 
 function plan(meta, build) {
   const { w, h } = meta;
@@ -149,7 +152,9 @@ function plan(meta, build) {
       if (door) {
         g[door[1]][door[0]] = 'd';
         const wc = label === 'お手洗い' ? { toilet } : {};
-        doors.push({ x: door[0], y: door[1], label, room: key, ...wc, msg: [msg ?? ROOM_MSG[label] ?? `${label}。`] });
+        // 企画のない教室（空き教室・講義室）は札を出さず、ただの扉にする
+        const sign = !UNSIGNED.has(label);
+        doors.push({ x: door[0], y: door[1], label, room: key, sign, ...wc, msg: [msg ?? ROOM_MSG[label] ?? `${label}。`] });
       }
     },
     stair(id, x, y, spawn) { g[y][x] = 'S'; stairs.push({ id, x, y, spawn: { x: spawn[0], y: spawn[1] } }); },
@@ -236,8 +241,6 @@ const ICHI1 = plan({ id: 'ichi1', name: '第一校舎 1F', building: 'ichi', flo
   p.prop({ type: 'note', x: 4, y: 1, label: '国際交流ラウンジ', msg: ['国際交流ラウンジ。いろいろな国の言葉が聞こえてくる。'] });
   for (const [x, y] of [[16, 4], [17, 4], [19, 12], [19, 20]]) p.tile(x, y, 'b');
   p.tile(9, 1, 'P'); p.tile(21, 1, 'P');
-  p.prop({ type: 'counter-sign', x: 14, y: 34, w: 2, label: '受付', msg: ['校舎の受付。パンフレットの残りが少なくなってきた。'] });
-  p.tile(14, 34, 'C'); p.tile(15, 34, 'C');
 });
 
 const ICHI2 = plan({ id: 'ichi2', name: '第一校舎 2F', building: 'ichi', floor: 2, w: ICHI_W, h: ICHI_H }, (p) => {
@@ -320,18 +323,15 @@ const MEDIA_SOUTH8 = [[1, 3], [4, 7], [15, 18], [19, 22], [23, 26], [27, 29], [3
 const MEDIA1 = plan(media(1), (p) => {
   p.floor(1, 1, 38, 15);
   p.out(1, 1, 7, 2);                      // 北西の角は外
-  p.floor(31, 1, 8, 6, 'A');              // 北東の開けたラウンジ（壁のない休憩スペース）
-  for (const [x, y] of [[32, 2], [33, 2], [36, 2], [37, 2], [32, 5], [33, 5], [36, 5], [37, 5]]) p.tile(x, y, 'b');
-  p.prop({ type: 'note', x: 34, y: 1, label: 'ラウンジ', msg: ['1F のラウンジ。ソファでひと休みできる。'] });
-  p.room(23, 10, 16, 6, [25, 10]);
+  p.room(23, 1, 16, 15, [23, 8], '教員控室');  // お手洗いより実際の西（図の東）はすべて教員控室。入れない
   p.room(18, 12, 5, 4, [20, 12], 'お手洗い');
   p.floor(14, 13, 3, 1, 'Y');
   p.esc('up', 13, 13, [12, 13]);
   p.lift('ev', 7, 8, [8, 8]);
   p.stair('c', 12, 8, [12, 9]);
   for (const y of [7, 8]) p.exit(0, y, { map: 'outdoor', x: 38, y: 50 }); // 入口は実際の東（図の西の端）
-  for (const [x, y] of [[4, 5], [5, 5], [26, 6], [27, 6]]) p.tile(x, y, 'b');
-  p.tile(9, 1, 'P'); p.tile(29, 1, 'P');
+  for (const [x, y] of [[4, 5], [5, 5]]) p.tile(x, y, 'b');
+  p.tile(9, 1, 'P');
 });
 
 const MEDIA2 = plan(media(2), (p) => {

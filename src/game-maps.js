@@ -248,7 +248,7 @@ function indoor(def) {
   const h = tiles.length, w = tiles[0].length;
   for (const r of tiles) if (r.length !== w) throw new Error(`${def.id}: 行の長さがそろっていません`);
   const objects = [];
-  for (const d of def.doors ?? []) objects.push({ type: 'room-door', x: d.x, y: d.y, label: d.label, toilet: d.toilet, msg: d.msg, walkable: false });
+  for (const d of def.doors ?? []) objects.push({ type: 'room-door', x: d.x, y: d.y, label: d.label, sign: d.sign, toilet: d.toilet, msg: d.msg, walkable: false });
   for (const o of def.props ?? []) objects.push({ walkable: false, ...o });
   return finalize({ outdoor: false, objects, decor: [], buildings: [], ...def, tiles, w, h });
 }
