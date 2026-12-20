@@ -251,17 +251,32 @@ export function createRenderer(canvas, { hud }) {
     out.fillText(text, x + w / 2, y + h / 2 + 1);
   }
 
+  // プレイヤーから 2 マス以内で、いちばん近い小さいテント
+  function nearestSmallTent(map, pl) {
+    if (!pl) return null;
+    let best = null, bd = 2.5;
+    for (const o of map.objects) {
+      if (o.type !== 'tent' || o.w !== 1) continue;
+      const d = Math.hypot(pl.px / T - o.x, pl.py / T - o.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
   function drawLabels(scene, cx, cy, day) {
     const { map } = scene;
     const m = toMin(scene.clock);
     for (const b of map.buildings) {
       if (b.name) label(b.name, b.x * T + (b.w * T) / 2 - cx, b.y * T + Math.min(b.h * T * 0.45, 30) - cy, { bg: 'rgba(47,125,111,.9)', fg: '#fff', min: 12 });
     }
+    const nearTent = nearestSmallTent(map, scene.player);
     for (const o of map.objects) {
       const ox = o.x * T + ((o.w ?? 1) * T) / 2 - cx;
       const oy = o.y * T - cy;
       switch (o.type) {
-        case 'tent': label(o.label, ox, oy + 4, { size: 4.6 }); break;
+        case 'tent': // 並んだ小さいテントは、いちばん近い 1 つだけ札を出す（札だらけにならないように）
+          if (o.w !== 1 || o === nearTent) label(o.label, ox, oy + 4, { size: 4.6 });
+          break;
         case 'info': label('総合インフォメーション', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 11 }); break;
         case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, min: 13, border: '#7b5aa6' }); break;
         case 'place-sign': label(o.name, ox, oy + 2, { size: 4.4, bold: false }); break;

@@ -498,6 +498,14 @@ export function drawObject(ctx, o, ox, oy, t) {
   switch (o.type) {
     case 'tent': {
       const c = { mint: [COLORS.mint, COLORS.mintDark], pink: [COLORS.pink, COLORS.pinkDark], lilac: [COLORS.lilac, COLORS.lilacDark] }[o.color];
+      if (o.w === 1) { // 1 マスの小さいテント（模擬店がずらりと並ぶところ）
+        px('#8a8a8a', 1, 8, 1, 8); px('#8a8a8a', 14, 8, 1, 8);
+        px('#fffaf0', 2, 10, 12, 6); px('#d8cbb6', 2, 13, 12, 3);
+        for (let i = 0; i < 16; i += 4) { px(c[0], i, 1, 2, 7); px('#ffffff', i + 2, 1, 2, 7); }
+        px(c[1], 0, 7, 16, 2); px(c[1], 0, 1, 16, 1);
+        px('#3b2f2f', 6, 10, 4, 2); px('#f6d2b8', 6, 12, 4, 1);
+        break;
+      }
       px('#8a8a8a', 1, 14, 1, 17); px('#8a8a8a', 30, 14, 1, 17);
       px('#fffaf0', 2, 18, 28, 12);
       px('#d8cbb6', 2, 24, 28, 6);
