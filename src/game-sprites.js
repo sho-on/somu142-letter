@@ -40,6 +40,7 @@ const BUILDING_THEME = {
     floor: '#ecebe7', floorLine: '#dedcd6', wall: '#b9bbbd', wallTop: '#d6d8da',
     wood: '#c98d55', woodDark: '#a8703f', glass: ['#e9a08f', '#f0bf86', '#f2dc8e', '#f3efe6'],
     rail: '#9fc3cf', railTop: '#e4f1f5', railPost: '#7f8a90',
+    festive: ['#f4a3c0', '#c8b3e6', '#9fdcc4'], // 明大祭の飾り（三角旗・垂れ幕）の色
   },
 };
 // 食堂（各階の共通）: 灰色の石のタイルの床、白い壁、明るい木のテーブルと黄緑の椅子。階ごとの違いは下で上書き
@@ -190,6 +191,13 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       px('#6d7077', 7, 2, 2, 13); px('#ffe08a', 7, 0, 2, 1);
       break;
     }
+    case 'Z': { // エスカレーターの乗り口（金属の板）。上り・下りの矢印は renderMapLayer で重ねる
+      px('#b7bcc3', 0, 0, T, T);
+      px('#d7dbe0', 1, 1, 14, 14);
+      for (let k = 2; k < 14; k += 2) px('#a3a9b1', k, 2, 1, 12);
+      px('#5c6168', 0, 0, 1, T); px('#5c6168', 15, 0, 1, T);
+      break;
+    }
     case 'Y': { // エスカレーター（通れない）
       px('#9aa0a8', 0, 0, T, T);
       for (let k = 0; k < 4; k++) px('#c3c8cf', 1, 1 + k * 4, 14, 2);
@@ -225,6 +233,25 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
 }
 
 // 内装のある建物のタイル。描いたら true
+// 吹き抜けに渡した明大祭の飾り。数行おきに三角旗の列、ところどころに文字のない縦長の垂れ幕
+const BUNTING_EVERY = 2, BANNER_EVERY = 5;
+function drawFestiveDecor(px, colors, tx, ty, edges) {
+  if (ty % BUNTING_EVERY === 1) {
+    px('#8b8f94', 0, 4, T, 1);
+    for (let k = 0; k < 2; k++) {
+      const c = colors[(tx * 2 + k) % colors.length], ox = k * 8 + 1;
+      px(c, ox, 5, 6, 1); px(c, ox + 1, 6, 4, 1); px(c, ox + 2, 7, 2, 1);
+    }
+  }
+  if (tx % BANNER_EVERY === 2) {
+    // 垂れ幕は手すりの内側に収める（手すりの上には描かない）
+    const top = edges.up ? 3 : 0, bottom = edges.down ? 10 : T;
+    const c = colors[(tx + ty) % colors.length];
+    px('#f7f4ee', 5, top, 6, bottom - top); px(c, 6, top, 4, bottom - top);
+    if (ty % 2 === 0) px('#ffffff', 7, top + 2, 2, Math.min(6, bottom - top - 3));
+  }
+}
+
 function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
   switch (t) {
     case '.': case 'S': case 'E': case 'A': {
@@ -294,6 +321,7 @@ function drawThemedTile(px, t, edges, th, ctx, x, y, seed) {
       if (edges.down) { px('#c4c3bd', 0, 10, T, 4); px(th.rail, 0, 13, T, 3); px(th.railTop, 0, 13, T, 1); }
       if (edges.left) { px(th.rail, 0, 0, 2, T); px(th.railTop, 0, 0, 1, T); }
       if (edges.right) { px(th.rail, 14, 0, 2, T); px(th.railTop, 15, 0, 1, T); }
+      if (th.festive) drawFestiveDecor(px, th.festive, x / T, y / T, edges);
       return true;
     }
     default: return false;
@@ -539,11 +567,6 @@ export function drawObject(ctx, o, ox, oy, t) {
       }
       break;
     }
-    case 'relief': { // 石の台座にはめこんだレリーフ
-      px('#8d8a84', 2, 6, 12, 10); px('#a9a59e', 2, 6, 12, 2); px('#6f6c67', 2, 15, 12, 1);
-      px('#b48f4f', 4, 0, 8, 8); px('#d4b06a', 5, 1, 6, 6); px('#8f6f38', 7, 2, 2, 3); px('#8f6f38', 6, 5, 4, 1);
-      break;
-    }
     case 'info': { // 総合インフォメーションのテント
       px('#8a8a8a', 1, 12, 1, 20); px('#8a8a8a', 46, 12, 1, 20);
       px('#fffaf0', 2, 16, 44, 14);
@@ -692,6 +715,35 @@ export function personSprite(look, dir, frame) {
   return c;
 }
 
+// お手洗いの扉に付ける男女のアイコン（男性は紺、女性は赤）。両方なら左に男性、右に女性
+const TOILET_COLOR = { men: '#2c3f7a', women: '#c9353f' };
+function drawPictogram(ctx, kind, cx, y) {
+  ctx.fillStyle = TOILET_COLOR[kind];
+  ctx.fillRect(cx - 1, y, 2, 2);                                   // 頭
+  if (kind === 'women') { ctx.fillRect(cx - 1, y + 3, 2, 1); ctx.fillRect(cx - 2, y + 4, 4, 3); }  // スカート
+  else ctx.fillRect(cx - 2, y + 3, 4, 4);                          // 胴
+  ctx.fillRect(cx - 1, y + 7, 1, 2); ctx.fillRect(cx, y + 7, 1, 2); // 脚
+}
+function drawToiletSign(ctx, o) {
+  const x = o.x * T, y = o.y * T;
+  const kinds = o.toilet === 'both' ? ['men', 'women'] : [o.toilet];
+  const w = kinds.length * 6 + 2;
+  ctx.fillStyle = '#fffdf8'; ctx.fillRect(x + 8 - w / 2, y + 2, w, 12);
+  ctx.fillStyle = '#9fbccb'; ctx.fillRect(x + 8 - w / 2, y + 13, w, 1);
+  kinds.forEach((k, i) => drawPictogram(ctx, k, x + 8 - w / 2 + 4 + i * 6, y + 3));
+}
+
+// エスカレーターの乗り口の矢印。上りは緑の上向き、下りは橙の下向き
+function drawEscalatorArrow(ctx, e) {
+  const x = e.x * T, y = e.y * T, up = e.dir === 'up';
+  ctx.fillStyle = up ? '#2f8f5b' : '#d0742c';
+  for (let k = 0; k < 5; k++) {
+    const row = up ? 3 + k : 12 - k, half = k;
+    ctx.fillRect(x + 8 - half - 1, y + row, half * 2 + 2, 1);
+  }
+  ctx.fillRect(x + 7, y + (up ? 8 : 4), 2, 4);
+}
+
 // ---------------------------------------------------------------- マップ全体を一枚に描いておく（動かない層）
 export function renderMapLayer(map) {
   const [c, ctx] = canvas(map.w * T, map.h * T);
@@ -720,6 +772,8 @@ export function renderMapLayer(map) {
     ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
     ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
   }
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'relief' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
+  for (const e of map.escalators ?? []) drawEscalatorArrow(ctx, e);
+  for (const o of map.objects) if (o.type === 'room-door' && o.toilet) drawToiletSign(ctx, o);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

@@ -545,7 +545,25 @@ function onArrive() {
     openFloors();
     return true;
   }
+  if (t === 'Z') {
+    const esc = game.map.escalators.find((e) => e.x === p.x && e.y === p.y);
+    const to = esc && escalatorArrival(game.map, esc.dir);
+    if (to) {
+      p.path = [];
+      game.pending = null;
+      fadeTo(() => setMap(to.map, to.x, to.y, DIR.down));
+      return true;
+    }
+  }
   return false;
+}
+
+// エスカレーターで 1 つ上（下）の階へ。着くのは、行った先の階の同じ向きの乗り口のそば（なければ逆向きの乗り口のそば）
+function escalatorArrival(map, dir) {
+  const floor = map.floor + (dir === 'up' ? 1 : -1);
+  const target = Object.values(MAPS).find((m) => m.building === map.building && m.floor === floor);
+  const board = target?.escalators.find((e) => e.dir === dir) ?? target?.escalators[0];
+  return board && { map: target.id, x: board.spawn.x, y: board.spawn.y };
 }
 
 // ---------------------------------------------------------------- 毎フレームの更新

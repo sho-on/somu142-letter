@@ -1,6 +1,6 @@
 // ゲームのデータを、ブラウザなしで機械的に確かめる。
 // 使い方: node scripts/check-game.mjs
-//   - 出入口と階段の行き先が存在し、立てるマスになっている
+//   - 出入口と階段・エスカレーターの行き先が存在し、立てるマスになっている
 //   - 各ステップの開始地点から、目的の人のとなりまでたどり着ける
 //   - ストーリーの人・開始地点が、立てるマスにいる
 //   - タイムテーブルの時刻が会場ごとに重なっていない
@@ -37,6 +37,16 @@ for (const map of Object.values(MAPS)) {
     check(BUILDING_FLOORS[map.building]?.floors.includes(map.floor), `${map.id} の階 ${map.floor} が BUILDING_FLOORS にない`);
     pass();
   }
+  // エスカレーター: 乗り口は Z のマス、降り口はとなりの立てるマス、行き先の階にも乗り口がある
+  for (const e of map.escalators) {
+    check(map.tiles[e.y][e.x] === 'Z', `${map.id} のエスカレーター (${e.x},${e.y}) が Z ではない`);
+    check(walkable(map, e.spawn.x, e.spawn.y), `${map.id} のエスカレーターの降り口 (${e.spawn.x},${e.spawn.y}) が立てないマス`);
+    check(Math.abs(e.spawn.x - e.x) + Math.abs(e.spawn.y - e.y) === 1, `${map.id} のエスカレーターの降り口 (${e.spawn.x},${e.spawn.y}) が乗り口のとなりではない`);
+    const floor = map.floor + (e.dir === 'up' ? 1 : e.dir === 'down' ? -1 : NaN);
+    const to = Object.values(MAPS).find((m) => m.building === map.building && m.floor === floor);
+    check(to?.escalators.length, `${map.id} のエスカレーター (${e.x},${e.y}) の行き先の階に乗り口がない`);
+    pass();
+  }
   // 階段が何か所かある建物では、同じ id の階段がほかの階にもある
   if (map.stairs.length > 1) {
     for (const other of Object.values(MAPS)) {
@@ -51,6 +61,7 @@ for (const map of Object.values(MAPS)) {
     const t = map.tiles[y][x];
     if (t === 'D' || t === 'E') check(map.links.some((l) => l.x === x && l.y === y), `${map.id} (${x},${y}) の出入口に行き先がない`);
     if (t === 'S' || t === 'V') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
+    if (t === 'Z') check(map.escalators.some((e) => e.x === x && e.y === y), `${map.id} (${x},${y}) のエスカレーターが登録されていない`);
   }
 }
 

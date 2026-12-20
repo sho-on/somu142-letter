@@ -7,13 +7,13 @@
 // タイル（1 文字）
 //   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / F 人工芝のグラウンド / c テニスコート / f フェンス / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
 //   屋内: . 床 / # 壁 / _ 建物の外 / R 教室（中には入れない） / U お手洗い / d 教室の扉 / S 階段 / V エレベーター / E 出口
-//         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター
+//         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター / Z エスカレーターの乗り口
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
 import { FLOOR_PLANS } from './game-floors.js';
 
 const SOLID = new Set(['h', 'n', 'f', 't', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
-const TRIGGER = new Set(['D', 'S', 'V', 'E']);
+const TRIGGER = new Set(['D', 'S', 'V', 'E', 'Z']);
 
 function finalize(map) {
   const { w, h } = map;
@@ -33,6 +33,7 @@ function finalize(map) {
   }
   map.links ??= [];
   map.stairs ??= [];
+  map.escalators ??= [];
   return map;
 }
 
@@ -93,7 +94,7 @@ function buildOutdoor() {
   rect(29, 30, 3, 3, 'g');
   rect(33, 30, 4, 3, 'g');
   rect(16, 34, 4, 1, 'g'); rect(21, 34, 7, 1, 'g');
-  rect(40, 30, 3, 3, 'g'); // エントランスエリアの丸い植え込み（真ん中に創立者レリーフ）
+  rect(40, 30, 3, 3, 'g'); // エントランスエリアの丸い植え込み（センターサークル）
 
   // 木
   for (const [x, y] of [[9, 12], [20, 12], [47, 19], [52, 22], [60, 15], [62, 25], [9, 37], [20, 38], [13, 19], [23, 19]]) dot(x, y, 't');
@@ -137,10 +138,10 @@ function buildOutdoor() {
   const links = [];
   const objects = [];
   const door = (x, y, to, outside) => { dot(x, y, 'D'); links.push({ x, y, to, outside }); };
-  door(39, 26, { map: 'ichi1', x: 19, y: 35 }, { x: 39, y: 27 }); // 第一校舎は南
+  door(33, 26, { map: 'ichi1', x: 6, y: 35 }, { x: 33, y: 27 }); // 第一校舎は南の西寄り（明大マートの側）
   door(9, 26, { map: 'shokudo1', x: 14, y: 4 }, { x: 10, y: 26 }); // 食堂は広場に面した東
   door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
-  door(12, 40, { map: 'ls1', x: 22, y: 1 }, { x: 12, y: 39 }); // ラーニングスクエアは北
+  door(16, 40, { map: 'ls1', x: 30, y: 1 }, { x: 16, y: 39 }); // ラーニングスクエアは北の東寄り
   const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
   closed(13, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
   closed(45, 42, ['図書館は明大祭のあいだもしずか。', '3日目は、中のホールでトークセッションがある。']);
@@ -158,15 +159,14 @@ function buildOutdoor() {
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
     { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
     { type: 'place-sign', name: '和泉のへそ', x: 27, y: 19, walkable: true },
-    { type: 'relief', name: '創立者レリーフ', x: 41, y: 31, walkable: false, msg: ['創立者のレリーフ。', '明大祭の 3 日間も、ここから構内を見守っている。'] },
   );
   // 模擬店のテント 1〜51番。位置は第142回明大祭パンフレットの「模擬店を探す」の配置図どおり（ここの座標に写して、通路・出入口・観客のマスだけ少しずらした）。
   // 札は、パンフレットの各模擬店の品目（1〜4番は公式サイトの企画一覧）から食べ物の種類だけを取り出したもの。店名は出さない。
   // 2・10・13番は参加体験、11番はフリーマーケット
   const tents = [
     [12, 26, 'さつまいも', 'lilac'], [13, 26, '体験', 'mint'], [14, 26, 'フルーツポンチ', 'pink'], [15, 26, 'ドリンク', 'lilac'],
-    [11, 28, 'チョコバナナ', 'mint'], [12, 28, 'ソーダ', 'pink'], [17, 28, 'ポップコーン', 'lilac'], [14, 39, 'タピオカ', 'mint'],
-    [15, 39, 'クッキー', 'pink'], [16, 39, '体験', 'lilac'], [17, 39, 'フリマ', 'mint'], [33, 27, '中国のお菓子', 'pink'],
+    [11, 28, 'チョコバナナ', 'mint'], [12, 28, 'ソーダ', 'pink'], [17, 28, 'ポップコーン', 'lilac'], [10, 39, 'タピオカ', 'mint'],
+    [11, 39, 'クッキー', 'pink'], [12, 39, '体験', 'lilac'], [13, 39, 'フリマ', 'mint'], [32, 28, '中国のお菓子', 'pink'],
     [34, 30, '体験', 'lilac'], [26, 24, 'チュロス', 'mint'], [28, 24, 'ポテト', 'pink'], [24, 27, 'チュロス', 'lilac'],
     [23, 27, '焼肉', 'mint'], [21, 27, 'たこ焼き', 'pink'], [20, 27, '焼き鳥', 'lilac'], [20, 28, 'たこ焼き', 'mint'],
     [22, 29, '餃子ドッグ', 'pink'], [23, 29, '小籠包', 'lilac'], [27, 28, 'たこ焼き', 'mint'], [28, 27, '焼き鳥', 'pink'],
@@ -198,7 +198,7 @@ function buildOutdoor() {
     { type: 'bench', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
     { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
     { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
-    { type: 'trash', x: 34, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
+    { type: 'trash', x: 36, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
     { type: 'trash', x: 37, y: 44, walkable: false, msg: ['メディア棟の横のごみステーション。', '正門から入ってきた人がよく使う。'] },
     { type: 'trash', x: 20, y: 44, walkable: false, msg: ['ラーニングスクエアとメディア棟のあいだのごみステーション。', '模擬店のごみで、容器がいっぱいになってきた。'] },
     { type: 'trash', x: 53, y: 44, walkable: false, msg: ['図書館の休憩所のごみステーション。'] },
@@ -248,7 +248,7 @@ function indoor(def) {
   const h = tiles.length, w = tiles[0].length;
   for (const r of tiles) if (r.length !== w) throw new Error(`${def.id}: 行の長さがそろっていません`);
   const objects = [];
-  for (const d of def.doors ?? []) objects.push({ type: 'room-door', x: d.x, y: d.y, label: d.label, msg: d.msg, walkable: false });
+  for (const d of def.doors ?? []) objects.push({ type: 'room-door', x: d.x, y: d.y, label: d.label, toilet: d.toilet, msg: d.msg, walkable: false });
   for (const o of def.props ?? []) objects.push({ walkable: false, ...o });
   return finalize({ outdoor: false, objects, decor: [], buildings: [], ...def, tiles, w, h });
 }
