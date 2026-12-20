@@ -2,53 +2,113 @@
 //
 // パンフレットのフロアマップ（斜めから見た図）を、真上から見た形に直してから写した間取り。
 // 外形・部屋の数と並び・階段とエレベーターとお手洗いの位置・入口は、図に合わせている。
-// 教室番号やサークル名は出さず、扉の札は企画のジャンルだけにする。
+// 扉の札は、その教室で実際にやっている企画の内容を短い言葉にしたもの（第142回明大祭の公式サイトとパンフレットから）。
+// 教室番号は、部屋と企画を結ぶための鍵としてコードの中だけで使い、画面には出さない。団体名・企画名も出さない。
 //
 // 間取りは plan() の中で、四角を塗り重ねて作る。
 //   floor  … 床（. のほか A 明るい床 / O 吹き抜け / G 舞台 などのタイルも塗れる）
 //   out    … 建物の外（_）
-//   room   … 中に入れない部屋。扉の位置と札を一緒に決める。札が「お手洗い」ならお手洗いの色になる
+//   room   … 中に入れない部屋。扉の位置と札を一緒に決める。札が「お手洗い」ならお手洗いの色になる。
+//            札の代わりに { room: '305' } を渡すと、ROOM_PROJECTS のその教室の企画を札にする（企画がなければ empty か空き教室）
 //   stair  … 階段（S）。lift … エレベーター（V）。どちらも乗ると階を選べる。同じ id どうしがつながる
 //   exit   … 外への出口（E）
 // 最後に、建物の外（_）のうち中に接しているマスを、自動で外壁（#）にする。
 
-// 階ごとの企画ジャンルの数（第142回明大祭公式サイトの企画一覧を、建物・階ごとに数えたもの）。
-// ジャンル名はゲーム内の札の言葉に直している（参加体験→体験、音楽→ライブ、ゲスト→トーク）。
-// 札の数より部屋が多い階は、残りを「空き教室」にする。
-const FLOOR_GENRES = {
-  ichi1: { 休憩室: 1 },
-  ichi2: { トーク: 6, 体験: 2, 喫茶: 2, 休憩室: 1 },
-  ichi3: { 体験: 7, 喫茶: 2, 展示: 2, 休憩室: 1 },
-  ichi4: { 体験: 2, 喫茶: 3, 展示: 3, パフォーマンス: 1, 休憩室: 1 },
-  media1: { 休憩室: 1 },
-  media3: { トーク: 1, パフォーマンス: 1 },
-  media4: { 体験: 4, 展示: 2, 休憩室: 1 },
-  media5: { 体験: 4, 展示: 6 },
-  media6: { 体験: 3, 展示: 4 },
-  ls2: { 体験: 1, 展示: 2, ライブ: 2 },
-  ls3: { 展示: 3 },
-  ls4: { ダンス: 1, パフォーマンス: 1, 体験: 2, 展示: 2, ライブ: 3 },
-  ls5: { パフォーマンス: 1, 体験: 1, 展示: 3, ライブ: 5 },
-  ls6: { トーク: 1, ライブ: 1 },
+// 教室ごとの企画（第142回明大祭の公式サイトの企画一覧とパンフレットから）。建物ごとに、教室番号を鍵にする。
+// 札は企画の内容を短い一般的な言葉にしたもの。2 教室を使う企画は両方に同じ札を付ける。
+export const ROOM_PROJECTS = {
+  ichi: {
+    205: { label: 'ラウンジ', msg: '保護者向けのラウンジ（2日目）。ひと休みできる。' },
+    208: { label: '射的', msg: 'エアガンの射的。本格的なシューティングが体験できる。' },
+    209: { label: '射的', msg: 'エアガンの射的。的を倒すと歓声が上がる。' },
+    210: { label: '講演会', msg: 'ゲストを招いた講演会やトークイベントの会場。' },
+    211: { label: 'トークショー', msg: 'トークショーやお笑いライブの会場。開演前から列ができている。' },
+    212: { label: '謎解き', msg: '物語の謎を解く体験企画。' },
+    213: { label: 'ベビーカステラ', msg: 'ベビーカステラの喫茶。甘い香りがする。' },
+    301: { label: 'ゲーム大会', msg: '対戦ゲームで遊べる部屋。歓声が上がっている。' },
+    302: { label: '脱出ゲーム', msg: '脱出ゲーム。中から悲鳴まじりの笑い声が聞こえる。' },
+    303: { label: '謎解き', msg: '推理ものの謎解き企画。' },
+    304: { label: 'サイダー', msg: 'フルーツサイダーの喫茶。' },
+    305: { label: 'チャレンジ', msg: '記録に挑戦したり、実験を体験したりできる。' },
+    306: { label: 'チャレンジ', msg: '記録に挑戦したり、実験を体験したりできる。' },
+    307: { label: '鉄道展示', msg: '鉄道の展示。模型が走っている。' },
+    308: { label: '鉄道展示', msg: '鉄道の展示。写真や部品が並んでいる。' },
+    312: { label: '手作り市', msg: '手作りのものが並ぶマーケット。' },
+    313: { label: '手作り市', msg: '手作りのものが並ぶマーケット。' },
+    314: { label: '的あて', msg: '9 マスの的をボールで撃ち抜くゲーム。' },
+    315: { label: 'ペルー喫茶', msg: '南米ペルーの味と文化を紹介する喫茶。' },
+    316: { label: '歓迎スペース', msg: '卒業生や保護者を迎える休憩スペース。' },
+    317: { label: '歓迎スペース', msg: '卒業生や保護者を迎える休憩スペース。' },
+    401: { label: '駄菓子カフェ', msg: '駄菓子をつまみながらボードゲームで遊べる。' },
+    402: { label: '似顔絵', msg: '似顔絵を描いてもらえる。' },
+    403: { label: 'カフェ', msg: 'ゆっくりできるカフェ。' },
+    404: { label: 'ボドゲカフェ', msg: 'コーヒー片手にボードゲームが遊べるカフェ。' },
+    405: { label: 'キャップ野球', msg: 'ペットボトルのキャップで野球をする体験企画。' },
+    406: { label: '短歌の部誌', msg: '短歌の部誌を頒布している。' },
+    411: { label: 'マンガ展示', msg: 'マンガやイラストの展示。' },
+    412: { label: '駄菓子カジノ', msg: '駄菓子を賭けて遊ぶゲーム。' },
+    415: { label: '寄席', msg: '落語の寄席。笑い声が聞こえる。' },
+  },
+  media: {
+    M302: { label: '講演会', msg: 'ゲストを招いた講演会（3日目）。' },
+    M303: { label: 'お笑いライブ', msg: 'お笑いライブ（3日目）。' },
+    M402: { label: '謎解き', msg: 'ミッションをクリアしていく謎解きとスタンプラリー。' },
+    M403: { label: '射的', msg: '射的で景品をねらえる。' },
+    M404: { label: 'ゲーム展示', msg: 'ゲーム作品のファンによる展示。' },
+    M405: { label: 'お絵かき', msg: '夜空に夢を描くお絵かき体験。' },
+    M406: { label: 'お絵かき', msg: '夜空に夢を描くお絵かき体験。' },
+    M502: { label: 'ボッチャ', msg: 'パラスポーツのボッチャが体験できる（2日目）。' },
+    M503: { label: '書道展', msg: '書道作品の展示。' },
+    M504: { label: '書道展', msg: '書道作品の展示。' },
+    M505: { label: '書道展', msg: '書道作品の展示。' },
+    M506: { label: 'コラボ展示', msg: '近くの小学校の子どもたちと大学生のコラボ展示。' },
+    M507: { label: '未来展', msg: '学生が考えた「未来」の展示。' },
+    M508: { label: '歴史展示', msg: '歴史研究の展示。' },
+    M509: { label: '能楽体験', msg: '能楽の展示と体験。日によってワークショップもある。' },
+    M510: { label: '能楽体験', msg: '能楽の展示と体験。日によってワークショップもある。' },
+    M511: { label: '謎解き', msg: '謎解きルーム。' },
+    M512: { label: '謎解き', msg: '謎解きルーム。' },
+    M513: { label: 'カードゲーム', msg: 'カードゲームの体験会。' },
+    M514: { label: 'カードゲーム', msg: 'カードゲームの体験会。' },
+    M515: { label: 'スポーツ展', msg: '大学スポーツの展示。' },
+    M516: { label: 'スポーツ展', msg: '大学スポーツの展示。' },
+    M603: { label: '手話クイズ', msg: '手話のクイズと展示の企画。' },
+    M604: { label: '韓国体験', msg: '韓国の文化を体験できる。' },
+    M605: { label: 'ミステリ', msg: 'ミステリ小説の展示と頒布。' },
+    M606: { label: '麻雀', msg: '模擬雀荘。初心者も歓迎。' },
+    M607: { label: 'ファン展示', msg: 'アイドルゲームのファンによる展示。' },
+    M608: { label: '文芸誌', msg: '文芸誌の頒布会。' },
+  },
+  ls: {
+    LS202: { label: '教室ライブ', msg: 'ギターや三味線の教室ライブ。' },
+    LS204: { label: '美術展', msg: '美術作品の展示。' },
+    LS205: { label: '美術展', msg: '美術作品の展示。' },
+    LS206: { label: '交流ブース', msg: '明大生と話せる交流ブース。' },
+    LS301: { label: 'イラスト展', msg: 'イラストの展示とコンテスト。' },
+    LS302: { label: 'イラスト展', msg: 'イラストの展示とコンテスト。' },
+    LS303: { label: '模型展示', msg: '模型の展示。' },
+    LS304: { label: '受験生向け', msg: '受験生向けの展示。大学生活のことが分かる。' },
+    LS305: { label: '受験生向け', msg: '受験生向けの展示。大学生活のことが分かる。' },
+    LS306: { label: 'ラウンジ', msg: '保護者向けのラウンジ（2日目）。' },
+    LS401: { label: 'お笑いライブ', msg: 'お笑いライブ。日によってダンスのステージもある。' },
+    LS402: { label: '教室ライブ', msg: 'バンドやピアノの教室ライブ。' },
+    LS403: { label: 'アート展', msg: '芸術祭の展示。' },
+    LS404: { label: 'チャレンジ', msg: '子ども向けのチャレンジ企画。' },
+    LS405: { label: 'チャレンジ', msg: '子ども向けのチャレンジ企画。' },
+    LS406: { label: 'チャレンジ', msg: '子ども向けのチャレンジ企画。' },
+    LS407: { label: 'VRゲーム', msg: '学生が作ったゲームの展示。VR 体験もできる。' },
+    LS408: { label: 'ボランティア', msg: 'レクリエーションでボランティアを体験できる。' },
+    LS501: { label: 'ライブ', msg: 'アカペラやバンドのライブ。' },
+    LS502: { label: '教室ライブ', msg: '教室がライブハウスになっている。' },
+    LS503: { label: 'ボードゲーム', msg: 'ボードゲームの体験。' },
+    LS505: { label: 'フェアトレード', msg: 'フェアトレードとエシカル消費の展示。' },
+    LS506: { label: '地学ひろば', msg: '岩石や化石など、地学の展示。' },
+    LS601: { label: 'トーク', msg: 'トークショーや音楽ライブの会場。' },
+  },
 };
 
-// 同じジャンルが隣どうしに固まらないよう、多いジャンルから一つずつ順に取り出して並べる
-export function genrePool(counts = {}) {
-  const left = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const pool = [];
-  while (left.some(([, n]) => n > 0)) for (const e of left) if (e[1] > 0) { pool.push(e[0]); e[1]--; }
-  return pool;
-}
-
 const ROOM_MSG = {
-  展示: '展示企画。写真やパネルが並んでいる。',
-  体験: '体験企画。にぎやかな声が聞こえる。',
-  喫茶: '喫茶企画。いい香りがする。',
   休憩室: '休憩室。ひと休みしている人が多い。',
-  トーク: 'トーク企画。笑い声が聞こえる。',
-  ライブ: 'ライブ企画。演奏の音が廊下まで響いている。',
-  パフォーマンス: 'パフォーマンス企画。拍手が聞こえる。',
-  ダンス: 'ダンス企画。音楽に合わせて床が少し揺れている。',
   お手洗い: 'お手洗い。',
   講義室: '大きな講義室。今日は使っていない。',
   空き教室: 'この教室は、今日は使っていない。',
@@ -63,7 +123,7 @@ function plan(meta, build) {
   const roomId = new Array(w * h).fill(-1);
   const doors = [], stairs = [], links = [], props = [];
   let rooms = 0;
-  const pool = genrePool(FLOOR_GENRES[meta.id]);
+  const projects = ROOM_PROJECTS[meta.building] ?? {};
   const inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
   const fill = (x, y, ww, hh, t) => {
     for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (inb(i, j)) g[j][i] = t;
@@ -72,15 +132,21 @@ function plan(meta, build) {
     floor: (x, y, ww, hh, t = '.') => fill(x, y, ww, hh, t),
     out: (x, y, ww, hh) => fill(x, y, ww, hh, '_'),
     tile: (x, y, t) => fill(x, y, 1, 1, t),
-    // label を省くと、その階の企画のジャンルを順に割り当てる（尽きたら空き教室）
-    room(x, y, ww, hh, door, label) {
-      label ??= pool.shift() ?? '空き教室';
+    // label は札の文字か、{ room: 教室番号, empty: 企画がないときの札 }。省くと空き教室
+    room(x, y, ww, hh, door, label = '空き教室') {
+      let msg, key;
+      if (typeof label === 'object') {
+        key = label.room;
+        const pj = projects[key];
+        msg = pj?.msg;
+        label = pj?.label ?? label.empty ?? '空き教室';
+      }
       const id = rooms++;
       fill(x, y, ww, hh, label === 'お手洗い' ? 'U' : 'R');
       for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (inb(i, j)) roomId[j * w + i] = id;
       if (door) {
         g[door[1]][door[0]] = 'd';
-        doors.push({ x: door[0], y: door[1], label, msg: [ROOM_MSG[label] ?? `${label}。`] });
+        doors.push({ x: door[0], y: door[1], label, room: key, msg: [msg ?? ROOM_MSG[label] ?? `${label}。`] });
       }
     },
     stair(id, x, y, spawn) { g[y][x] = 'S'; stairs.push({ id, x, y, spawn: { x: spawn[0], y: spawn[1] } }); },
@@ -156,51 +222,53 @@ const ICHI1 = plan({ id: 'ichi1', name: '第一校舎 1F', building: 'ichi', flo
 
 const ICHI2 = plan({ id: 'ichi2', name: '第一校舎 2F', building: 'ichi', floor: 2, w: ICHI_W, h: ICHI_H }, (p) => {
   ichiCore(p, { top: 13 });
-  p.room(1, 1, 11, 12, [8, 12], '講義室');
-  p.room(12, 1, 10, 12, [15, 12], '講義室');
-  p.room(1, 13, 6, 8, [6, 16]);
-  p.room(1, 21, 6, 8, [6, 24]);
-  p.room(1, 29, 4, 3, [4, 29]);
-  p.room(17, 13, 5, 4, [17, 14]);
-  p.room(17, 17, 5, 4, [17, 18]);
-  p.room(17, 21, 5, 4, [17, 22]);
+  p.room(1, 1, 11, 12, [8, 12], { room: '210', empty: '講義室' });
+  p.room(12, 1, 10, 12, [15, 12], { room: '211', empty: '講義室' });
+  p.room(1, 13, 6, 8, [6, 16], { room: '209' });
+  p.room(1, 21, 6, 8, [6, 24], { room: '208' });
+  p.room(1, 29, 4, 3, [4, 29], { room: '207' });
+  p.room(17, 13, 5, 4, [17, 14], { room: '212' });
+  p.room(17, 17, 5, 4, [17, 18], { room: '213' });
+  p.room(17, 21, 5, 4, [17, 22], { room: '214' });
   p.room(17, 25, 5, 4, [17, 26], 'お手洗い');
   p.room(17, 29, 5, 3, [17, 29], 'お手洗い');
   ichiAnnex(p, '診療所');
   // 南: 西寄りは外のテラス
-  p.room(1, 34, 6, 2, [3, 34]);
-  p.room(11, 34, 3, 2, [12, 34]);
-  for (const [x0, x1] of [[14, 17], [18, 22], [23, 26], [27, 31]]) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34]);
+  p.room(1, 34, 6, 2, [3, 34], { room: '206' });
+  p.room(11, 34, 3, 2, [12, 34], { room: '205' });
+  for (const [x0, x1, no] of [[14, 17, '204'], [18, 22, '203'], [23, 26, '202'], [27, 31, '201']]) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34], { room: no });
 });
 
 const ICHI3 = plan({ id: 'ichi3', name: '第一校舎 3F', building: 'ichi', floor: 3, w: ICHI_W, h: ICHI_H }, (p) => {
   ichiCore(p, { top: 11 });
   p.floor(1, 11, 21, 2);                  // 北の廊下
-  p.room(1, 13, 6, 8, [6, 16]);
-  p.room(1, 21, 6, 4, [6, 22]);
-  p.room(1, 25, 6, 4, [6, 26]);
-  p.room(1, 29, 4, 3, [4, 29]);
-  p.room(17, 13, 5, 4, [17, 14]);
-  p.room(17, 17, 5, 4, [17, 18]);
-  p.room(17, 21, 5, 4, [17, 22]);
+  p.room(1, 13, 6, 8, [6, 16], { room: '314' });
+  p.room(1, 21, 6, 4, [6, 22], { room: '313' });
+  p.room(1, 25, 6, 4, [6, 26], { room: '312' });
+  p.room(1, 29, 4, 3, [4, 29], { room: '311' });
+  p.room(17, 13, 5, 4, [17, 14], { room: '315' });
+  p.room(17, 17, 5, 4, [17, 18], { room: '316' });
+  p.room(17, 21, 5, 4, [17, 22], { room: '317' });
   p.room(17, 25, 5, 4, [17, 26], 'お手洗い');
   p.room(17, 29, 5, 3, [17, 29], 'お手洗い');
-  ichiAnnex(p, '展示');
-  for (const [x0, x1] of [[1, 3], [4, 6], [7, 8], [9, 11], [12, 15], [16, 19], [20, 23], [24, 27], [28, 31]]) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34]);
+  ichiAnnex(p, { room: '303' });
+  const south = [[1, 3, '310'], [4, 6, '309'], [7, 8, '308'], [9, 11, '307'], [12, 15, '306'], [16, 19, '305'], [20, 23, '304'], [24, 27, '302'], [28, 31, '301']];
+  for (const [x0, x1, no] of south) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34], { room: no });
 });
 
 const ICHI4 = plan({ id: 'ichi4', name: '第一校舎 4F', building: 'ichi', floor: 4, w: ICHI_W, h: ICHI_H }, (p) => {
   ichiCore(p, { top: 12 });
-  p.room(1, 12, 6, 7, [6, 15]);
-  p.room(1, 19, 6, 6, [6, 21]);
-  p.room(1, 25, 6, 4, [6, 26]);
+  p.room(1, 12, 6, 7, [6, 15], { room: '413' });
+  p.room(1, 19, 6, 6, [6, 21], { room: '412' });
+  p.room(1, 25, 6, 4, [6, 26], { room: '411' });
   p.room(1, 29, 4, 3, [4, 29]);
-  p.room(17, 12, 5, 7, [17, 15]);
-  p.room(17, 19, 5, 6, [17, 21]);
+  p.room(17, 12, 5, 7, [17, 15], { room: '414' });
+  p.room(17, 19, 5, 6, [17, 21], { room: '415' });
   p.room(17, 25, 5, 4, [17, 26], 'お手洗い');
   p.room(17, 29, 5, 3, [17, 29], 'お手洗い');
-  ichiAnnex(p);
-  for (const [x0, x1] of [[1, 6], [7, 11], [12, 15], [16, 19], [20, 23], [24, 27], [28, 31]]) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34]);
+  ichiAnnex(p, { room: '403' });
+  const south = [[1, 6, '408'], [7, 11, '407'], [12, 15, '406'], [16, 19, '405'], [20, 23, '404'], [24, 27, '402'], [28, 31, '401']];
+  for (const [x0, x1, no] of south) p.room(x0, 34, x1 - x0 + 1, 5, [x0 + 1, 34], { room: no });
 });
 
 // ---------------------------------------------------------------- メディア棟
@@ -208,10 +276,12 @@ const ICHI4 = plan({ id: 'ichi4', name: '第一校舎 4F', building: 'ichi', flo
 // 1F〜3F は形が不規則。エレベーター（ev）は西寄り、階段（c）はそのすぐ東。入口は 1F の東。
 const MEDIA_W = 40, MEDIA_H = 17;
 
-function mediaUpper(p, north, south, middle) {
+// 教室番号は、北の列が西から 01・02…、南の列はその続きを東から数える
+function mediaUpper(p, floor, north, south, middle) {
+  const no = (n) => ({ room: `M${floor}${String(n).padStart(2, '0')}` });
   p.floor(1, 1, 38, 15);
-  for (const [x0, x1] of north) p.room(x0, 1, x1 - x0 + 1, 4, [Math.floor((x0 + x1) / 2), 4]);
-  for (const [x0, x1] of south) p.room(x0, 11, x1 - x0 + 1, 5, [Math.floor((x0 + x1) / 2), 11]);
+  north.forEach(([x0, x1], i) => p.room(x0, 1, x1 - x0 + 1, 4, [Math.floor((x0 + x1) / 2), 4], no(i + 1)));
+  south.forEach(([x0, x1], i) => p.room(x0, 11, x1 - x0 + 1, 5, [Math.floor((x0 + x1) / 2), 11], no(north.length + south.length - i)));
   p.lift('ev', 7, 7, [8, 7]);
   p.stair('c', 12, 8, [12, 9]);
   p.floor(16, 7, 7, 2, 'Y');
@@ -254,8 +324,8 @@ const MEDIA3 = plan({ id: 'media3', name: 'メディア棟 3F', building: 'media
   p.floor(1, 1, 38, 15);
   p.out(1, 10, 14, 6);                    // 南西は外
   p.room(1, 1, 8, 6, [4, 6], '講義室');
-  p.room(9, 1, 11, 6, [14, 6], '講義室');
-  p.room(20, 1, 9, 6, [24, 6]);
+  p.room(9, 1, 11, 6, [14, 6], { room: 'M302', empty: '講義室' });
+  p.room(20, 1, 9, 6, [24, 6], { room: 'M303' });
   p.room(31, 1, 8, 7, [31, 4]);
   p.room(31, 8, 8, 8, [31, 11]);
   p.room(15, 10, 9, 6, [19, 10]);
@@ -266,27 +336,27 @@ const MEDIA3 = plan({ id: 'media3', name: 'メディア棟 3F', building: 'media
 });
 
 const MEDIA4 = plan({ id: 'media4', name: 'メディア棟 4F', building: 'media', floor: 4, w: MEDIA_W, h: MEDIA_H }, (p) => {
-  mediaUpper(p, [[1, 4], [5, 8], [9, 12], [13, 16], [17, 19], [20, 23], [24, 27], [28, 32], [33, 38]],
+  mediaUpper(p, 4, [[1, 4], [5, 8], [9, 12], [13, 16], [17, 19], [20, 23], [24, 27], [28, 32], [33, 38]],
     [[1, 7], [8, 15], [16, 22], [23, 29], [30, 38]], (q) => {
       q.floor(1, 6, 6, 4, 'A');
       q.floor(31, 5, 8, 6, 'A');
-      q.prop({ type: 'note', x: 1, y: 6, label: 'A ラウンジ', msg: ['4F の A ラウンジ。'] });
+      q.prop({ type: 'note', x: 1, y: 6, label: 'A ラウンジ', msg: ['4F の A ラウンジ。写真展をやっている。'] });
       q.prop({ type: 'note', x: 38, y: 7, label: 'B ラウンジ', msg: ['4F の B ラウンジ。この先の連絡通路は、今日は通れない。'] });
     });
 });
 
 const MEDIA5 = plan({ id: 'media5', name: 'メディア棟 5F', building: 'media', floor: 5, w: MEDIA_W, h: MEDIA_H }, (p) => {
-  mediaUpper(p, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
+  mediaUpper(p, 5, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
     q.floor(2, 6, 5, 4, 'O');
     q.floor(31, 6, 6, 4, 'O');
     q.floor(8, 11, 7, 5, 'A');            // ラウンジ（南の窓まで開けている）
     q.tile(9, 14, 'b'); q.tile(10, 14, 'b'); q.tile(12, 14, 'b'); q.tile(13, 14, 'b');
-    q.prop({ type: 'note', x: 8, y: 15, label: 'ラウンジ', msg: ['5F のラウンジ。南の窓からキャンパスが見下ろせる。'] });
+    q.prop({ type: 'note', x: 8, y: 15, label: 'ラウンジ', msg: ['5F のラウンジ。南の窓からキャンパスが見下ろせる。', '今日はここで写真展も開かれている。'] });
   });
 });
 
 const MEDIA6 = plan({ id: 'media6', name: 'メディア棟 6F', building: 'media', floor: 6, w: MEDIA_W, h: MEDIA_H }, (p) => {
-  mediaUpper(p, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
+  mediaUpper(p, 6, MEDIA_NORTH10, MEDIA_SOUTH8, (q) => {
     q.floor(2, 6, 5, 4, 'O');
     q.floor(31, 6, 6, 4, 'O');
     q.floor(8, 11, 7, 5, 'O');            // 5F のラウンジの吹き抜け
@@ -327,12 +397,12 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
 
 const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 'ls', floor: 2, w: LS_W, h: LS_H }, (p) => {
   p.floor(1, 1, 35, 11);
-  for (const [x0, x1] of [[1, 4], [5, 7], [8, 10], [11, 14]]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3]);
-  p.room(1, 5, 7, 7, [4, 5], '講義室');
-  p.room(8, 5, 7, 7, [11, 5], '講義室');
+  for (const [x0, x1, no] of [[1, 4, 'LS203'], [5, 7, 'LS204'], [8, 10, 'LS205'], [11, 14, 'LS206']]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3], { room: no });
+  p.room(1, 5, 7, 7, [4, 5], { room: 'LS202', empty: '講義室' }); // LS202 B
+  p.room(8, 5, 7, 7, [11, 5], { room: 'LS202', empty: '講義室' }); // LS202 A
   p.floor(15, 1, 7, 7, 'A');
   p.floor(22, 2, 9, 6, 'O');
-  p.room(18, 8, 5, 4, [20, 8]);
+  p.room(18, 8, 5, 4, [20, 8], { room: 'LS201' });
   p.floor(25, 10, 4, 2, 'Y');
   p.stair('c', 17, 4, [17, 5]);
   lsEast(p);
@@ -341,16 +411,16 @@ const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 
 
 const LS3 = plan({ id: 'ls3', name: 'ラーニングスクエア 3F', building: 'ls', floor: 3, w: LS_W, h: LS_H }, (p) => {
   p.floor(1, 1, 35, 11);
-  p.room(1, 1, 3, 3, [2, 3]);
-  p.room(4, 1, 3, 3, [5, 3]);
+  p.room(1, 1, 3, 3, [2, 3], { room: 'LS305' });
+  p.room(4, 1, 3, 3, [5, 3], { room: 'LS306' });
   p.floor(1, 4, 15, 4, 'A');                                   // ラーニングプラザ
   for (const [x, y] of [[3, 5], [7, 5], [11, 5], [5, 6], [9, 6]]) p.tile(x, y, 'T');
   p.floor(16, 1, 15, 5, 'O');
-  p.room(1, 8, 3, 4, [2, 8]);
-  p.room(4, 8, 4, 4, [5, 8]);
+  p.room(1, 8, 3, 4, [2, 8], { room: 'LS304' });
+  p.room(4, 8, 4, 4, [5, 8], { room: 'LS303' });
   p.out(8, 10, 2, 2);
-  p.room(10, 8, 4, 4, [11, 8]);
-  p.room(14, 8, 4, 4, [15, 8]);
+  p.room(10, 8, 4, 4, [11, 8], { room: 'LS302' });
+  p.room(14, 8, 4, 4, [15, 8], { room: 'LS301' });
   p.floor(18, 9, 4, 3, 'O');
   p.floor(25, 10, 4, 2, 'Y');
   p.stair('c', 26, 7, [26, 8]);
@@ -361,13 +431,13 @@ const LS3 = plan({ id: 'ls3', name: 'ラーニングスクエア 3F', building: 
 
 const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 'ls', floor: 4, w: LS_W, h: LS_H }, (p) => {
   p.floor(1, 1, 35, 11);
-  for (const [x0, x1] of [[1, 3], [4, 7], [8, 11], [12, 15]]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3]);
+  for (const [x0, x1, no] of [[1, 3, 'LS403'], [4, 7, 'LS404'], [8, 11, 'LS405'], [12, 15, 'LS406']]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3], { room: no });
   p.out(16, 1, 6, 3);
-  p.room(22, 1, 5, 3, [24, 3]);
+  p.room(22, 1, 5, 3, [24, 3], { room: 'LS407' });
   p.out(27, 1, 4, 3);
-  p.room(31, 1, 5, 3, [32, 3]);
-  p.room(1, 6, 9, 6, [5, 6], '講義室');
-  p.room(10, 6, 8, 6, [13, 6], '講義室');
+  p.room(31, 1, 5, 3, [32, 3], { room: 'LS408' });
+  p.room(1, 6, 9, 6, [5, 6], { room: 'LS402', empty: '講義室' });
+  p.room(10, 6, 8, 6, [13, 6], { room: 'LS401', empty: '講義室' });
   p.room(18, 6, 4, 6, [19, 6]);
   p.floor(22, 7, 1, 2, 'Y');
   p.floor(24, 4, 8, 6, 'A');                                   // 4F アゴラ
@@ -377,12 +447,13 @@ const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 
   p.prop({ type: 'note', x: 24, y: 4, label: '4F アゴラ', msg: ['4F のアゴラ。'] });
 });
 
-function lsUpper(p, north) {
+// north は [西の端, 東の端, 教室番号] の並び。南の 2 つの大教室は、西が x02、東が x01
+function lsUpper(p, floor, north) {
   p.floor(1, 1, 35, 11);
   p.out(1, 1, 35, 3);
-  for (const [x0, x1] of north) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3]);
-  p.room(1, 6, 10, 6, [5, 6], '講義室');
-  p.room(11, 6, 10, 6, [15, 6], '講義室');
+  for (const [x0, x1, no] of north) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3], { room: `LS${no}` });
+  p.room(1, 6, 10, 6, [5, 6], { room: `LS${floor}02`, empty: '講義室' });
+  p.room(11, 6, 10, 6, [15, 6], { room: `LS${floor}01`, empty: '講義室' });
   p.floor(26, 6, 4, 3, 'O');
   p.floor(26, 11, 4, 1, 'Y');
   p.stair('c', 25, 7, [24, 7]);
@@ -390,11 +461,11 @@ function lsUpper(p, north) {
 }
 
 const LS5 = plan({ id: 'ls5', name: 'ラーニングスクエア 5F', building: 'ls', floor: 5, w: LS_W, h: LS_H }, (p) => {
-  lsUpper(p, [[1, 3], [4, 7], [15, 18], [19, 22]]);
+  lsUpper(p, 5, [[1, 3, 503], [4, 7, 504], [15, 18, 505], [19, 22, 506]]);
 });
 
 const LS6 = plan({ id: 'ls6', name: 'ラーニングスクエア 6F', building: 'ls', floor: 6, w: LS_W, h: LS_H }, (p) => {
-  lsUpper(p, [[1, 3], [4, 7], [15, 18], [19, 22], [23, 25]]);
+  lsUpper(p, 6, [[1, 3, 603], [4, 7, 604], [15, 18, 605], [19, 22, 606], [23, 25, 607]]);
 });
 
 export const FLOOR_PLANS = [ICHI1, ICHI2, ICHI3, ICHI4, MEDIA1, MEDIA2, MEDIA3, MEDIA4, MEDIA5, MEDIA6, LS1, LS2, LS3, LS4, LS5, LS6];

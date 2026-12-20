@@ -5,11 +5,13 @@
 //   - ストーリーの人・開始地点が、立てるマスにいる
 //   - タイムテーブルの時刻が会場ごとに重なっていない
 //   - ステージ前に観客の立てるマスが足りている
+//   - 教室の企画（ROOM_PROJECTS）が、どれもどこかの部屋の札になっている。札が長すぎない
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
 import { STORY, NPCS, LOOKS, isNpcVisible } from '../src/game-story.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
+import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { ok = false; console.log(`✗ ${msg}`); } return cond; };
@@ -134,6 +136,19 @@ for (const [day, venues] of Object.entries(TIMETABLE)) {
     for (const [i, s] of list.entries()) {
       check(toMin(s.start) < toMin(s.end), `${day}日目 ${venue} ${s.start} の終わりが始まりより前`);
       if (i > 0) check(toMin(list[i - 1].end) <= toMin(s.start), `${day}日目 ${venue} ${s.start} が前の演目と重なっている`);
+      pass();
+    }
+  }
+}
+
+// ---- 教室の企画の札
+{
+  const building = { ichi: '第一校舎', media: 'メディア棟', ls: 'ラーニングスクエア' };
+  for (const [b, rooms] of Object.entries(ROOM_PROJECTS)) {
+    const used = new Set(FLOOR_PLANS.filter((f) => f.building === b).flatMap((f) => f.doors.map((d) => d.room)));
+    for (const [key, pj] of Object.entries(rooms)) {
+      check(used.has(key), `${building[b]}の企画 ${key} を札にしている部屋がない`);
+      check(pj.label.length <= 7, `${building[b]}の企画 ${key} の札「${pj.label}」が長すぎる`);
       pass();
     }
   }
