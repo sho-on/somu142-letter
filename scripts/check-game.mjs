@@ -48,6 +48,15 @@ for (const map of Object.values(MAPS)) {
     check(to?.escalators.length, `${map.id} のエスカレーター (${e.x},${e.y}) の行き先の階に乗り口がない`);
     pass();
   }
+  // 1 階分の階段: J のマスにあり、降り口はとなりの立てるマス。行った先の階に逆向きの階段（着く所）がある
+  for (const f of map.flights) {
+    check(map.tiles[f.y][f.x] === 'J', `${map.id} の 1 階分の階段 (${f.x},${f.y}) が J ではない`);
+    check(walkable(map, f.spawn.x, f.spawn.y), `${map.id} の 1 階分の階段の降り口 (${f.spawn.x},${f.spawn.y}) が立てないマス`);
+    check(Math.abs(f.spawn.x - f.x) + Math.abs(f.spawn.y - f.y) === 1, `${map.id} の 1 階分の階段の降り口 (${f.spawn.x},${f.spawn.y}) がとなりではない`);
+    const to = Object.values(MAPS).find((m) => m.building === map.building && m.floor === map.floor + (f.dir === 'up' ? 1 : -1));
+    check(to?.flights.some((g) => g.dir !== f.dir), `${map.id} の 1 階分の階段 (${f.x},${f.y}) の行き先の階に、着く所の階段がない`);
+    pass();
+  }
   // 階段が何か所かある建物では、同じ id の階段がほかの階にもある
   if (map.stairs.length > 1) {
     for (const other of Object.values(MAPS)) {
@@ -62,6 +71,7 @@ for (const map of Object.values(MAPS)) {
     const t = map.tiles[y][x];
     if (t === 'D' || t === 'E') check(map.links.some((l) => l.x === x && l.y === y), `${map.id} (${x},${y}) の出入口に行き先がない`);
     if (t === 'S' || t === 'V') check(map.stairs.some((s) => s.x === x && s.y === y), `${map.id} (${x},${y}) の階段が登録されていない`);
+    if (t === 'J') check(map.flights.some((f) => f.x === x && f.y === y), `${map.id} (${x},${y}) の 1 階分の階段が登録されていない`);
     if (t === 'Z') check(map.escalators.some((e) => e.x === x && e.y === y), `${map.id} (${x},${y}) のエスカレーターが登録されていない`);
   }
 }

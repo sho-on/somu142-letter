@@ -73,6 +73,7 @@ let theme = null;
 export function drawTile(ctx, t, x, y, seed, edges = {}) {
   const r = rng(seed);
   const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  if (t === 'J') t = 'S'; // 1 階分の階段も、見た目は階段（向きの矢印は renderMapLayer で重ねる）
   if (theme && drawThemedTile(px, t, edges, theme, ctx, x, y, seed)) return;
   switch (t) {
     case 'g': case 't': {
@@ -782,7 +783,7 @@ export function renderMapLayer(map) {
     ctx.fillStyle = '#6d8f88'; ctx.fillRect(x + 2, y + 4, 12, 12);
     ctx.fillStyle = '#bfe6dd'; ctx.fillRect(x + 3, y + 5, 4, 10); ctx.fillRect(x + 9, y + 5, 4, 10);
   }
-  for (const e of map.escalators ?? []) drawEscalatorArrow(ctx, e);
+  for (const e of [...(map.escalators ?? []), ...(map.flights ?? [])]) drawEscalatorArrow(ctx, e);
   for (const o of map.objects) if (o.type === 'room-door' && o.toilet) drawToiletSign(ctx, o);
   for (const o of map.objects) if (o.type === 'door' || o.type === 'planter-round' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
   return c;

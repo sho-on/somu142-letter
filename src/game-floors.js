@@ -12,6 +12,7 @@
 //            札の代わりに { room: '305' } を渡すと、ROOM_PROJECTS のその教室の企画を札にする（企画がなければ empty か空き教室）
 //   stair  … 階段（S）。lift … エレベーター（V）。どちらも乗ると階を選べる。同じ id どうしがつながる
 //   exit   … 外への出口（E）。esc … エスカレーターの乗り口（Z）。乗るとすぐ 1 つ上（下）の階へ行く
+//   flight … 1 階分だけの階段（J）。はしごのように縦に通っていない階段。乗ると 1 つ上（下）の階へ行く
 // meta に mirror: true を付けると、書いた間取りを最後に東西反転する（パンフレットの図の東西が逆の建物）。flipNS: true は南北の反転。
 // 最後に、建物の外（_）のうち中に接しているマスを、自動で外壁（#）にする。
 
@@ -125,7 +126,7 @@ function plan(meta, build) {
   const { w, h } = meta;
   const g = Array.from({ length: h }, () => Array(w).fill('_'));
   const roomId = new Array(w * h).fill(-1);
-  const doors = [], stairs = [], escalators = [], links = [], props = [];
+  const doors = [], stairs = [], escalators = [], flights = [], links = [], props = [];
   let rooms = 0;
   const projects = ROOM_PROJECTS[meta.building] ?? {};
   const inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
@@ -161,6 +162,8 @@ function plan(meta, build) {
     lift(id, x, y, spawn) { g[y][x] = 'V'; stairs.push({ id, x, y, spawn: { x: spawn[0], y: spawn[1] }, lift: true }); },
     // エスカレーターの乗り口（1 マス）。dir は 'up' か 'down'。乗るとすぐ 1 つ上（下）の階へ行く
     esc(dir, x, y, spawn) { g[y][x] = 'Z'; escalators.push({ dir, x, y, spawn: { x: spawn[0], y: spawn[1] } }); },
+    // 1 階分だけの階段（J）。乗るとすぐ 1 つ上（下）の階へ行き、その階段の向こうの端（逆向きの階段のそば）に着く
+    flight(dir, x, y, spawn) { g[y][x] = 'J'; flights.push({ dir, x, y, spawn: { x: spawn[0], y: spawn[1] } }); },
     exit(x, y, to) { g[y][x] = 'E'; links.push({ x, y, to }); },
     prop(o) { props.push(o); },
   };
@@ -187,10 +190,10 @@ function plan(meta, build) {
       roomId[my(y) * w + mx(x)] = id0[y * w + x];
     }
     const move = (o) => { o.x = mx(o.x); o.y = my(o.y); if (o.spawn) { o.spawn.x = mx(o.spawn.x); o.spawn.y = my(o.spawn.y); } };
-    [...doors, ...stairs, ...escalators, ...links].forEach(move);
+    [...doors, ...stairs, ...escalators, ...flights, ...links].forEach(move);
     for (const o of props) { o.x = mx(o.x, o.w ?? 1); o.y = my(o.y, o.h ?? 1); }
   }
-  return { ...meta, tiles: g.map((r) => r.join('')), roomId, doors, stairs, escalators, links, props };
+  return { ...meta, tiles: g.map((r) => r.join('')), roomId, doors, stairs, escalators, flights, links, props };
 }
 
 // ---------------------------------------------------------------- 第一校舎
@@ -308,7 +311,7 @@ function mediaUpper(p, floor, north, south, middle) {
   p.floor(1, 1, 38, 15);
   north.forEach(([x0, x1], i) => p.room(x0, 1, x1 - x0 + 1, 4, [Math.floor((x0 + x1) / 2), 4], no(i + 1)));
   south.forEach(([x0, x1], i) => p.room(x0, 11, x1 - x0 + 1, 5, [Math.floor((x0 + x1) / 2), 11], no(north.length + south.length - i)));
-  p.lift('ev', 7, 7, [8, 7]);
+  p.lift('ev', 7, 8, [8, 8]);            // 1F〜3F と同じ縦の位置
   p.stair('c', 12, 8, [12, 9]);
   p.floor(17, 7, 3, 1, 'Y');
   if (floor < MEDIA_TOP) p.esc('up', 16, 7, [15, 7]);
@@ -394,13 +397,14 @@ const MEDIA6 = plan(media(6), (p) => {
 });
 
 // ---------------------------------------------------------------- 和泉ラーニングスクエア
-// 東西に長い建物。東の端にエレベーター（ev）と階段（e）とお手洗い、まん中に各階をつなぐ階段（c）。
+// 東西に長い建物。東の端にエレベーター（ev）と階段（e）とお手洗い。
+// 吹き抜けのまわりの階段は 1 階分ずつ別の場所にある（flight）。上の階へは up、下の階へは down の階段に乗る。
 // 1F は西に六角形の大教室 LS101（屋内ステージ）、東にセンターアゴラ。入口は北。
 const LS_W = 37, LS_H = 13, LS_TOP = 6;
 
-// お手洗いは東西に横長。扉は省くと南西の角
+// お手洗いは東西に横長。扉は省くと南西の角。wc: null ならお手洗いを置かない（1F は別の場所にある）
 function lsEast(p, { wc = [31, 1, 5, 2], wcDoor, lift = [32, 7], stair = [34, 9] } = {}) {
-  p.room(wc[0], wc[1], wc[2], wc[3], wcDoor ?? [wc[0], wc[1] + wc[3] - 1], 'お手洗い');
+  if (wc) p.room(wc[0], wc[1], wc[2], wc[3], wcDoor ?? [wc[0], wc[1] + wc[3] - 1], 'お手洗い');
   p.lift('ev', lift[0], lift[1], [lift[0] - 1, lift[1]]);
   p.stair('e', stair[0], stair[1], [stair[0] - 1, stair[1]]);
 }
@@ -418,9 +422,8 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
   p.room(18, 13, 5, 2, [18, 13], 'お手洗い');                // 南の壁ぎわに横長。LS101 の出入口をふさがない
   p.floor(26, 11, 3, 1, 'Y');
   p.esc('up', 25, 11, [24, 11]);
-  p.stair('c', 25, 6, [25, 7]);
-  p.lift('ev', 32, 9, [31, 9]);
-  p.stair('e', 34, 11, [33, 11]);
+  p.flight('up', 25, 6, [25, 7]);                             // センターアゴラから 2F へ
+  lsEast(p, { wc: null });                                     // エレベーターと東の階段は、上の階と同じ縦の位置
   p.exit(30, 0, { map: 'outdoor', x: 16, y: 49 }); // 入口は北の東寄り
   p.exit(31, 0, { map: 'outdoor', x: 16, y: 49 });
   for (const [x, y] of [[21, 4], [22, 4], [26, 3], [27, 3]]) p.tile(x, y, 'b');
@@ -442,7 +445,8 @@ const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 
   p.room(19, 8, 5, 4, [21, 8], { room: 'LS201' });
   p.floor(26, 11, 3, 1, 'Y');
   p.esc('up', 25, 11, [24, 11]); p.esc('down', 29, 11, [30, 11]);
-  p.stair('c', 23, 4, [22, 4]);                                    // 吹き抜けの西側の階段
+  p.flight('up', 23, 4, [22, 4]);                                  // 吹き抜けの西側の階段で 3F へ
+  p.flight('down', 28, 6, [28, 7]);                                // 吹き抜けの中の階段で 1F へ
   lsEast(p);
   p.prop({ type: 'note', x: 16, y: 1, label: '2F アゴラ', msg: ['2F のアゴラ。下のセンターアゴラが見下ろせる。'] });
 });
@@ -462,10 +466,11 @@ const LS3 = plan({ id: 'ls3', name: 'ラーニングスクエア 3F', building: 
   p.floor(18, 9, 4, 3, 'O');
   p.floor(25, 11, 3, 1, 'Y');
   p.esc('up', 24, 11, [23, 11]); p.esc('down', 28, 11, [29, 11]);
-  p.stair('c', 16, 3, [15, 3]);                                    // 吹き抜けの西側の階段
+  p.flight('down', 16, 3, [15, 3]);                                // 吹き抜けの西側の階段で 2F へ
+  p.flight('up', 25, 5, [25, 6]);                                  // 吹き抜けの南の階段で 4F へ
   lsEast(p);
   p.prop({ type: 'note', x: 1, y: 4, label: 'ラーニングプラザ', msg: ['ラーニングプラザ。丸いテーブルで勉強や打ち合わせができる。'] });
-  p.prop({ type: 'note', x: 35, y: 3, msg: ['この先の連絡通路は、今日は通れない。'] });
+  p.prop({ type: 'note', x: 36, y: 3, msg: ['この先の連絡通路は、今日は通れない。'] }); // 東の壁に貼った案内（廊下はふさがない）
 });
 
 const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 'ls', floor: 4, w: LS_W, h: LS_H }, (p) => {
@@ -481,7 +486,8 @@ const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 
   p.floor(24, 4, 8, 6, 'A');                                   // 4F アゴラ
   p.floor(26, 11, 3, 1, 'Y');                                  // 南の帯は 3F へ下るだけ
   p.esc('down', 29, 11, [30, 11]);
-  p.stair('c', 27, 7, [27, 8]);
+  p.flight('down', 27, 7, [27, 8]);                           // アゴラの階段（3F へ・5F へが並ぶ）
+  p.flight('up', 28, 7, [28, 8]);
   lsEast(p, { wc: [32, 10, 4, 2], wcDoor: [32, 10] });         // 北は LS408 なので、南東の角に横長
   p.prop({ type: 'note', x: 24, y: 4, label: '4F アゴラ', msg: ['4F のアゴラ。'] });
 });
@@ -504,7 +510,8 @@ function lsUpper(p, floor, north) {
   p.room(10, 6, 7, 6, [13, 6], { room: `LS${floor}01`, empty: '講義室' });
   lsNorthEscalator(p, floor);                                      // 4F の真上
   p.floor(26, 6, 4, 3, 'O');
-  p.stair('c', 26, 7, [25, 7]);                                    // 吹き抜けの西側の階段
+  p.flight('down', 26, 7, [25, 7]);                                // 吹き抜けの西側の階段で下の階へ
+  if (floor < LS_TOP) p.flight('up', 29, 7, [30, 7]);              // 吹き抜けの東側の階段で上の階へ
   lsEast(p, { wc: [31, 2, 5, 2] });
 }
 

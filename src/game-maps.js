@@ -7,13 +7,13 @@
 // タイル（1 文字）
 //   屋外: p 舗装 / q 広場 / k 板張りのデッキ / g 芝 / F 人工芝のグラウンド / c テニスコート / f フェンス / h 植え込み / n 立入禁止の柵 / t 木 / w 泉 / B 建物 / D 建物の入口
 //   屋内: . 床 / # 壁 / _ 建物の外 / R 教室（中には入れない） / U お手洗い / d 教室の扉 / S 階段 / V エレベーター / E 出口
-//         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター / Z エスカレーターの乗り口
+//         A 明るい床（吹き抜けの底・ラウンジ） / O 吹き抜け / G 舞台 / Y エスカレーター / Z エスカレーターの乗り口 / J 1 階分の階段
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
 import { FLOOR_PLANS } from './game-floors.js';
 
 const SOLID = new Set(['h', 'n', 'f', 't', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
-const TRIGGER = new Set(['D', 'S', 'V', 'E', 'Z']);
+const TRIGGER = new Set(['D', 'S', 'V', 'E', 'Z', 'J']);
 
 function finalize(map) {
   const { w, h } = map;
@@ -34,6 +34,7 @@ function finalize(map) {
   map.links ??= [];
   map.stairs ??= [];
   map.escalators ??= [];
+  map.flights ??= [];
   return map;
 }
 

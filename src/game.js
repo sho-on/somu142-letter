@@ -545,9 +545,10 @@ function onArrive() {
     openFloors();
     return true;
   }
-  if (t === 'Z') {
-    const esc = game.map.escalators.find((e) => e.x === p.x && e.y === p.y);
-    const to = esc && escalatorArrival(game.map, esc.dir);
+  if (t === 'Z' || t === 'J') {
+    const list = t === 'Z' ? game.map.escalators : game.map.flights;
+    const one = list.find((e) => e.x === p.x && e.y === p.y);
+    const to = one && (t === 'Z' ? escalatorArrival(game.map, one.dir) : flightArrival(game.map, one.dir));
     if (to) {
       p.path = [];
       game.pending = null;
@@ -556,6 +557,13 @@ function onArrive() {
     }
   }
   return false;
+}
+
+// 1 階分の階段で 1 つ上（下）の階へ。着くのは、上った（下りた）階段の向こうの端＝行った先の階の逆向きの階段のそば
+function flightArrival(map, dir) {
+  const target = Object.values(MAPS).find((m) => m.building === map.building && m.floor === map.floor + (dir === 'up' ? 1 : -1));
+  const head = target?.flights.find((f) => f.dir !== dir) ?? target?.flights[0];
+  return head && { map: target.id, x: head.spawn.x, y: head.spawn.y };
 }
 
 // エスカレーターで 1 つ上（下）の階へ。着くのは、行った先の階の同じ向きの乗り口のそば（なければ逆向きの乗り口のそば）
