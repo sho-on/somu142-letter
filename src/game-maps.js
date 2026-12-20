@@ -12,7 +12,7 @@
 
 import { FLOOR_PLANS } from './game-floors.js';
 
-const SOLID = new Set(['h', 'n', 'f', 't', 'w', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
+const SOLID = new Set(['h', 'n', 'f', 't', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
 const TRIGGER = new Set(['D', 'S', 'V', 'E']);
 
 function finalize(map) {
@@ -82,7 +82,7 @@ function buildOutdoor() {
   rect(8, 36, 13, 4, 'k'); // ラーニングスクエアの前は板張りのデッキ
   rect(19, 40, 2, 4, 'k');
 
-  // 中央の広場（創造の泉・パフォーマンスエリア・エントランスエリア）
+  // 中央の広場（パフォーマンスエリア・エントランスエリア）
   rect(10, 25, 22, 12, 'q');
   rect(32, 29, 13, 8, 'q');
   rect(10, 29, 3, 4, 'g'); // 泉の西の植え込み
@@ -93,7 +93,6 @@ function buildOutdoor() {
   rect(29, 30, 3, 3, 'g');
   rect(33, 30, 4, 3, 'g');
   rect(16, 34, 4, 1, 'g'); rect(21, 34, 7, 1, 'g');
-  dot(14, 30, 'w'); // 創造の泉
   rect(40, 30, 3, 3, 'g'); // エントランスエリアの丸い植え込み（真ん中に創立者レリーフ）
 
   // 木
@@ -156,7 +155,6 @@ function buildOutdoor() {
     { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
     { type: 'info', name: '総合インフォメーション', x: 42, y: 39, w: 3, h: 2 },
     { type: 'gate', name: '第142回明大祭', x: 41, y: 47, w: 4, h: 1, walkable: true },
-    { type: 'place-sign', name: '創造の泉', x: 14, y: 29, walkable: true },
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
     { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
     { type: 'place-sign', name: '和泉のへそ', x: 27, y: 19, walkable: true },
@@ -196,7 +194,7 @@ function buildOutdoor() {
     // 屋外の休憩所・ごみステーション（GS）・自販機は、明大祭公式サイトのキャンパスマップの説明どおりの場所に置く
     { type: 'bench', x: 28, y: 23, walkable: false, msg: ['ベンチ。和泉のへそでひと休み。', '模擬店のいい匂いがする。'] },
     { type: 'bench', x: 16, y: 18, walkable: false, msg: ['第二学生会館の前のベンチ。', 'ここでひと息ついている人が多い。'] },
-    { type: 'bench', x: 11, y: 30, walkable: false, msg: ['創造の泉のそばのベンチ。', 'メインステージの音がよく聞こえる。'] },
+    { type: 'bench', x: 11, y: 30, walkable: false, msg: ['メインステージのそばのベンチ。', 'ステージの音がよく聞こえる。'] },
     { type: 'bench', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
     { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
     { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },

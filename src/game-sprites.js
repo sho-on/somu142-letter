@@ -134,12 +134,6 @@ export function drawTile(ctx, t, x, y, seed, edges = {}) {
       for (let k = -T; k < T; k += 4) for (let i = 0; i < T; i++) { const j = i + k; if (j >= 0 && j < T) px('#93aea5', i, j); }
       break;
     }
-    case 'w': {
-      px('#bfe3f2', 0, 0, T, T);
-      px('#9bd0e6', 0, 0, T, 2);
-      for (let k = 0; k < 4; k++) px('#e8f6fb', Math.floor(r() * 12) + 2, Math.floor(r() * 12) + 2, 3, 1);
-      break;
-    }
     // 屋内
     case 'G': { // 屋内ステージの床（板張り）
       px('#9a7352', 0, 0, T, T);
