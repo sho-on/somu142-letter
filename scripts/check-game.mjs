@@ -7,12 +7,15 @@
 //   - ステージ前に観客の立てるマスが足りている
 //   - ラーニングスクエアの廊下が 2 マス以上ある
 //   - 教室の企画（ROOM_PROJECTS）が、どれもどこかの部屋の札になっている。札が長すぎない
+//   - 探し物が立てるマスにあり、開始地点からたどり着ける。ミニゲームの種類があり、場所に行ける
+//   - 客席誘導の並びは、どの段でも全員を座らせられる
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
 import { STORY, NPCS, LOOKS, isNpcVisible } from '../src/game-story.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
+import { MINIGAMES, makeSeatPlan, pairSeats } from '../src/game-minigames.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { ok = false; console.log(`✗ ${msg}`); } return cond; };
@@ -131,11 +134,70 @@ for (const [id, ch] of Object.entries(STORY)) {
       }
       pass();
     }
+    if (s.goal?.collect) {
+      const items = s.goal.collect;
+      check(items.length && new Set(items.map((it) => it.id)).size === items.length, `${id} ステップ${i} の探し物の id が空か重複している`);
+      for (const it of items) {
+        const im = MAPS[it.map];
+        if (!check(im, `${id} ${it.id} のマップ ${it.map} がない`)) continue;
+        check(im.solid[it.y * im.w + it.x] === 0 && !im.trigger[it.y * im.w + it.x], `${id} ${it.id} が立てないマス (${it.x},${it.y}) にある`);
+        check(!NPCS.some((n) => n.map === it.map && n.x === it.x && n.y === it.y), `${id} ${it.id} が人と同じマスにある`);
+        check(it.hint && it.label, `${id} ${it.id} に hint か label がない`);
+        if (it.look) check(LOOKS[it.look], `${id} ${it.id} の見た目 ${it.look} がない`);
+        check(planRoute(MAPS, s.start, it, { adjacent: !!it.look }), `${id} ステップ${i}: 開始地点から ${it.id} へたどり着けない`);
+        pass();
+      }
+    }
+    if (s.goal?.game) {
+      check(MINIGAMES.includes(s.goal.game), `${id} ステップ${i} のミニゲーム ${s.goal.game} がない`);
+      if (s.goal.at) {
+        const am = MAPS[s.goal.at.map];
+        check(am && walkable(am, s.goal.at.x, s.goal.at.y), `${id} ステップ${i} のミニゲームの場所が立てないマス`);
+        check(planRoute(MAPS, s.start, s.goal.at), `${id} ステップ${i}: 開始地点からミニゲームの場所へ行けない`);
+      }
+      if (s.goal.game === 'radio') {
+        for (const r of s.goal.rounds ?? []) check(r.choices?.length >= 2 && r.answer >= 0 && r.answer < r.choices.length, `${id} ステップ${i} の無線の問題の答えがない`);
+        check(s.goal.rounds?.length, `${id} ステップ${i} の無線の問題がない`);
+      }
+      check(s.result?.win && s.result?.lose, `${id} ステップ${i} にミニゲームの結果ごとのセリフ（result）がない`);
+      pass();
+    }
     if (s.follower) check(NPCS.some((n) => n.id === s.follower), `${id} ステップ${i} のついてくる人 ${s.follower} がいない`);
     check(/^\d{2}:\d{2}$/.test(s.clock), `${id} ステップ${i} の時刻 ${s.clock} の形`);
     if (i > 0) check(toMin(s.clock) >= toMin(steps[i - 1].clock), `${id} ステップ${i} の時刻が前より戻っている`);
   }
 }
+
+// ---- 客席誘導: 答えの座り方があり、どの段でも全員が座れる（乱数を変えて何度も作る）
+for (const level of [1, 2, 3]) {
+  for (let k = 0; k < 200; k++) {
+    let seed = k * 7919 + level;
+    const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const plan = makeSeatPlan(level, rand);
+    const free = plan.taken.filter((t) => !t).length;
+    const need = plan.groups.reduce((a, g) => a + g, 0);
+    check(plan.groups.length > 0 && free >= need, `客席誘導 ${level} の並びで席が足りない`);
+    // 2 人組ぜんぶを、左から順に詰めて座らせられるか（答えは必ずあるので、貪欲でなく探して確かめる）
+    const taken = plan.taken.slice();
+    const solve = (gi) => {
+      if (gi === plan.groups.length) return true;
+      for (let c = 0; c < taken.length; c++) {
+        const use = plan.groups[gi] === 2 ? (c % plan.cols < plan.cols - 1 && !taken[c] && !taken[c + 1] ? [c, c + 1] : null) : (taken[c] ? null : [c]);
+        if (!use) continue;
+        for (const u of use) taken[u] = true;
+        if (solve(gi + 1)) { for (const u of use) taken[u] = false; return true; }
+        for (const u of use) taken[u] = false;
+      }
+      return false;
+    };
+    const order = plan.groups.map((g, i) => [g, i]).sort((a, b) => b[0] - a[0]);
+    plan.groups = order.map(([g]) => g);
+    check(solve(0), `客席誘導 ${level} の並びで、全員を座らせられない`);
+  }
+  pass();
+}
+check(JSON.stringify(pairSeats([false, false, true], 3, 0)) === '[0,1]' && pairSeats([false, true, false], 3, 0) === null, '2 人組の席の選び方がおかしい');
+pass();
 
 // ---- 屋外で立っている実行委員の場所
 for (const [x, y] of MAPS.outdoor.staffSpots ?? []) {
@@ -162,6 +224,15 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   check(normalizeSave({ ...good, chapter: 'nope' }, STORY) === null, '無い章の保存データを読んでしまう');
   check(normalizeSave({ ...good, chapter: 'constructor' }, STORY) === null, '章の名前で Object の中身を読んでしまう');
   check(normalizeSave(null, STORY) === null && normalizeSave('x', STORY) === null, '保存データでない値を読んでしまう');
+  // 探し物の途中: そのステップにある物だけ残し、重複を消す
+  const ci = Object.entries(STORY).flatMap(([cid, ch]) => ch.steps.map((st, i) => [cid, i, st])).find(([, , st]) => st.goal?.collect);
+  if (check(ci, '探し物のステップがない')) {
+    const [cid, i, st] = ci;
+    const one = st.goal.collect[0].id;
+    const r = normalizeSave({ v: SAVE_V, chapter: cid, step: i, cleared: {}, got: [one, one, 'nope', 3] }, STORY);
+    check(JSON.stringify(r?.got) === JSON.stringify([one]), `探し物の途中の保存が正しく読めない ${JSON.stringify(r?.got)}`);
+    check(JSON.stringify(normalizeSave({ v: SAVE_V, chapter: cid, step: i, cleared: {} }, STORY)?.got) === '[]', 'got のない保存データが読めない');
+  }
   pass();
 }
 

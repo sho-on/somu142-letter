@@ -1,7 +1,7 @@
 // 画面の描画（ゲームの状態を読むだけで、変えない）
 //
 // scene に必要なもの:
-//   map, layer（マップの動かない層）, npcs, player, follower, hidePlayer, target, busy, clock
+//   map, layer（マップの動かない層）, npcs, items（探し物の印）, player, follower, hidePlayer, target, busy, clock
 // opts: { day（何日目）, elapsed（経過ミリ秒。ゆれ・点滅に使う） }
 import { T, personSprite, drawObject, drawDecor } from './game-sprites.js';
 import { stageStatus, toMin } from './game-timetable.js';
@@ -129,6 +129,7 @@ export function createRenderer(canvas, { hud }) {
       if (ANIMATED.has(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => drawObject(ctx, o, cx, cy, elapsed) });
     }
     for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed) });
+    for (const it of scene.items ?? []) items.push({ y: it.y - 0.5, draw: () => drawSparkle(ctx, it, cx, cy, elapsed) });
     const actors = [...scene.npcs, ...(scene.hidePlayer ? [] : [scene.player]), ...(scene.follower ? [scene.follower] : [])];
     for (const a of actors) {
       items.push({ y: a.py / T + 0.01, draw: () => ctx.drawImage(personSprite(a.look, a.dir, a.frame), Math.round(a.px - cx), Math.round(a.py - cy - SPRITE_OFFSET_Y)) });
@@ -141,7 +142,7 @@ export function createRenderer(canvas, { hud }) {
     if (!scene.busy) {
       const bob = Math.round(Math.sin(elapsed / 200) * 2);
       for (const a of scene.npcs) {
-        if (!a.story) continue;
+        if (!a.story && !a.item) continue;
         const goal = tg?.npc && tg.id === a.id;
         drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2 + (goal ? bob : 0), goal);
       }
@@ -174,6 +175,22 @@ export function createRenderer(canvas, { hud }) {
     ctx.fillRect(-cx + 3, -cy + 3, mw, mh);
     ctx.fillStyle = '#2f2a3a';
     ctx.fillRect(-cx - 1, -cy - 1, mw + 2, mh + 2);
+  }
+
+  // 探し物の落ちているマスの、きらっと光る印（ゆっくり明滅する）
+  function drawSparkle(ctx, it, cx, cy, elapsed) {
+    const x = Math.round(it.x * T - cx + T / 2), y = Math.round(it.y * T - cy + T / 2);
+    const k = (Math.sin(elapsed / 260 + it.x) + 1) / 2;
+    const r = 2 + Math.round(k * 3);
+    ctx.fillStyle = 'rgba(60, 40, 80, .28)';
+    ctx.fillRect(x - 3, y + 3, 7, 2);
+    ctx.fillStyle = '#7b5aa6';
+    ctx.fillRect(x - 2, y - 1, 5, 4); // 物（小さな包み）
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(x - 1, y, 3, 2);
+    ctx.fillStyle = `rgba(255, 240, 160, ${0.55 + k * 0.45})`;
+    ctx.fillRect(x, y - 3 - r, 1, r * 2 + 1);
+    ctx.fillRect(x - r, y - 3, r * 2 + 1, 1);
   }
 
   // 話しかけられる人の頭上の吹き出し。goal なら白地に紫の「！」、そうでなければ小さな「…」
@@ -293,6 +310,9 @@ export function createRenderer(canvas, { hud }) {
         default: break;
       }
     }
+    // ミニゲームの場所の札
+    const tg = scene.target;
+    if (tg?.label && !scene.busy) label(tg.label, tg.x * T + T / 2 - cx, tg.y * T - cy - 6, { size: 4.6, bg: '#7b5aa6', fg: '#fff' });
   }
 
   // 目的地が画面の外にあるときは、画面のふちに矢印を出す

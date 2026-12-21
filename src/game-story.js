@@ -14,6 +14,12 @@
 //   objective … 画面上部に出す目的
 //   id        … ステップの名前（NPC の visible などから参照する。番号で参照しない）
 //   goal      … { talk: NPC の id } その人に話しかけたら次へ／{ end: true } 章の終わり
+//               { collect: [物] } 全部拾ったら（聞いたら）次へ。物は
+//                 { id, label, map, x, y, hint, take, look?, dir? }。look があれば人（話しかけて聞く）、なければ落ちている物（そのマスに歩いて拾う）
+//                 hint … 同じ階に来たときに出す手がかり（矢印は建物と階までしか出さない）／take … 見つけたときのセリフ
+//               { game: 'seat' | 'radio' | 'rain', at?, intro?, …} ミニゲーム（game-minigames.js）。
+//                 at { map, x, y } があればそのマスのそばに着いたら、なければ enter のあとすぐ始まる。intro は始まる前のセリフ
+//   result    … ミニゲームの結果ごとのセリフ { win, lose }（done の前に流れる）
 //   done      … goal を満たしたときのセリフ
 //   follower  … このステップのあいだ後ろをついてくる NPC
 //
@@ -39,7 +45,7 @@ export const NPCS = [
   {
     id: 'senpai', name: '先輩', look: 'staff2', map: 'shokudo2', x: 8, y: 4, dir: 'down',
     talk: [
-      { who: '先輩', text: '本部はこの食堂の 2F と 3F。朝の連絡は 3F でやってるよ。' },
+      { who: '先輩', text: 'ここ 2F は実行委員の控室。本部は上の 3F で、朝の連絡もそこ。' },
       { who: '先輩', text: '迷子と落とし物は、図書館前の総合インフォメーションのテントね。' },
     ],
   },
@@ -60,7 +66,7 @@ export const NPCS = [
     talk: [{ who: '子ども', text: 'おかあさん、どこかなあ……。' }],
   },
   {
-    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 7, y: 22, dir: 'left', chapter: 'day1', visible: { until: 'find-parent' },
+    id: 'parent', name: '保護者', look: 'parent', map: 'ichi3', x: 7, y: 22, dir: 'left', chapter: 'day1', visible: { from: 'find-parent', until: 'find-parent' },
     talk: [{ who: '保護者', text: '子どもが見当たらなくて……。さっきまでここにいたんですけど。' }],
   },
   // 2日目
@@ -121,10 +127,10 @@ export const STORY = {
         start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
         enter: [
           '第142回明大祭、1日目の朝。',
-          '食堂 2F の本部。紫の法被がずらりと並ぶ。',
+          '食堂 2F の控室。紫の法被がずらりと並ぶ。',
           { who: '先輩', text: 'お疲れさまです！ ……朝でも「お疲れさま」なの、もう慣れた？' },
           { who: '先輩', text: '法被よし、名札よし、無線よし。……うん、ばっちり。' },
-          { who: '先輩', text: '3日間よろしくね。まずは上の 3F で朝の連絡。シフト表もらえるから。' },
+          { who: '先輩', text: '3日間よろしくね。まずは上の 3F の本部で朝の連絡。シフト表もらえるから。' },
           '（行きたい場所をタップすると、そこまで歩きます）',
           '（人や物をタップすると、話しかけたり調べたりできます）',
         ],
@@ -145,7 +151,7 @@ export const STORY = {
         done: [
           { who: '総合インフォメーション', text: 'わ、助かる！ 朝いちで無線の電池が切れそうだったんだ。' },
           { who: '総合インフォメーション', text: '迷子や落とし物の連絡は、ここから無線で本部に流すからね。' },
-          { radio: true, text: '本部より総務。11:00 から Opening です。メインステージの様子、見てきてもらえますか。どうぞ。' },
+          { radio: true, text: '本部より総務。11:00 から Opening です。メインステージの客席誘導、お願いできますか。どうぞ。' },
           '（「総務了解」と返した）',
         ],
       },
@@ -153,11 +159,19 @@ export const STORY = {
         id: 'opening',
         clock: '10:50',
         start: { map: 'outdoor', x: 43, y: 52, dir: 'up' },
-        objective: 'メインステージのステージ担当に会おう',
-        goal: { talk: 'stage_staff' },
+        objective: 'メインステージの客席へ向かおう',
+        goal: {
+          game: 'seat', level: 1, at: { map: 'outdoor', x: 15, y: 43, label: '客席誘導' },
+          intro: [
+            { who: 'ステージ担当', text: 'お疲れさまです！ 開演前で、客席がばたばたしてて。' },
+            { who: 'ステージ担当', text: '来た人を、空いてる席に案内してもらえる？' },
+          ],
+        },
+        result: {
+          win: [{ who: 'ステージ担当', text: 'ばっちり！ 通路もすっきりしたね。' }],
+          lose: [{ who: 'ステージ担当', text: '残りの人は、うしろの立ち見に回ってもらったよ。大丈夫、大丈夫！' }],
+        },
         done: [
-          { who: 'ステージ担当', text: 'お疲れさまです！ 音響チェック、ばっちり終わってます。' },
-          { who: 'ステージ担当', text: '進行表どおり、押しなしでいけそう！' },
           '11:00。メインステージに音楽が流れはじめる。',
           { who: '司会', text: '第142回明大祭、開幕です！' },
           '拍手が広場いっぱいに広がった。',
@@ -167,7 +181,7 @@ export const STORY = {
       {
         id: 'find-maigo',
         clock: '11:55',
-        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
+        start: { map: 'outdoor', x: 15, y: 43, dir: 'left' },
         enter: [
           { radio: true, text: 'こちら本部、総務どうぞ。' },
           '（「総務です、どうぞ」と返す）',
@@ -183,15 +197,44 @@ export const STORY = {
           { who: '子ども', text: 'あの大きい建物の、3階……だったと思う。' },
           { radio: true, text: '総務より本部。迷子の子の保護者、第一校舎 3F にいるかもしれません。一緒に向かいます。どうぞ。' },
           { radio: true, text: '本部了解。気をつけて。どうぞ。' },
-          '第一校舎の 3F へ、いっしょに探しに行こう。',
+          '3F の廊下にいる人に、見かけなかったか聞いてみよう。',
+        ],
+      },
+      {
+        id: 'ask-clues',
+        clock: '12:10',
+        start: { map: 'outdoor', x: 43, y: 46, dir: 'up' },
+        follower: 'maigo',
+        objective: '第一校舎 3F で、保護者を見かけた人を探そう',
+        goal: {
+          collect: [
+            {
+              id: 'clue-north', label: '来場者', look: 'guest', map: 'ichi3', x: 14, y: 12, dir: 'down',
+              hint: '北の廊下にいる人に聞いてみよう',
+              take: [
+                { who: '来場者', text: '緑っぽい服の方？ さっき、子どもを探してるって言ってました。' },
+                { who: '来場者', text: '西側の教室のほうへ歩いていきましたよ。' },
+              ],
+            },
+            {
+              id: 'clue-south', label: '来場者', look: 'guest2', map: 'ichi3', x: 22, y: 33, dir: 'up',
+              hint: '南の廊下にいる人に聞いてみよう',
+              take: [
+                { who: '来場者', text: 'あ、その方なら見ました。手作りの雑貨のお店の前で、きょろきょろしてて。' },
+              ],
+            },
+          ],
+        },
+        done: [
+          '西側の、手作りの雑貨のお店の前。きっとそこだ。',
         ],
       },
       {
         id: 'find-parent',
-        clock: '12:10',
-        start: { map: 'outdoor', x: 43, y: 46, dir: 'up' },
+        clock: '12:25',
+        start: { map: 'ichi3', x: 21, y: 33, dir: 'up' },
         follower: 'maigo',
-        objective: '第一校舎 3F で保護者を探そう',
+        objective: '西側の教室の前で、保護者に声をかけよう',
         goal: { talk: 'parent' },
         done: [
           { who: '子ども', text: 'おかあさん！' },
@@ -202,27 +245,57 @@ export const STORY = {
         ],
       },
       {
-        id: 'fight-on-the-stage',
-        clock: '16:50',
+        id: 'lost-items',
+        clock: '14:00',
         start: { map: 'ichi3', x: 8, y: 24, dir: 'down' },
         enter: [
-          'そのあとも、落とし物の受け渡しに道案内、ごみ袋の交換……。気づけば空が夕方の色になってきた。',
-          { radio: true, text: '本部より全体。17:10 から Fight on the Stage です。手の空いている人は、メインステージの客席誘導お願いします。どうぞ。' },
+          'お昼の山を越えて、午後。',
+          { radio: true, text: '総合インフォメーションより総務。落とし物の問い合わせが 3 件、たまってます。どうぞ。' },
+          { radio: true, text: 'ハンカチはメディア棟 1F、ペンケースはラーニングスクエア 2F、帽子はフォトブースのあたりで落としたそうです。見つけたら、テントまでお願いします。どうぞ。' },
+          '（「総務了解、探してみます」と返した）',
         ],
-        objective: '夕方のメインステージへ向かおう',
-        goal: { talk: 'stage_staff' },
+        objective: '落とし物を探そう',
+        goal: {
+          collect: [
+            {
+              id: 'handkerchief', label: 'ハンカチ', map: 'media1', x: 34, y: 12,
+              hint: 'ソファのあたりで休んでいたらしい',
+              take: ['ソファの足もとに、花柄のハンカチが落ちていた。'],
+            },
+            {
+              id: 'pencase', label: 'ペンケース', map: 'ls2', x: 27, y: 7,
+              hint: '吹き抜けの手すりから下をのぞいていたらしい',
+              take: ['吹き抜けの手すりのそばに、ペンケースがぽつんと置いてあった。'],
+            },
+            {
+              id: 'cap', label: '帽子', map: 'outdoor', x: 38, y: 42,
+              hint: 'フォトブースで写真を撮ったあとに気づいたらしい',
+              take: ['フォトブースの横に、つばの広い帽子が落ちていた。'],
+            },
+          ],
+        },
+        done: ['これで 3 つ。総合インフォメーションに届けよう。'],
+      },
+      {
+        id: 'items-to-info',
+        clock: '14:40',
+        start: { map: 'outdoor', x: 38, y: 43, dir: 'down' },
+        objective: '総合インフォメーションに落とし物を届けよう',
+        goal: { talk: 'info' },
         done: [
-          { who: 'ステージ担当', text: 'ナイスタイミング！ 客席の誘導、手伝ってもらえる？' },
-          '17:10。Fight on the Stage が始まった。',
-          '客席の歓声が、1日目の締めくくりを大きく包む。',
-          { who: 'ステージ担当', text: '1日目、ちょっと巻きで終われそう。お疲れさまでした！' },
+          { who: '総合インフォメーション', text: '3 つとも見つかったの!? ありがとう！' },
+          '落とし物の台帳に、拾った場所と時間を書いていく。',
+          '……しばらくして、持ち主の方が次々とテントにやってきた。',
+          { who: '総合インフォメーション', text: 'みんな、ほっとした顔で帰っていったよ。' },
         ],
       },
       {
         id: 'day-end',
         clock: '18:00',
-        start: { map: 'outdoor', x: 9, y: 46, dir: 'left' },
+        start: { map: 'outdoor', x: 42, y: 50, dir: 'down' },
         enter: [
+          'そのあとも、道案内にごみ袋の交換……。気づけば空が夕方の色になっていた。',
+          '17:10 からの Fight on the Stage は、遠くの歓声を無線ごしに聞いた。',
           { radio: true, text: '本部より全体。1日目の一般公開、終了です。撤収作業に入ってください。お疲れさまでした。以上。' },
           '明日も、きっと走り回る一日になる。',
         ],

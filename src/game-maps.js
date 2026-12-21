@@ -273,7 +273,7 @@ const SHOKUDO1 = indoor({
 });
 
 const SHOKUDO2 = indoor({
-  id: 'shokudo2', name: '食堂 2F 本部', building: 'shokudo', floor: 2,
+  id: 'shokudo2', name: '食堂 2F 控室', building: 'shokudo', floor: 2,
   ascii: `
     ################
     #KKK.WWWW.....S#

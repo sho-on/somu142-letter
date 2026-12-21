@@ -7,6 +7,7 @@ import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
 import { createRenderer } from './game-render.js';
+import { createMinigames } from './game-minigames.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -16,7 +17,7 @@ const els = {
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
   end: $('end'), endDay: $('end-day'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
-  btnFree: $('btn-free'), freeBar: $('free-bar'), freeDay: $('free-day'), freeTime: $('free-time'), freeWarp: $('free-warp'), freeExit: $('free-exit'),
+  mg: $('mg'), btnFree: $('btn-free'), freeBar: $('free-bar'), freeDay: $('free-day'), freeTime: $('free-time'), freeWarp: $('free-warp'), freeExit: $('free-exit'),
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,7 +55,8 @@ function loadSave() {
 function writeSave(chapterId = game.chapter, step = game.step) {
   if (game.free) return; // 散策モードは保存しない
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: chapterId, step, cleared: game.cleared }));
+    const got = chapterId === game.chapter && step === game.step ? [...game.got] : [];
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, chapter: chapterId, step, got, cleared: game.cleared }));
   } catch { /* 同上 */ }
 }
 
@@ -81,6 +83,9 @@ const game = {
   player: null,
   follower: null,
   npcs: [], // 今のマップにいる人（ストーリーの人＋通りすがり）
+  got: new Set(), // 探し物のステップで、拾った物（聞いた人）の id
+  items: [], // 今のマップに落ちている、まだ拾っていない物
+  playing: false, // ミニゲーム中
   busy: false, // 会話・暗転・メニュー中は歩かない
   pending: null, // 歩き終わったら行う操作
   target: null, // 案内の矢印が指す先 { x, y }
@@ -148,6 +153,9 @@ function randomWalkable(map) {
   return null;
 }
 
+// 探し物の印のマス（通りすがりの人が上に立って隠さないように）
+const onItem = (x, y) => game.items.some((it) => Math.abs(it.x - x) + Math.abs(it.y - y) <= 1);
+
 function spawnNpcs() {
   const map = game.map;
   const list = [];
@@ -156,11 +164,19 @@ function spawnNpcs() {
     Object.assign(a, { id: n.id, name: n.name, story: n });
     list.push(a);
   }
+  // 探し物: 人に聞く手がかりは人として、落ちている物は光る印として出す
+  const here = game.free ? [] : collectItems().filter((it) => it.map === map.id);
+  for (const it of here.filter((i) => i.look)) {
+    const a = makeActor(LOOKS[it.look], it.x, it.y, DIR[it.dir] ?? 0);
+    Object.assign(a, { id: it.id, name: it.label, item: it });
+    list.push(a);
+  }
+  game.items = here.filter((it) => !it.look && !game.got.has(it.id));
   if (map.outdoor) {
     seed = 7 + game.step * 31;
     for (let i = 0; i < VISITOR_COUNT; i++) {
       const pos = randomWalkable(map);
-      if (!pos) continue;
+      if (!pos || onItem(pos[0], pos[1])) continue;
       const a = makeActor(VISITOR_LOOKS[i % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
       Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[i % AMBIENT_LINES.length], wanderAt: rand() * 3000 });
       list.push(a);
@@ -178,7 +194,7 @@ function spawnNpcs() {
     for (let i = 0; i < count; i++) {
       const pos = randomWalkable(map);
       const near = (x, y) => Math.abs(x - pos?.[0]) + Math.abs(y - pos?.[1]) <= 1;
-      if (!pos || list.some((a) => near(a.x, a.y)) || (game.player && near(game.player.x, game.player.y))) continue;
+      if (!pos || onItem(pos[0], pos[1]) || list.some((a) => near(a.x, a.y)) || (game.player && near(game.player.x, game.player.y))) continue;
       const a = makeActor(VISITOR_LOOKS[(i + map.floor) % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
       Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[(i + map.floor) % AMBIENT_LINES.length], wanderAt: rand() * 3000, home: pos });
       list.push(a);
@@ -244,6 +260,7 @@ const dialog = createDialog(
   { reduceMotion, onOpenChange: (open) => { game.busy = open; } },
 );
 const say = (lines) => dialog.say(lines);
+const minigames = createMinigames(els.mg, { reduceMotion });
 
 // ---------------------------------------------------------------- 階段
 function openFloors() {
@@ -299,23 +316,66 @@ function setClock(hhmm) {
   els.clock.textContent = `${d.label}　${d.date}　${hhmm}`;
 }
 
-async function startStep(index, { resume = false } = {}) {
+const collectItems = () => (game.free ? null : stepDef()?.goal?.collect) ?? [];
+
+function updateObjective() {
+  const s = stepDef();
+  const items = collectItems();
+  els.objective.textContent = (s.objective ?? '') + (items.length ? `（${game.got.size}/${items.length}）` : '');
+}
+
+async function startStep(index, { resume = false, got = [] } = {}) {
   game.step = index;
+  game.got = new Set(got);
   const s = stepDef();
   setClock(s.clock);
   const follow = s.follower ? NPCS.find((n) => n.id === s.follower) : null;
   game.follower = follow ? Object.assign(makeActor(LOOKS[follow.look], game.player?.x ?? 0, game.player?.y ?? 0), { id: follow.id, trail: [] }) : null;
   if (resume || !game.map) setMap(s.start.map, s.start.x, s.start.y, DIR[s.start.dir]);
   else { spawnNpcs(); if (game.follower) setMap(game.map.id, game.player.x, game.player.y); }
-  els.objective.textContent = s.objective ?? '';
+  updateObjective();
   updateGuide();
   writeSave();
   if (s.enter) await say(s.enter);
   if (s.goal?.end) await endChapter();
+  else if (s.goal?.game && !s.goal.at) await playGame();
 }
 
-async function completeGoal() {
+// ミニゲームを遊んで、結果に合わせたセリフのあと次のステップへ
+async function playGame() {
   const s = stepDef();
+  if (game.playing) return;
+  game.playing = true;
+  game.player.path = [];
+  game.pending = null;
+  updateGuide();
+  let r;
+  try {
+    if (s.goal.intro) await say(s.goal.intro);
+    game.busy = true;
+    r = await minigames.play(s.goal);
+  } finally {
+    game.busy = false;
+    game.playing = false;
+  }
+  await completeGoal(r);
+}
+
+// 拾う（人に聞く）。全部そろったら次のステップへ
+async function collect(it) {
+  if (game.got.has(it.id)) return;
+  game.got.add(it.id);
+  game.items = game.items.filter((i) => i.id !== it.id);
+  updateObjective();
+  writeSave();
+  await say(it.take ?? [`${it.label}を見つけた。`]);
+  updateGuide();
+  if (collectItems().every((i) => game.got.has(i.id))) await completeGoal();
+}
+
+async function completeGoal(result = null) {
+  const s = stepDef();
+  if (result && s.result) await say(result.win ? s.result.win : s.result.lose);
   if (s.done) await say(s.done);
   if (game.step + 1 < chapter().steps.length) await startStep(game.step + 1);
 }
@@ -346,10 +406,19 @@ function updateGuide() {
   game.routeText = '';
   if (game.free) els.route.textContent = '';
   if (!s || !game.map || !game.player) return;
-  const goalNpc = s.goal?.talk ? NPCS.find((n) => n.id === s.goal.talk) : null;
-  if (!goalNpc) { els.route.textContent = ''; return; }
   const p = game.player;
-  const route = planRoute(MAPS, { map: game.map.id, x: p.x, y: p.y }, goalNpc, { adjacent: true });
+  // 探し物: 同じ階にあるなら、矢印は出さずに手がかりだけ。別の場所なら、その建物と階までは案内する
+  const left = collectItems().filter((it) => !game.got.has(it.id));
+  const hereItem = left.find((it) => it.map === game.map.id);
+  if (hereItem) {
+    els.route.textContent = `ヒント：${hereItem.hint}`;
+    return;
+  }
+  const goal = s.goal?.talk ? NPCS.find((n) => n.id === s.goal.talk)
+    : left[0] ?? (s.goal?.at && !game.playing ? s.goal.at : null);
+  if (!goal) { els.route.textContent = ''; return; }
+  const goalNpc = s.goal?.talk ? goal : null;
+  const route = planRoute(MAPS, { map: game.map.id, x: p.x, y: p.y }, goal, { adjacent: !!(goalNpc || goal.look) });
   if (route && route.length > 1) {
     const ex = route[0].exit;
     const next = MAPS[ex.to.map];
@@ -357,8 +426,10 @@ function updateGuide() {
     if (ex.floor) game.routeText = `→ 階段で ${ex.floor}F へ`;
     else if (next.outdoor) game.routeText = '→ 外へ出よう';
     else game.routeText = `→ ${BUILDING_FLOORS[next.building]?.name ?? next.name}に入ろう`;
-  } else if (goalNpc.map === game.map.id) {
+  } else if (goalNpc && goalNpc.map === game.map.id) {
     game.target = { x: goalNpc.x, y: goalNpc.y, npc: true, id: goalNpc.id };
+  } else if (goal.map === game.map.id) {
+    game.target = { x: goal.x, y: goal.y, label: goal.label };
   }
   els.route.textContent = game.routeText;
 }
@@ -378,6 +449,11 @@ async function interactNpc(a) {
   a.dir = a.x < p.x ? DIR.right : a.x > p.x ? DIR.left : a.y < p.y ? DIR.down : DIR.up;
   p.dir = a.x < p.x ? DIR.left : a.x > p.x ? DIR.right : a.y < p.y ? DIR.up : DIR.down;
   const s = stepDef();
+  if (a.item) {
+    if (game.got.has(a.id)) await say(a.item.again ?? [{ who: a.item.label, text: 'さっきの話、役に立つといいんですけど。' }]);
+    else await collect(a.item);
+    return;
+  }
   if (a.story) {
     if (s.goal?.talk === a.id) { await completeGoal(); return; }
     await say(a.story.talk);
@@ -504,6 +580,7 @@ function interactFacing() {
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const confirm = e.key === 'Enter' || e.key === ' ';
+  if (minigames.isOpen()) return; // ミニゲームのボタンがキーを受ける
   if (!els.floors.hidden) {
     if (e.key === 'Escape') { e.preventDefault(); cancelFloors(); }
     return; // 階のボタンは Tab と Enter でそのまま選べる
@@ -528,6 +605,18 @@ function runPending() {
 // ---------------------------------------------------------------- 出入口・階段
 function onArrive() {
   const p = game.player;
+  const item = game.items.find((it) => it.x === p.x && it.y === p.y);
+  if (item) {
+    p.path = [];
+    game.pending = null;
+    collect(item);
+    return true;
+  }
+  const at = !game.free && stepDef()?.goal?.at;
+  if (at && at.map === game.map.id && Math.abs(at.x - p.x) + Math.abs(at.y - p.y) <= 1) {
+    playGame();
+    return true;
+  }
   const t = game.map.tiles[p.y][p.x];
   if (t === 'D' || t === 'E') {
     const link = game.map.links.find((l) => l.x === p.x && l.y === p.y);
@@ -627,7 +716,7 @@ function update(dt) {
     const [hx, hy] = a.home ?? [a.x, a.y];
     const r = a.home ? 3 : 6;
     const tx = hx + Math.round((rand() * 2 - 1) * r), ty = hy + Math.round((rand() * 2 - 1) * r);
-    if (!walkable(game.map, tx, ty) || (tx === p.x && ty === p.y)) continue;
+    if (!walkable(game.map, tx, ty) || (tx === p.x && ty === p.y) || onItem(tx, ty)) continue;
     const path = findPath(game.map, a.x, a.y, tx, ty, { maxNodes: WANDER_MAX_NODES });
     if (path && path.length <= WANDER_MAX_STEPS) a.path = path;
   }
@@ -677,7 +766,7 @@ function drawTitleBackground(now) {
 }
 
 // ---------------------------------------------------------------- タイトル
-function begin(chapterId, step, resume) {
+function begin(chapterId, step, resume, got = []) {
   game.free = false;
   els.freeBar.hidden = true;
   els.title.hidden = true;
@@ -688,7 +777,7 @@ function begin(chapterId, step, resume) {
   game.map = null;
   game.player = null;
   game.busy = false;
-  startStep(step, { resume });
+  startStep(step, { resume, got });
   showPlace(placeName(game.map));
 }
 
@@ -712,7 +801,7 @@ function refreshTitle() {
   }));
 }
 els.btnNext.addEventListener('click', () => { const id = els.btnNext.dataset.chapter; if (id) begin(id, 0, true); });
-els.btnContinue.addEventListener('click', () => { const s = loadSave(); if (s) begin(s.chapter, s.step, true); });
+els.btnContinue.addEventListener('click', () => { const s = loadSave(); if (s) begin(s.chapter, s.step, true, s.got); });
 els.btnDay.addEventListener('click', () => begin('day1', 0, true));
 function toTitle() {
   els.end.hidden = true;
@@ -744,7 +833,7 @@ function beginFree() {
   els.end.hidden = true;
   els.hud.hidden = false;
   els.freeBar.hidden = false;
-  Object.assign(game, { started: true, free: true, chapter: CHAPTERS[0], step: 0, follower: null, map: null, player: null, busy: false });
+  Object.assign(game, { started: true, free: true, chapter: CHAPTERS[0], step: 0, got: new Set(), follower: null, map: null, player: null, busy: false });
   setClock(FREE_TIMES[1]);
   els.objective.textContent = '散策モード（テスト用）';
   setMap(FREE_START.map, FREE_START.x, FREE_START.y, DIR.down);
@@ -821,6 +910,7 @@ if (DEBUG) {
       follower: game.follower ? [game.follower.x, game.follower.y] : null,
       audience: game.npcs.filter((a) => a.kind === 'audience').length,
       target: game.target,
+      got: [...game.got], items: game.items.map((it) => it.id), minigame: minigames.isOpen(), route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),
     // マス (x, y) の画面上の位置（CSS ピクセル）
@@ -832,11 +922,20 @@ if (DEBUG) {
     // 目的を満たしたことにして先へ進める（会話は自動で送る）
     async completeStep() {
       const s = stepDef();
-      if (s.goal?.talk) {
-        const npc = NPCS.find((n) => n.id === s.goal.talk);
-        if (game.map.id !== npc.map) setMap(npc.map, npc.x, npc.y + 1);
+      if (s.goal?.talk || s.goal?.collect || s.goal?.game) {
         let settled = false;
-        completeGoal().then(() => { settled = true; });
+        let run;
+        if (s.goal.talk) {
+          const npc = NPCS.find((n) => n.id === s.goal.talk);
+          if (game.map.id !== npc.map) setMap(npc.map, npc.x, npc.y + 1);
+          run = completeGoal();
+        } else if (s.goal.collect) {
+          for (const it of s.goal.collect) game.got.add(it.id);
+          run = completeGoal();
+        } else {
+          run = completeGoal({ win: true, score: 1, total: 1 }); // ミニゲームは遊ばずに勝ったことにする
+        }
+        run.then(() => { settled = true; });
         // 終わりのセリフと、次のステップのはじめのセリフを送りきるまで
         for (let i = 0; i < 1000 && !settled; i++) {
           if (dialog.isOpen()) { dialog.advance(); dialog.advance(); }
