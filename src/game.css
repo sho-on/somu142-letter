@@ -237,6 +237,7 @@ button { font: inherit; color: inherit; }
 .mg-radio {
   margin: 8px 0 10px; padding: 12px; border-radius: 12px; text-align: left; line-height: 1.8;
   background: #eef7f4; border: 2px solid var(--mint-deep); font-size: 1rem; letter-spacing: .02em;
+  word-break: normal; /* 長い 1 文が丸ごと次の行に送られないように */
 }
 .mg-radio::before { content: "📻 "; }
 .mg-radio.clear { background: #fff; border-color: var(--lilac); }

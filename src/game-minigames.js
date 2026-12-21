@@ -370,14 +370,19 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
 
   const GAMES = { seat, radio, rain };
 
+  // 途中でやめる（確認用の場面移動など）。遊んでいたミニゲームは null で解決する
+  let cancel = null;
+  function abort() { cancel?.(); }
+
   async function play(def) {
     const fn = GAMES[def.game];
     if (!fn) throw new Error(`ミニゲーム ${def.game} がありません`);
     open = true;
     root.hidden = false;
     try {
-      return await fn(def);
+      return await Promise.race([fn(def), new Promise((r) => { cancel = () => r(null); })]);
     } finally {
+      cancel = null;
       for (const c of cleanup) c();
       cleanup = [];
       root.hidden = true;
@@ -386,5 +391,5 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
     }
   }
 
-  return { play, isOpen: () => open };
+  return { play, abort, isOpen: () => open };
 }

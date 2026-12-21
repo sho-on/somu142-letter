@@ -355,10 +355,10 @@ async function playGame() {
     game.busy = true;
     r = await minigames.play(s.goal);
   } finally {
-    game.busy = false;
+    if (!dialog.isOpen()) game.busy = false;
     game.playing = false;
   }
-  await completeGoal(r);
+  if (r) await completeGoal(r); // 途中でやめたとき（確認用）は進めない
 }
 
 // 拾う（人に聞く）。全部そろったら次のステップへ
@@ -918,7 +918,7 @@ if (DEBUG) {
     teleport(map, x, y) { setMap(map, x, y); },
     // 屋内のマップの、階段の降り口（確認用）
     spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },
-    goto(step) { startStep(step, { resume: true }); },
+    goto(step) { minigames.abort(); startStep(step, { resume: true }); },
     // 目的を満たしたことにして先へ進める（会話は自動で送る）
     async completeStep() {
       const s = stepDef();
@@ -933,6 +933,7 @@ if (DEBUG) {
           for (const it of s.goal.collect) game.got.add(it.id);
           run = completeGoal();
         } else {
+          minigames.abort();
           run = completeGoal({ win: true, score: 1, total: 1 }); // ミニゲームは遊ばずに勝ったことにする
         }
         run.then(() => { settled = true; });
