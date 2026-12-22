@@ -54,17 +54,6 @@ button { font: inherit; color: inherit; }
   font-size: .86rem; font-weight: 700; color: #e6f7f2; text-shadow: none !important;
 }
 .route:empty { display: none; }
-/* 散策モード（テスト用）の操作 */
-.free-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; pointer-events: auto; }
-.free-bar[hidden] { display: none; }
-.free-bar button {
-  min-height: 34px; padding: 4px 12px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 700;
-  color: #fff; background: rgba(36, 31, 46, .92); border: 1px solid rgba(243, 182, 194, .7); cursor: pointer;
-}
-.free-bar button:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
-.floors:has(.warp) { width: min(380px, 94vw); }
-.floors-list.warp { grid-template-columns: 1fr 1fr; max-height: 58vh; overflow-y: auto; }
-.floors-list.warp .floor-btn { padding: 8px 4px; font-size: .84rem; }
 
 .place {
   position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%);

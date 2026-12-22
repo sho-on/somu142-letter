@@ -395,40 +395,6 @@ await page.evaluate(() => { document.getElementById('btn-title').click(); });
 await wait(200);
 await page.evaluate(() => window.__game.skipDialog());
 
-// ---- 散策モード（テスト用）: 日・時刻・場所を自由に変えられる。発見も保存も変わらない
-{
-  await page.goto(new URL('game.html?debug=1', url).href);
-  await wait(500);
-  const saved = await page.evaluate(() => localStorage.getItem('happi-days-save'));
-  await page.tap('#btn-free');
-  await wait(400);
-  s = await state();
-  check(s.started && s.free && s.map === 'outdoor' && !s.dialog, `散策モードは会話なしで始まる（${s.map}）`);
-  check(await page.isVisible('#free-bar'), '散策モードの操作が出る');
-  const t0 = s.clock;
-  await page.tap('#free-time');
-  await wait(150);
-  check((await state()).clock !== t0, `時刻を変えられる（${t0} → ${(await state()).clock}）`);
-  await page.tap('#free-day');
-  await wait(150);
-  check((await state()).day === 2, '日を変えられる');
-  await page.tap('#free-warp');
-  await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
-  await page.tap('.floor-btn[data-map="ls4"]');
-  await wait(600);
-  check((await state()).map === 'ls4', 'ワープで好きな階へ行ける');
-  await page.tap('#free-warp');
-  await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
-  await page.tap('#floors-cancel');
-  await wait(150);
-  s = await state();
-  check(s.map === 'ls4' && !s.busy && !s.floors, 'ワープの一覧は「やめる」で閉じられる');
-  check(s.found.length === 0 && await page.evaluate(() => localStorage.getItem('happi-days-save')) === saved, '散策モードでは発見も保存も変わらない');
-  await page.tap('#free-exit');
-  await wait(300);
-  check(await page.isVisible('#btn-day') && !(await page.isVisible('#hud')), '散策モードからタイトルへ戻れる');
-}
-
 // 横向きでは縦にするよう案内する
 await page.setViewportSize({ width: 844, height: 390 });
 await wait(200);

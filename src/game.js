@@ -26,7 +26,7 @@ const els = {
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
   end: $('end'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
-  mg: $('mg'), btnFree: $('btn-free'), freeBar: $('free-bar'), freeDay: $('free-day'), freeTime: $('free-time'), freeWarp: $('free-warp'), freeExit: $('free-exit'),
+  mg: $('mg'),
   btnNote: $('btn-note'), note: $('note'), noteTotal: $('note-total'), noteTabs: $('note-tabs'), noteList: $('note-list'), noteClose: $('note-close'),
   nameForm: $('name-form'), nameBox: $('name-box'), nameInput: $('name-input'), namePreview: $('name-preview'), nameWarn: $('name-warn'), nameCancel: $('name-cancel'),
 };
@@ -85,7 +85,7 @@ function loadSave() {
 }
 // at: null なら、次に始めるときはその日の朝から
 function writeSave({ day = game.day, minute = Math.floor(game.minute), at = game.map && game.player ? { map: game.map.id, x: game.player.x, y: game.player.y } : null } = {}) {
-  if (game.free || !game.name || game.dayOver) return; // 散策モード・1 日を終えたあとは保存しない
+  if (!game.name || game.dayOver) return; // 1 日を終えたあとは保存しない
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name,
@@ -102,8 +102,6 @@ window.visualViewport?.addEventListener('resize', renderer.resize);
 // ---------------------------------------------------------------- 状態
 const game = {
   started: false,
-  free: false, // 散策モード（テスト用）
-  warpOpen: false, // 散策モードのワープの一覧を開いている
   day: 1,
   minute: START_MIN, // ゲーム内の時刻（分）
   clock: DAY_START, // 描画用の時刻 'HH:MM'
@@ -189,12 +187,10 @@ const onSecret = (x, y) => secretsHere().some((s) => Math.abs(s.x - x) + Math.ab
 function spawnNpcs() {
   const map = game.map;
   const list = [];
-  if (!game.free) {
-    for (const n of NPCS.filter((nn) => nn.map === map.id)) {
-      const a = makeActor(LOOKS[n.look], n.x, n.y, DIR[n.dir] ?? 0);
-      Object.assign(a, { id: n.id, name: n.name, story: n });
-      list.push(a);
-    }
+  for (const n of NPCS.filter((nn) => nn.map === map.id)) {
+    const a = makeActor(LOOKS[n.look], n.x, n.y, DIR[n.dir] ?? 0);
+    Object.assign(a, { id: n.id, name: n.name, story: n });
+    list.push(a);
   }
   const day = game.day;
   if (map.outdoor) {
@@ -358,9 +354,7 @@ function openFloors() {
 function cancelFloors(e) {
   if (game.choice) { if (!(e?.type === 'click' && choiceGuarded())) game.choice(null); return; }
   els.floors.hidden = true;
-  els.floorsList.classList.remove('warp');
   game.busy = false;
-  if (game.warpOpen) { game.warpOpen = false; return; } // ワープの一覧を閉じただけ
   // 階段の上から一歩おりる
   const p = game.player;
   const s = game.stairFrom ?? game.map.stairs[0];
@@ -377,11 +371,6 @@ function setMinute(min) {
 }
 
 function updateHud() {
-  if (game.free) {
-    els.objective.textContent = '散策モード（テスト用）';
-    els.route.textContent = '';
-    return;
-  }
   els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}　${game.happi ? '法被' : '私服'}　コイン ${game.coins}`;
   els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
@@ -397,7 +386,7 @@ function showNotices(day) {
   return list.sort((x, y) => x.at - y.at);
 }
 function checkNotices() {
-  if (game.free || !game.started) return;
+  if (!game.started) return;
   for (const n of showNotices(game.day)) {
     if (n.at > game.minute || game.fired.has(n.id)) continue;
     game.fired.add(n.id);
@@ -407,9 +396,9 @@ function checkNotices() {
 }
 
 // ---------------------------------------------------------------- 発見
-// 見つけたら記録して、ひとこと知らせる（散策モードでは記録しない）
+// 見つけたら記録して、ひとこと知らせる
 function discover(d) {
-  if (!d || game.free || game.found.has(d.id)) return;
+  if (!d || game.found.has(d.id)) return;
   game.found.add(d.id);
   game.today.push(d);
   game.coins += COIN_PER_FIND;
@@ -421,7 +410,7 @@ function discover(d) {
 // 近くにある、まだ見つけていないひみつの場所を光らせる
 function updateSecrets() {
   const p = game.player;
-  if (game.free || !p) { game.items = []; return; }
+  if (!p) { game.items = []; return; }
   game.items = secretsHere().filter((s) => !game.found.has(`himitsu:${s.id}`) && secretOpen(s, game.day, game.minute)
     && Math.abs(s.x - p.x) + Math.abs(s.y - p.y) <= SECRET_GLOW);
 }
@@ -451,10 +440,10 @@ async function interactNpc(a) {
     await tryEvents({ kind: 'npc', npc: n.id });
     if (n.game && game.happi) await offerGame(n.game);
     else if (n.game) await say([{ who: n.name, text: '今は休憩中？ 遊ぶなら、法被を着てからね。' }]);
-    if (n.endsDay && !game.free) await offerEndDay();
+    if (n.endsDay) await offerEndDay();
     return;
   }
-  if (a.kind === 'visitor' && game.happi && !game.free && (!game.found.has('iin:michi') || rand() < DIRECTION_RATE)) {
+  if (a.kind === 'visitor' && game.happi && (!game.found.has('iin:michi') || rand() < DIRECTION_RATE)) {
     await askDirections();
     return;
   }
@@ -586,7 +575,6 @@ async function eatAt(o) {
 
 // 総合インフォメーションの公式グッズのガチャガチャ。私服のときだけ、コイン 1 枚で 1 回まわせる
 async function goodsGacha() {
-  if (game.free) return;
   if (game.happi) { await say([happiNote('ガチャガチャは回せない')]); return; }
   if (game.coins <= 0) {
     await say(['ガチャガチャは、グッズコイン 1 枚で 1 回。', '（今はコインが 0 枚。人に話しかけたり、ステージを見たりして新しい発見をすると、1 枚ずつもらえる）']);
@@ -648,7 +636,6 @@ function eventCtx(extra) {
   };
 }
 async function tryEvents(target, extra = {}) {
-  if (game.free) return false;
   const ev = eventsFor(eventCtx(extra), target)[0];
   if (!ev) return false;
   return runEvent(ev, extra);
@@ -817,7 +804,7 @@ function runPending() {
 function onArrive() {
   const p = game.player;
   updateSecrets();
-  const secret = !game.free && secretsHere().find((s) => s.x === p.x && s.y === p.y
+  const secret = secretsHere().find((s) => s.x === p.x && s.y === p.y
     && !game.found.has(`himitsu:${s.id}`) && secretOpen(s, game.day, game.minute));
   if (secret) {
     p.path = [];
@@ -895,7 +882,7 @@ function stepActor(a, dt, speed = STEP_MS) {
 
 // 時計を進める（会話やメニューの間は止まる。一般公開の終わりで止まる）
 function tickClock(dt) {
-  if (game.free || game.busy) return;
+  if (game.busy) return;
   if (game.minute >= CLOSE_MIN) return;
   const before = Math.floor(game.minute);
   const next = Math.min(CLOSE_MIN, game.minute + dt / MS_PER_MINUTE);
@@ -990,8 +977,7 @@ async function beginDay(day, { resume = null } = {}) {
   const today = (resume?.today ?? []).map((id) => CATALOG.find((d) => d.id === id)).filter(Boolean);
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
-  Object.assign(game, { free: false, dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
-  els.freeBar.hidden = true;
+  Object.assign(game, { dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
   els.title.hidden = true;
   els.nameForm.hidden = true;
   els.end.hidden = true;
@@ -1205,102 +1191,19 @@ els.btnContinue.addEventListener('click', () => {
 });
 els.btnDay.addEventListener('click', openNameForm);
 function toTitle() {
-  if (game.started && !game.free) writeSave();
+  if (game.started) writeSave();
   els.end.hidden = true;
   els.hud.hidden = true;
-  els.freeBar.hidden = true;
   els.floors.hidden = true;
   els.note.hidden = true;
   els.title.hidden = false;
   game.started = false;
-  game.free = false;
-  game.warpOpen = false;
   game.map = null;
   game.busy = false;
   refreshTitle();
 }
 els.btnTitle.addEventListener('click', toTitle);
 
-// ---------------------------------------------------------------- 散策モード（テスト用）
-// どの日・どの時刻でも、どの建物のどの階へでも行ける。発見は記録せず、保存もしない。
-const FREE_TIMES = ['10:00', '11:30', '13:00', '14:30', '15:30', '16:30', '17:00', '17:30', '18:00'];
-const FREE_START = { map: 'outdoor', x: 43, y: 53 };
-
-function freeLabel() {
-  els.freeDay.textContent = `${dayInfo().label}`;
-  els.freeTime.textContent = `時刻 ${game.clock}`;
-}
-
-function beginFree() {
-  els.title.hidden = true;
-  els.end.hidden = true;
-  els.hud.hidden = false;
-  els.freeBar.hidden = false;
-  Object.assign(game, { started: true, free: true, day: 1, follower: null, map: null, player: null, busy: false, happi: true, bag: new Set() });
-  setMinute(toMin(FREE_TIMES[1]));
-  setMap(FREE_START.map, FREE_START.x, FREE_START.y, DIR.down);
-  updateHud();
-  freeLabel();
-  showPlace(placeName(game.map));
-}
-
-// 日や時刻を変えたら、人（ステージ前の人だかりなど）と空の色を入れ直す
-function freeRefresh() {
-  setMinute(game.minute);
-  spawnNpcs();
-  freeLabel();
-}
-
-function openWarp() {
-  if (game.busy) return;
-  game.busy = true;
-  game.warpOpen = true;
-  game.player.path = [];
-  els.floorsTitle.textContent = 'どこへワープする？';
-  const places = [{ label: '屋外', ...FREE_START }];
-  for (const [building, info] of Object.entries(BUILDING_FLOORS)) {
-    for (const f of info.floors) {
-      const m = Object.values(MAPS).find((mm) => mm.building === building && mm.floor === f);
-      if (!m) continue;
-      const s = m.stairs[0].spawn;
-      places.push({ label: `${info.name} ${f}F`, map: m.id, x: s.x, y: s.y });
-    }
-  }
-  els.floorsList.classList.add('warp');
-  els.floorsList.replaceChildren(...places.map((pl) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'floor-btn';
-    b.dataset.map = pl.map;
-    b.textContent = pl.label;
-    if (pl.map === game.map.id) { b.classList.add('here'); b.disabled = true; }
-    b.addEventListener('click', () => {
-      els.floors.hidden = true;
-      els.floorsList.classList.remove('warp');
-      game.warpOpen = false;
-      game.busy = false;
-      fadeTo(() => setMap(pl.map, pl.x, pl.y, DIR.down));
-    });
-    return b;
-  }));
-  els.floors.hidden = false;
-  els.floorsList.querySelector('button:not(:disabled)')?.focus();
-}
-
-els.btnFree.addEventListener('click', beginFree);
-els.freeDay.addEventListener('click', () => {
-  if (game.busy) return;
-  game.day = (game.day % DAY_COUNT) + 1;
-  freeRefresh();
-});
-els.freeTime.addEventListener('click', () => {
-  if (game.busy) return;
-  const i = FREE_TIMES.indexOf(game.clock);
-  game.minute = toMin(FREE_TIMES[(i + 1) % FREE_TIMES.length]);
-  freeRefresh();
-});
-els.freeWarp.addEventListener('click', openWarp);
-els.freeExit.addEventListener('click', () => { if (!dialog.isOpen()) toTitle(); });
 refreshTitle();
 requestAnimationFrame(frame);
 
@@ -1379,7 +1282,7 @@ if (CHECK_PANEL) setupCheckPanel();
 if (DEBUG) {
   window.__game = {
     state: () => ({
-      started: game.started, free: game.free, day: game.day, clock: game.clock, minute: game.minute,
+      started: game.started, day: game.day, clock: game.clock, minute: game.minute,
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
