@@ -1,4 +1,4 @@
-// ミニゲーム（客席誘導・無線の聞き取り・グッズガチャ）
+// ミニゲーム（客席誘導・無線の聞き取り・ガチャガチャ）
 //
 // 画面の上に重ねて出す、短い遊び。タップで遊べて、キーボード（矢印キー・Enter）でも遊べる。
 // どれも「説明 → 遊ぶ → 結果」の順に進み、結果 { win, score, total } で解決する。
@@ -8,7 +8,7 @@
 //   { game: 'seat', level: 1〜3 }                       … 客席誘導
 //   { game: 'radio', rounds: [{ text, choices, answer }], noise?, title? } … 無線の聞き取り（answer は choices の番号）
 //     noise: false なら伏せ字なしの「3 つから選ぶ」クイズになる
-//   { game: 'gacha', coins, spin, drawIcon }                 … グッズガチャ（game-goods.js）
+//   { game: 'gacha', coins, spin, drawIcon }                 … 缶バッジのガチャガチャ（game-goods.js）
 
 export const MINIGAMES = ['seat', 'radio'];
 
@@ -322,13 +322,13 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
   }
 
   // ---------------------------------------------------------------- グッズガチャ
-  // def: { coins, spin() → { id, name, desc, rare, isNew, count, coins }, drawIcon(canvas, id) }
+  // def: { coins, spin() → { id, name, desc, secret, isNew, count, coins }, drawIcon(canvas, id) }
   // コインがあるかぎり、何回でも続けてまわせる。結果は { win: true, score: まわした回数 }
   function gacha(def) {
     return new Promise((resolve) => {
       let spins = 0;
       let coins = def.coins;
-      const f = frame({ title: 'グッズガチャ' });
+      const f = frame({ title: 'ガチャガチャ（缶バッジ）' });
       const machine = el('div', 'mg-gacha');
       machine.setAttribute('aria-hidden', 'true');
       machine.append(el('div', 'mg-gacha-dome'), el('div', 'mg-gacha-body'));
@@ -364,12 +364,12 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
           done.disabled = false;
           machine.classList.remove('turn');
           prize.replaceChildren();
-          prize.classList.toggle('rare', !!g.rare);
+          prize.classList.toggle('rare', !!g.secret);
           const cv = document.createElement('canvas');
           cv.width = 64; cv.height = 64;
           cv.className = 'mg-prize-icon';
           def.drawIcon(cv, g.id);
-          const tag = el('p', 'mg-prize-tag', g.isNew ? (g.rare ? 'NEW!　★レア' : 'NEW!') : `もう持ってる（${g.count} 個め）`);
+          const tag = el('p', 'mg-prize-tag', g.isNew ? (g.secret ? 'NEW!　★シークレット' : 'NEW!') : `もう持ってる（${g.count} 個め）`);
           if (!g.isNew) tag.classList.add('dup');
           prize.append(cv, tag, el('p', 'mg-prize-name', g.name), el('p', 'mg-prize-desc', g.desc));
           prize.hidden = false;

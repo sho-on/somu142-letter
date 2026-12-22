@@ -13,7 +13,7 @@ import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
-import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
+import { GOODS, GOODS_IDS, GACHA_GOODS, SHOP_GOODS, GOODS_BOOTH, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
 import { EVENTS, ITEMS, eventOpen, directionQuestion, isItem } from '../src/game-events.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
@@ -184,28 +184,27 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
   pass();
 }
 
-// ---- グッズガチャ
+// ---- 公式グッズ（ガチャガチャと販売ブース）
 {
-  check(GOODS.length === 12 && GOODS_IDS.size === 12, 'グッズは 12 種類で、id が重ならない');
-  check(GOODS.filter((g) => g.rare).length === 3, 'レアのグッズは 3 種類');
-  check(GOODS.every((g) => g.name && g.desc), 'グッズの名前と説明');
-  // アイコンが、どのグッズにも描ける（描く命令の数で確かめる）
+  check(GOODS.length === 15 && GOODS_IDS.size === 15, 'グッズは 15 種類で、id が重ならない');
+  check(GACHA_GOODS.length === 6 && GACHA_GOODS.filter((g) => g.secret).length === 1, 'ガチャガチャは缶バッジ 6 種類で、シークレットは 1 つ');
+  check(SHOP_GOODS.length === 9 && GOODS.every((g) => g.name && g.desc && (g.kind === 'gacha' || g.kind === 'shop')), 'グッズの名前・説明・売り方');
+  check(Object.values(MAPS.outdoor.objects).some((o) => o.type === 'tent' && o.label === GOODS_BOOTH), '屋外に公式グッズの販売ブースがある');
   for (const g of [...GOODS.map((x) => x.id), null]) {
     let n = 0;
     const ctx = { clearRect() {}, fillRect() { n++; }, beginPath() {}, arc() {}, fill() { n++; }, set fillStyle(v) {}, set imageSmoothingEnabled(v) {} };
     drawGoodsIcon(ctx, g, 32);
     check(n >= 3, `グッズ ${g} のアイコンが描けない`);
   }
-  // 出かたの割合: レアはふつうより出にくいが、出ないことはない
   let sd = 7;
   const r = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
   const seen = {};
   for (let k = 0; k < 6000; k++) { const id = drawGoods(r); seen[id] = (seen[id] ?? 0) + 1; }
-  const rare = GOODS.filter((g) => g.rare).map((g) => seen[g.id] ?? 0);
-  const common = GOODS.filter((g) => !g.rare).map((g) => seen[g.id] ?? 0);
-  check(Object.keys(seen).every((id) => GOODS_IDS.has(id)) && Object.keys(seen).length === 12, 'ガチャから、12 種類すべてが出る');
-  check(Math.max(...rare) < Math.min(...common), `レアはふつうより出にくい（レア ${rare} / ふつう ${common}）`);
-  check(goodsComplete(Object.fromEntries(GOODS.map((g) => [g.id, 1]))) && !goodsComplete({ sticker: 3 }), 'そろったかの判定');
+  const secret = GACHA_GOODS.filter((g) => g.secret).map((g) => seen[g.id] ?? 0);
+  const normal = GACHA_GOODS.filter((g) => !g.secret).map((g) => seen[g.id] ?? 0);
+  check(Object.keys(seen).length === 6 && Object.keys(seen).every((id) => GACHA_GOODS.some((g) => g.id === id)), 'ガチャガチャからは、缶バッジ 6 種類だけが出る');
+  check(Math.max(...secret) < Math.min(...normal), `シークレットはほかより出にくい（${secret} / ${normal}）`);
+  check(goodsComplete(Object.fromEntries(GOODS.map((g) => [g.id, 1]))) && !goodsComplete({ badge1: 3 }), 'そろったかの判定');
   pass();
 }
 
@@ -294,9 +293,9 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
     const r2 = normalizeSave({ ...good, happi: false, bag: ['pamphlet', 'pamphlet', 'zzz', 3, 'food:たこ焼き'] }, o2);
     check(r2?.happi === false && JSON.stringify(r2.bag) === '["pamphlet","food:たこ焼き"]', '法被と持ち物の保存が読めない');
     check(normalizeSave(good, o2)?.happi === true && normalizeSave(good, o2).bag.length === 0, '古い保存データは法被を着て、持ち物なしになる');
-    const o3 = { ...opt, goodsIds: new Set(['sticker', 'tote']) };
-    const r3 = normalizeSave({ ...good, coins: 4, goods: { sticker: 2, tote: 1, zzz: 1, badge: 0 } }, o3);
-    check(r3?.coins === 4 && JSON.stringify(r3.goods) === '{"sticker":2,"tote":1}', 'コインとグッズの保存が読めない');
+    const o3 = { ...opt, goodsIds: new Set(['badge1', 'pen']) };
+    const r3 = normalizeSave({ ...good, coins: 4, goods: { badge1: 2, pen: 1, zzz: 1, file1: 0 } }, o3);
+    check(r3?.coins === 4 && JSON.stringify(r3.goods) === '{"badge1":2,"pen":1}', 'コインとグッズの保存が読めない');
     const r4 = normalizeSave({ ...good, coins: -1 }, o3);
     check(r4?.coins === r4.found.length && Object.keys(r4.goods).length === 0, 'コインがない保存データは、発見の数だけコインを持つ');
   }

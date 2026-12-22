@@ -10,7 +10,7 @@ import {
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
-import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
+import { GOODS, GOODS_IDS, SHOP_GOODS, GOODS_BOOTH, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
 import { FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
@@ -510,15 +510,15 @@ async function interactObject(o) {
   }
   if (await tryEvents(target)) return;
   if (o.type === 'tent') {
+    if (o.label === GOODS_BOOTH) { await goodsBooth(o); return; }
     if (isFoodTent(o)) { await foodTent(o); return; }
     await say(o.msg ?? [`${o.label}のブース。`]);
     if (game.happi) await say([happiNote('企画には参加できない')]);
     return;
   }
   if (o.type === 'info') {
-    await say(['総合インフォメーションのテント。', 'パンフレットや地図のとなりに、グッズガチャの機械がある。']);
+    await say(['総合インフォメーションのテント。', 'パンフレットや、キャンパスの地図が並んでいる。', '公式グッズは、図書館の前のブースで売っているらしい。']);
     if (!game.bag.has('pamphlet')) { gain('pamphlet'); await say(['（持ち物に「パンフレット」が増えた。今日のステージの時間が書いてある）']); }
-    await goodsGacha();
     return;
   }
   if ((o.type === 'bench' || o.type === 'cafe') && holdingFood()) { await eatAt(o); return; }
@@ -582,36 +582,71 @@ async function eatAt(o) {
   if (!(await tryEvents({ kind: 'eat', type: o.type }, { food }))) await say([`${food}を食べた。おいしい。`]);
 }
 
-// グッズガチャ（総合インフォメーション）。私服のときだけ、コイン 1 枚で 1 回
-async function goodsGacha() {
+// 明大祭公式グッズの販売ブース（図書館前）。私服のときだけ、コイン 1 枚で 1 回まわす・1 つ買う
+async function goodsBooth(o) {
+  await say(o.msg);
   if (game.free) return;
-  if (game.happi) { await say([happiNote('グッズガチャは回せない')]); return; }
+  if (game.happi) { await say([happiNote('グッズは買えない')]); return; }
   if (game.coins <= 0) { await say(['（グッズコインがない。新しい発見をすると、1 枚もらえる）']); return; }
-  const v = await choose(`グッズガチャを回す？（コイン ${game.coins} 枚）`, [{ label: '回す', value: 'yes' }, { label: 'やめておく', value: 'no' }]);
-  if (v !== 'yes') return;
   const before = goodsComplete(game.goods);
+  const left = SHOP_GOODS.filter((g) => !game.goods[g.id]);
+  const v = await choose(`どうする？（グッズコイン ${game.coins} 枚）`, [
+    { label: 'ガチャガチャを回す', value: 'gacha', note: '缶バッジ 6 種類のどれか（シークレットあり）' },
+    { label: 'グッズを買う', value: 'shop', note: left.length ? `まだ持っていないもの ${left.length} 種類` : 'もうぜんぶ持っている' },
+    { label: 'やめておく', value: 'no' },
+  ]);
+  if (v === 'gacha') await spinGacha();
+  else if (v === 'shop') await buyGoods(left);
+  else return;
+  updateHud();
+  if (!before && goodsComplete(game.goods)) {
+    await say(['公式グッズが、ぜんぶそろった！', '机に並べると、3 日間の色がそろって見える。']);
+    discover(CATALOG.find((d) => d.id === GOODS_DISCOVERY.id));
+  }
+}
+
+function addGoods(id) {
+  const count = (game.goods[id] ?? 0) + 1;
+  game.goods = { ...game.goods, [id]: count };
+  game.coins--;
+  writeSave();
+  return count;
+}
+
+async function spinGacha() {
   game.busy = true;
+  let r = null;
   try {
-    await minigames.play({
+    r = await minigames.play({
       game: 'gacha', coins: game.coins,
       drawIcon: (cv, id) => drawGoodsIcon(cv.getContext('2d'), id, cv.width),
       spin: () => {
         const id = drawGoods(rand);
-        const count = (game.goods[id] ?? 0) + 1;
-        game.goods = { ...game.goods, [id]: count };
-        game.coins--;
-        writeSave();
+        const count = addGoods(id);
         return { ...goodsOf(id), isNew: count === 1, count, coins: game.coins };
       },
     });
   } finally {
     if (!dialog.isOpen()) game.busy = false;
   }
-  updateHud();
-  if (!before && goodsComplete(game.goods)) {
-    await say(['グッズが、ぜんぶそろった！', 'トートバッグに詰めると、ずっしり重い。']);
-    discover(CATALOG.find((d) => d.id === GOODS_DISCOVERY.id));
-  }
+  if (r?.score) await afterPurchase();
+}
+
+async function buyGoods(left) {
+  if (!left.length) { await say(['（売っているグッズは、もうぜんぶ持っている。ガチャガチャなら、まだ出ていない缶バッジがあるかも）']); return; }
+  const id = await choose('どれを買う？（コイン 1 枚）', left.map((g) => ({ label: g.name, value: g.id })));
+  if (!id) return;
+  addGoods(id);
+  showPlace(`${goodsOf(id).name}を買った`);
+  await say([`${goodsOf(id).name}を買った。`, `（${goodsOf(id).desc}）`]);
+  await afterPurchase();
+}
+
+// 買ったあとにアンケートに答えると、大抽選会の抽選券がもらえる（1 枚まで）
+async function afterPurchase() {
+  if (game.bag.has('ticket') || game.found.has('raijo:chusen')) return;
+  gain('ticket');
+  await say([{ who: '販売ブースの委員', text: 'よければアンケートにご協力ください！ 答えてくれた方には、抽選券をお渡ししています。' }, '（持ち物に「抽選券」が増えた。3日目の大抽選会で使える）']);
 }
 
 // できごとを起こす。起きたら true
@@ -1032,7 +1067,7 @@ function bagNodes() {
   const grid = el('ul', 'note-goods');
   for (const g of GOODS) {
     const n = game.goods[g.id] ?? 0;
-    const li = el('li', n && g.rare ? 'rare' : null);
+    const li = el('li', n && g.secret ? 'rare' : null);
     const cv = document.createElement('canvas');
     cv.width = 32; cv.height = 32;
     cv.setAttribute('aria-hidden', 'true');

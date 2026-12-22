@@ -18,7 +18,7 @@ import { BUILDING_FLOORS } from './game-maps.js';
 export const ITEMS = {
   pamphlet: { name: 'パンフレット', desc: '総合インフォメーションでもらった。今日のステージの時間が書いてある。' },
   photo: { name: 'フォトブースの写真', desc: '明大祭の飾りの前で撮ってもらった 1 枚。' },
-  ticket: { name: '抽選券', desc: '企画ガチャのカプセルに入っていた。3日目の大抽選会で使える。' },
+  ticket: { name: '抽選券', desc: '3日目の大抽選会で使える。' },
   prize: { name: '大抽選会の景品', desc: '小さな手ぬぐい。明大祭の色をしている。' },
   snack: { name: '差し入れのお菓子', desc: '控室の箱に入っていた。だれかと分けたい。' },
   portrait: { name: '似顔絵', desc: '似顔絵の企画で描いてもらった。ちょっと美化されている。' },
@@ -223,5 +223,7 @@ const NOT_KIKAKU = new Set(['空き教室', '講義室', 'お手洗い', '教員
 export const isKikakuRoom = (o) => o.type === 'room-door' && !!o.label && !o.toilet && !NOT_KIKAKU.has(o.label);
 // 屋外のテントのうち、食べ物でないもの
 const OUTDOOR_KIKAKU = new Set(['体験', 'フリマ', 'フォトブース', '大抽選会', 'キャンパスツアー', '企業ブース', '企画ガチャ', 'ものづくり']);
-export const isFoodTent = (o) => o.type === 'tent' && !!o.label && !OUTDOOR_KIKAKU.has(o.label);
+// 模擬店でも企画でもないテント（公式グッズの販売ブース）
+const OTHER_TENTS = new Set(['公式グッズ']);
+export const isFoodTent = (o) => o.type === 'tent' && !!o.label && !OUTDOOR_KIKAKU.has(o.label) && !OTHER_TENTS.has(o.label);
 export const isKikakuTent = (o) => o.type === 'tent' && OUTDOOR_KIKAKU.has(o.label);

@@ -272,33 +272,51 @@ await readDialog();
 s = await state();
 check(!s.bag.some((id) => id.startsWith('food:')) && s.found.includes('raijo:bench'), '買った物をベンチで食べると「ベンチでひと休み」になる');
 
-// 私服で総合インフォメーションへ: パンフレットをもらい、グッズガチャを回す
+// 私服で総合インフォメーションへ: パンフレットをもらう
 const coinsBefore = (await state()).coins;
 check(coinsBefore === (await state()).found.length, `発見 1 つごとにグッズコインが 1 枚（${coinsBefore} 枚）`);
-await page.evaluate(() => { window.__game.teleport('outdoor', 42, 49); document.activeElement?.blur(); });
-await page.keyboard.press('ArrowRight');
-await wait(200);
-await page.keyboard.press('Enter');
-await wait(150);
+async function examine(x, y, key) {
+  await page.evaluate(([px, py]) => { window.__game.teleport('outdoor', px, py); document.activeElement?.blur(); }, [x, y]);
+  await page.keyboard.press(key);
+  await wait(200);
+  await page.keyboard.press('Enter');
+  await wait(150);
+}
+await examine(42, 49, 'ArrowRight');
 await readDialog();
 check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
-await pick('yes');
+
+// 図書館前の公式グッズ販売ブース: ガチャガチャ（缶バッジ）
+await examine(49, 55, 'ArrowRight');
+await readDialog();
+await pick('gacha');
 await page.waitForSelector('#mg:not([hidden]) .mg-gacha', { timeout: 3000 });
 await page.tap('#mg .mg-gacha-btns .btn');
 await page.waitForSelector('#mg .mg-prize:not([hidden])', { timeout: 3000 });
 s = await state();
-check(s.coins === coinsBefore - 1 && Object.values(s.goods).reduce((a, b) => a + b, 0) === 1, `ガチャを回すとコインが 1 枚減り、グッズが 1 つ増える（${JSON.stringify(s.goods)}）`);
-check((await page.textContent('#mg .mg-prize-tag')).includes('NEW'), 'はじめて出たグッズには NEW と出る');
+check(s.coins === coinsBefore - 1 && Object.keys(s.goods).length === 1 && Object.keys(s.goods)[0].startsWith('badge'), `ガチャガチャを回すとコインが 1 枚減り、缶バッジが 1 つ出る（${JSON.stringify(s.goods)}）`);
+check((await page.textContent('#mg .mg-prize-tag')).includes('NEW'), 'はじめて出た缶バッジには NEW と出る');
 await shot('11-gacha');
 await page.tap('#mg .mg-replay');
 await wait(200);
-check(!(await state()).minigame && !(await state()).busy, 'ガチャを「おわる」で閉じると歩ける');
+await readDialog();
+s = await state();
+check(!s.minigame && s.bag.includes('ticket'), '買ったあとのアンケートで、大抽選会の抽選券がもらえる');
+// グッズを選んで買う
+await examine(49, 55, 'ArrowRight');
+await readDialog();
+await pick('shop');
+await pick('pen');
+await wait(150);
+await readDialog();
+s = await state();
+check(s.goods.pen === 1 && s.coins === coinsBefore - 2, 'ボールペンを選んで買える');
 await page.tap('#btn-note');
 await wait(150);
 await page.tap('.note-tab[data-cat="bag"]');
 await wait(100);
 const bagText = await page.textContent('#note-list');
-check(bagText.includes('グッズ　1/12') && bagText.includes('パンフレット　'), `持ち物に、グッズのコレクションと今日の時間表が出る`);
+check(bagText.includes('グッズ　2/15') && bagText.includes('ボールペン') && bagText.includes('パンフレット　'), '持ち物に、グッズのコレクションと今日の時間表が出る');
 await shot('12-goods');
 await page.tap('#note-close');
 await wait(100);
