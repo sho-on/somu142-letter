@@ -11,7 +11,6 @@
 //     ask?: '選ぶときの問い'（「はい」を選ぶと起こる）, lines: [セリフ], food?: (食べ物の名前) => 当てはまるか }
 //   lines の中の {food} は、買った（食べた）物の名前に置きかわる
 import { TIMETABLE, toMin } from './game-timetable.js';
-import { BUILDING_FLOORS } from './game-maps.js';
 
 // ---------------------------------------------------------------- 持ち物
 // 食べ物は「food:たこ焼き」の形で、ひとつだけ持てる
@@ -43,11 +42,6 @@ export const EVENTS = [
     id: 'iin:kaijo', cat: 'iin', title: '開場の瞬間', area: '屋外', hint: '法被で、開場のころの正門',
     happi: true, on: { kind: 'object', map: 'outdoor', type: 'gate' }, when: { until: '10:40' },
     lines: ['正門が開くと、待っていた人がいっせいに入ってきた。', '「おはようございます！」の声が、あちこちから重なる。', '今日の明大祭が、始まった。'],
-  },
-  {
-    id: 'iin:michi', cat: 'iin', title: '道案内', area: '屋外', hint: '法被で、来場者に話しかける',
-    happi: true, on: { kind: 'visitor' },
-    lines: [],
   },
   {
     id: 'iin:sode', cat: 'iin', title: 'ステージの袖から', area: '屋外', hint: '法被で、実行委員会の企画の時間にメインステージ',
@@ -196,27 +190,6 @@ export function eventsFor(ctx, target) {
 
 // 発見ノートに並べる形
 export const eventDiscovery = (ev) => ({ id: ev.id, cat: ev.cat, title: ev.title, area: ev.area, hint: ev.hint });
-
-// ---------------------------------------------------------------- 道案内の問題
-// 教室の企画の札から、「◯◯はどこ？」を作る。答えは建物と階
-export function directionQuestion(maps, rand = Math.random) {
-  const rooms = [];
-  for (const m of Object.values(maps)) {
-    if (!m.building || !BUILDING_FLOORS[m.building]) continue;
-    for (const o of m.objects) if (o.type === 'room-door' && isKikakuRoom(o)) rooms.push({ label: o.label, where: `${BUILDING_FLOORS[m.building].name} ${m.floor}F` });
-  }
-  // 同じ名前の企画がいくつかの階にあるものは、答えがひとつに決まらないので使わない
-  const count = new Map();
-  for (const r of rooms) count.set(r.label, (count.get(r.label) ?? 0) + 1);
-  const unique = rooms.filter((r) => count.get(r.label) === 1);
-  const q = unique[Math.floor(rand() * unique.length)];
-  const others = [...new Set(rooms.map((r) => r.where))].filter((w) => w !== q.where);
-  const wrong = [];
-  while (wrong.length < 2 && others.length) wrong.push(others.splice(Math.floor(rand() * others.length), 1)[0]);
-  const choices = [q.where, ...wrong];
-  for (let i = choices.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [choices[i], choices[j]] = [choices[j], choices[i]]; }
-  return { text: `すみません、「${q.label}」の企画って、どこでやってますか？`, label: q.label, choices, answer: choices.indexOf(q.where) };
-}
 
 // 教室の企画の札か（空き教室・お手洗いなどは企画でない）
 const NOT_KIKAKU = new Set(['空き教室', '講義室', 'お手洗い', '教員控室', '落とし物', '診療所', '休憩室', '救護', 'ラウンジ']);

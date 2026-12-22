@@ -151,15 +151,6 @@ const tentLines = (await readDialog()).join(' ');
 s = await state();
 check(tentLines.includes('法被のままでは') && tentLines.includes('ハンガー') && s.found.length === 1, `法被のままでは模擬店で買えず、着替えの場所を教えてくれる（発見 ${s.found.length} 件のまま）`);
 
-// 法被で来場者に話しかけると、道を聞かれる
-await page.evaluate(() => window.__game.directions());
-await readDialog();
-await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
-await pick(`${(await state()).answer}`);
-await wait(150);
-await readDialog();
-check((await state()).found.includes('iin:michi'), '道案内に正しく答えると、委員のできごとが発見ノートに残る');
-
 // 演目中のステージを調べる（時刻を Opening に合わせる）
 // 実行委員会の企画の少し前は、歩くのを止めずに画面の上で知らせる
 await page.evaluate(() => window.__game.setClock('10:55'));

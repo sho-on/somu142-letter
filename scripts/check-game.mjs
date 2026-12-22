@@ -14,7 +14,7 @@ import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
-import { EVENTS, ITEMS, eventOpen, directionQuestion, isItem } from '../src/game-events.js';
+import { EVENTS, ITEMS, eventOpen, isItem } from '../src/game-events.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
@@ -175,12 +175,6 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
   check(EVENTS.some((e) => e.happi === true) && EVENTS.some((e) => e.happi === false), '法被のときと私服のとき、どちらのできごともある');
   check(isItem('food:たこ焼き') && isItem('pamphlet') && !isItem('food:') && !isItem('zzz'), '持ち物の見分け方');
   check(objects.some((o) => o.map === 'shokudo2' && o.type === 'hanger'), '控室に着替えのハンガーがない');
-  for (let k = 0; k < 50; k++) {
-    let sd = k * 97 + 3;
-    const r = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
-    const q = directionQuestion(MAPS, r);
-    check(q.choices.length === 3 && new Set(q.choices).size === 3 && q.answer >= 0, `道案内の問題 ${q.text}`);
-  }
   pass();
 }
 

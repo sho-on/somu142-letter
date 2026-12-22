@@ -11,7 +11,7 @@ import {
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
 import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
-import { EVENTS, FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventOpen, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
+import { EVENTS, FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventOpen, eventsFor, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
@@ -443,10 +443,6 @@ async function interactNpc(a) {
     if (n.endsDay) await offerEndDay();
     return;
   }
-  if (a.kind === 'visitor' && game.happi && (!game.found.has('iin:michi') || rand() < DIRECTION_RATE)) {
-    await askDirections();
-    return;
-  }
   if (a.lines?.ask) {
     const v = a.lines.ask;
     await say([{ who: '来場者', text: `次の${VENUES[v]}って、何時から？` }, { who: '自分', text: nextShowText(v) }, { who: '来場者', text: 'ありがとうございます！' }]);
@@ -660,22 +656,6 @@ async function runEvent(ev, { food = '' } = {}) {
   discover(CATALOG.find((d) => d.id === ev.id));
   writeSave();
   return true;
-}
-
-// 法被で来場者に話しかけると、道を聞かれる（はじめての道案内のあとは、ときどき）
-const DIRECTION_RATE = 0.35;
-async function askDirections() {
-  const q = directionQuestion(MAPS, rand);
-  game.lastQuestion = q; // 確認用
-  await say([{ who: '来場者', text: q.text }]);
-  const v = await choose(`「${q.label}」はどこ？`, q.choices.map((c, i) => ({ label: c, value: String(i) })));
-  if (v === null) { await say([{ who: '来場者', text: 'あ、パンフレットで探してみますね。' }]); return; }
-  if (Number(v) !== q.answer) {
-    await say([{ who: '来場者', text: 'あれ、なかったみたい……。インフォで聞いてみます！' }, `（本当は ${q.choices[q.answer]} だった）`]);
-    return;
-  }
-  await say([{ who: '来場者', text: 'ありがとうございます！ 行ってみます！' }]);
-  discover(CATALOG.find((d) => d.id === 'iin:michi'));
 }
 
 // ---------------------------------------------------------------- タップ
@@ -1287,7 +1267,7 @@ if (DEBUG) {
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
-      happi: game.happi, bag: [...game.bag], answer: game.lastQuestion?.answer ?? null,
+      happi: game.happi, bag: [...game.bag],
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
@@ -1301,7 +1281,6 @@ if (DEBUG) {
     setClock(t) { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); checkNotices(); },
     endDay() { endDay(); },
     // 法被で来場者に道を聞かれる（確認用）
-    directions() { askDirections(); },
     abortMinigame: () => minigames.abort(),
     skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },
   };
