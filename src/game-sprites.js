@@ -673,14 +673,6 @@ function drawPerson(ctx, look, dir, frame) {
       P(look.happi && dir === 0 ? '#f4f1ea' : look.top, 7, by, 2, bodyH - 2);
       if (dir === 0) { P('#ffffff', 6, by, 1, bodyH - 1); P('#ffffff', 9, by, 1, bodyH - 1); }
       P(COLORS.purpleDark, bx, by + bodyH - 2, bw, 1); // 帯
-      if (dir === 3) {
-        // 背中の「142」（3×5 の数字）
-        const W = '#ffffff';
-        const y0 = by;
-        P(W, 4, y0, 1, 5); // 1
-        P(W, 6, y0, 1, 3); P(W, 8, y0, 1, 5); P(W, 7, y0 + 2, 1, 1); // 4
-        P(W, 10, y0, 3, 1); P(W, 12, y0 + 1, 1, 1); P(W, 10, y0 + 2, 3, 1); P(W, 10, y0 + 3, 1, 1); P(W, 10, y0 + 4, 3, 1); // 2
-      }
     }
     // 腕
     const a = frame === 0 ? 0 : 1;

@@ -399,16 +399,15 @@ const MEDIA6 = plan(media(6), (p) => {
 });
 
 // ---------------------------------------------------------------- 和泉ラーニングスクエア
-// 東西に長い建物。東の端にエレベーター（ev）と階段（e）とお手洗い。
-// 吹き抜けのまわりの階段は 1 階分ずつ別の場所にある（flight）。上の階へは up、下の階へは down の階段に乗る。
+// 東西に長い建物。東の端にエレベーター（ev）とお手洗い。
+// 階段は置かない。階の移動はエレベーターとエスカレーターだけ。
 // 1F は西に六角形の大教室 LS101（屋内ステージ）、東にセンターアゴラ。入口は北。
 const LS_W = 37, LS_H = 13, LS_TOP = 6;
 
 // お手洗いは東西に横長。扉は省くと南西の角。wc: null ならお手洗いを置かない（1F は別の場所にある）
-function lsEast(p, { wc = [31, 1, 5, 2], wcDoor, lift = [32, 7], stair = [34, 9] } = {}) {
+function lsEast(p, { wc = [31, 1, 5, 2], wcDoor, lift = [32, 7] } = {}) {
   if (wc) p.room(wc[0], wc[1], wc[2], wc[3], wcDoor ?? [wc[0], wc[1] + wc[3] - 1], 'お手洗い');
   p.lift('ev', lift[0], lift[1], [lift[0] - 1, lift[1]]);
-  p.stair('e', stair[0], stair[1], [stair[0] - 1, stair[1]]);
 }
 
 const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 'ls', floor: 1, w: LS_W, h: 16 }, (p) => {
@@ -424,8 +423,7 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
   p.room(18, 13, 5, 2, [18, 13], 'お手洗い');                // 南の壁ぎわに横長。LS101 の出入口をふさがない
   p.floor(26, 11, 3, 1, 'Y');
   p.esc('up', 25, 11, [24, 11]);
-  p.flight('up', 25, 6, [25, 7]);                             // センターアゴラから 2F へ
-  lsEast(p, { wc: null });                                     // エレベーターと東の階段は、上の階と同じ縦の位置
+  lsEast(p, { wc: null });                                     // エレベーターは、上の階と同じ縦の位置
   p.exit(30, 0, { map: 'outdoor', x: 16, y: 49 }); // 入口は北の東寄り
   p.exit(31, 0, { map: 'outdoor', x: 16, y: 49 });
   for (const [x, y] of [[21, 4], [22, 4], [26, 3], [27, 3]]) p.tile(x, y, 'b');
@@ -435,7 +433,7 @@ const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 
 
 // 2F: パンフレットの図（斜めの図を真上から見た形に直したもの）に合わせる。
 // 北に小教室 4 つ、南西に大教室 LS202 B（西・広い）と A、南のまん中に LS201。
-// まん中から東は 2F アゴラと吹き抜け（まん中は通れない）。各階をつなぐ階段（c）は吹き抜けの西側にある。廊下は 2 マス以上
+// まん中から東は 2F アゴラと吹き抜け（まん中は通れない）。廊下は 2 マス以上
 const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 'ls', floor: 2, w: LS_W, h: LS_H }, (p) => {
   p.floor(1, 1, 35, 11);
   for (const [x0, x1, no] of [[1, 4, 'LS203'], [5, 7, 'LS204'], [8, 11, 'LS205'], [12, 15, 'LS206']]) p.room(x0, 1, x1 - x0 + 1, 3, [Math.floor((x0 + x1) / 2), 3], { room: no });
@@ -447,8 +445,6 @@ const LS2 = plan({ id: 'ls2', name: 'ラーニングスクエア 2F', building: 
   p.room(19, 8, 5, 4, [21, 8], { room: 'LS201' });
   p.floor(26, 11, 3, 1, 'Y');
   p.esc('up', 25, 11, [24, 11]); p.esc('down', 29, 11, [30, 11]);
-  p.flight('up', 23, 4, [22, 4]);                                  // 吹き抜けの西側の階段で 3F へ
-  p.flight('down', 28, 6, [28, 7]);                                // 吹き抜けの中の階段で 1F へ
   lsEast(p);
   p.prop({ type: 'note', x: 16, y: 1, label: '2F アゴラ', msg: ['2F のアゴラ。下のセンターアゴラが見下ろせる。'] });
 });
@@ -468,8 +464,6 @@ const LS3 = plan({ id: 'ls3', name: 'ラーニングスクエア 3F', building: 
   p.floor(18, 9, 4, 3, 'O');
   p.floor(25, 11, 3, 1, 'Y');
   p.esc('up', 24, 11, [23, 11]); p.esc('down', 28, 11, [29, 11]);
-  p.flight('down', 16, 3, [15, 3]);                                // 吹き抜けの西側の階段で 2F へ
-  p.flight('up', 25, 5, [25, 6]);                                  // 吹き抜けの南の階段で 4F へ
   lsEast(p);
   p.prop({ type: 'note', x: 1, y: 4, label: 'ラーニングプラザ', msg: ['ラーニングプラザ。丸いテーブルで勉強や打ち合わせができる。'] });
   p.prop({ type: 'note', x: 36, y: 3, msg: ['この先の連絡通路は、今日は通れない。'] }); // 東の壁に貼った案内（廊下はふさがない）
@@ -488,8 +482,6 @@ const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 
   p.floor(24, 4, 8, 6, 'A');                                   // 4F アゴラ
   p.floor(26, 11, 3, 1, 'Y');                                  // 南の帯は 3F へ下るだけ
   p.esc('down', 29, 11, [30, 11]);
-  p.flight('down', 27, 7, [27, 8]);                           // アゴラの階段（3F へ・5F へが並ぶ）
-  p.flight('up', 28, 7, [28, 8]);
   lsEast(p, { wc: [32, 10, 4, 2], wcDoor: [32, 10] });         // 北は LS408 なので、南東の角に横長
   p.prop({ type: 'note', x: 24, y: 4, label: '4F アゴラ', msg: ['4F のアゴラ。'] });
 });
@@ -512,8 +504,6 @@ function lsUpper(p, floor, north) {
   p.room(10, 6, 7, 6, [13, 6], { room: `LS${floor}01`, empty: '講義室' });
   lsNorthEscalator(p, floor);                                      // 4F の真上
   p.floor(26, 6, 4, 3, 'O');
-  p.flight('down', 26, 7, [25, 7]);                                // 吹き抜けの西側の階段で下の階へ
-  if (floor < LS_TOP) p.flight('up', 29, 7, [30, 7]);              // 吹き抜けの東側の階段で上の階へ
   lsEast(p, { wc: [31, 2, 5, 2] });
 }
 

@@ -168,11 +168,16 @@ await page.waitForSelector('#mg:not([hidden])', { timeout: 3000 });
 await page.tap('#mg .btn');
 await wait(200);
 await shot('06-seat');
-for (let i = 0; i < 40; i++) {
-  const left = await page.$$('#mg .mg-seat:not(.taken):not(.mine)');
-  if (!left.length || !(await page.isVisible('#mg .mg-seats'))) break;
-  await left[0].tap();
-  await wait(80);
+// 空いている席を順に押す（座れない組のときは揺れて時間が減る。時間切れでも結果の画面まで進む）
+for (let i = 0; i < 60; i++) {
+  const more = await page.evaluate((k) => {
+    const left = [...document.querySelectorAll('#mg .mg-seats .mg-seat:not(.taken):not(.mine)')];
+    if (!left.length) return false;
+    left[k % left.length].click();
+    return true;
+  }, i);
+  if (!more) break;
+  await wait(120);
 }
 await page.waitForSelector('#mg .mg-result', { timeout: 45000 });
 await page.tap('#mg .btn');

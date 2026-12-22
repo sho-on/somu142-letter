@@ -12,14 +12,18 @@
 export const MINIGAMES = ['seat', 'radio'];
 
 // ---------------------------------------------------------------- 決めごと
-// 客席誘導: 段ごとの、来る人の数・2 人組の割合・おとりの空席の数・制限時間（秒）
+// 客席誘導: 段ごとの、来る組の数・組の人数の割合（1 人・2 人・3 人）・答えのほかに空いている席の数・制限時間（秒）
+// 余りの席が少ないので、組を雑に座らせると、あとの組がとなり同士で座れなくなる
 const SEAT_COLS = 6;
 const SEAT_ROWS = 5;
 const SEAT_LEVELS = {
-  1: { visitors: 6, pairRate: 0, decoys: 6, seconds: 30 },
-  2: { visitors: 8, pairRate: 0.35, decoys: 4, seconds: 35 },
-  3: { visitors: 10, pairRate: 0.5, decoys: 2, seconds: 40 },
+  1: { groups: 8, sizes: [0.4, 0.45, 0.15], spare: 2, seconds: 25 },
+  2: { groups: 9, sizes: [0.25, 0.45, 0.3], spare: 1, seconds: 25 },
+  3: { groups: 10, sizes: [0.15, 0.45, 0.4], spare: 0, seconds: 25 },
 };
+// うまっている席を押したときに減る時間（ミリ秒）
+const SEAT_MISS_MS = 2000;
+const SEAT_MAX_GROUP = 3;
 // 無線: はじめに伏せる文字の割合と、聞き直せる回数
 const RADIO_MASK = 0.55;
 const RADIO_REPLAYS = 2;
@@ -41,13 +45,13 @@ export function makeSeatPlan(level, rand = Math.random) {
   const cells = SEAT_COLS * SEAT_ROWS;
   const free = new Array(cells).fill(true);
   const groups = [];
-  for (let i = 0; i < cfg.visitors; i++) {
-    const pair = rand() < cfg.pairRate;
+  for (let i = 0; i < cfg.groups; i++) {
+    let r = rand(), size = 1;
+    while (size < SEAT_MAX_GROUP && r >= cfg.sizes[size - 1]) { r -= cfg.sizes[size - 1]; size++; }
     const options = [];
     for (let c = 0; c < cells; c++) {
-      if (!free[c]) continue;
-      if (!pair) options.push([c]);
-      else if (c % SEAT_COLS < SEAT_COLS - 1 && free[c + 1]) options.push([c, c + 1]);
+      const seats = Array.from({ length: size }, (_, k) => c + k);
+      if (c % SEAT_COLS + size <= SEAT_COLS && seats.every((s) => free[s])) options.push(seats);
     }
     const pick = options.length ? options[Math.floor(rand() * options.length)] : null;
     if (!pick) continue;
@@ -55,20 +59,25 @@ export function makeSeatPlan(level, rand = Math.random) {
     groups.push(pick.length);
   }
   const rest = shuffle([...free.keys()].filter((c) => free[c]), rand);
-  const decoys = new Set(rest.slice(0, cfg.decoys));
+  const decoys = new Set(rest.slice(0, cfg.spare));
   // 答えの席とおとりの席は空き、それ以外はもう人が座っている
   const taken = free.map((f, c) => f && !decoys.has(c));
   return { cols: SEAT_COLS, rows: SEAT_ROWS, taken, groups: shuffle(groups, rand), seconds: cfg.seconds };
 }
 
-// 2 人組を座らせる席（押した席と、その右か左のとなり）。座れなければ null
-export function pairSeats(taken, cols, c) {
+// size 人の組を座らせる席（押した席をふくむ、同じ列の となり合った席）。押した席から右へ並ぶ形を先に選ぶ。座れなければ null
+export function groupSeats(taken, cols, c, size) {
   if (taken[c]) return null;
   const col = c % cols;
-  if (col < cols - 1 && !taken[c + 1]) return [c, c + 1];
-  if (col > 0 && !taken[c - 1]) return [c - 1, c];
+  for (let shift = 0; shift < size; shift++) {
+    const start = col - shift;
+    if (start < 0 || start + size > cols) continue;
+    const seats = Array.from({ length: size }, (_, k) => c - shift + k);
+    if (seats.every((s) => !taken[s])) return seats;
+  }
   return null;
 }
+const groupName = (size) => (size === 1 ? '1 人' : `${size} 人組`);
 
 // 無線の文を伏せ字にする。句読点と空白は伏せない
 const KEEP = /[\s、。！？「」（）・…〜ー]/;
@@ -170,8 +179,8 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
     const plan = makeSeatPlan(level);
     const rules = [
       '来た人を、空いている席に案内しよう。',
-      plan.groups.includes(2) ? '2 人組は、となり同士の席に。' : '空いている席をタップすると案内できる。',
-      `${plan.seconds} 秒のうちに、${plan.groups.length} 組ぜんぶ座れたらクリア。`,
+      '2 人組・3 人組は、同じ列のとなり同士に。空席はほとんど余らない。',
+      `${plan.seconds} 秒で ${plan.groups.length} 組ぜんぶ案内できたらクリア。まちがえると −2 秒。`,
     ];
     await intro(title, rules);
     const taken = plan.taken.slice();
@@ -191,6 +200,7 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
       return b;
     });
     let timeLeft = plan.seconds * 1000;
+    let penalty = 0; // まちがえて減った時間
     const label = (c) => `${Math.floor(c / plan.cols) + 1}列目 ${(c % plan.cols) + 1}番 ${taken[c] ? 'うまっている' : '空き'}`;
     function paint() {
       seats.forEach((b, c) => {
@@ -199,7 +209,8 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
         b.setAttribute('aria-label', label(c));
       });
       f.status.textContent = `案内 ${seated}/${total}　のこり ${Math.ceil(timeLeft / 1000)} 秒`;
-      next.textContent = queue.length ? `つぎ: ${queue[0] === 2 ? '2 人組（となり同士の席へ）' : '1 人'}${queue.length > 1 ? `　あと ${queue.length - 1} 組` : ''}` : '';
+      const after = queue.slice(1, 3).map(groupName).join('・');
+      next.textContent = queue.length ? `つぎ: ${groupName(queue[0])}${queue[0] > 1 ? '（となり同士の席へ）' : ''}${after ? `　そのあと ${after}` : ''}` : '';
     }
     let finish;
     const done = new Promise((r) => { finish = r; });
@@ -212,19 +223,27 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
     function tap(c) {
       if (!queue.length) return;
       const size = queue[0];
-      const use = size === 2 ? pairSeats(taken, plan.cols, c) : (taken[c] ? null : [c]);
-      if (!use) { shake(seats[c], taken[c] ? 'その席はうまっています' : 'となりの席が空いていません'); return; }
+      const use = groupSeats(taken, plan.cols, c, size);
+      if (!use) {
+        penalty += SEAT_MISS_MS;
+        shake(seats[c], taken[c] ? 'その席はうまっています（−2 秒）' : `となりに ${size} 席並んで空いていません（−2 秒）`);
+        return;
+      }
       for (const s of use) { taken[s] = true; mine.add(s); }
       queue.shift();
       seated += 1;
-      f.say(`${size === 2 ? '2 人組' : '1 人'}を案内しました。${seated}/${total}`);
+      f.say(`${groupName(size)}を案内しました。${seated}/${total}`);
       paint();
       if (!queue.length) finish();
     }
     gridKeys(grid, plan.cols);
     paint();
     seats.find((b, c) => !taken[c])?.focus();
-    const stop = timer(timeLeft, (left) => { timeLeft = left; paint(); }, finish);
+    const stop = timer(timeLeft, (left) => {
+      timeLeft = Math.max(0, left - penalty);
+      paint();
+      if (!timeLeft) finish();
+    }, finish);
     await done;
     stop();
     const win = seated === total;

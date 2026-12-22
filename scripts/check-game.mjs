@@ -16,7 +16,7 @@ import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-wor
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
-import { MINIGAMES, makeSeatPlan, pairSeats } from '../src/game-minigames.js';
+import { MINIGAMES, makeSeatPlan, groupSeats } from '../src/game-minigames.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { ok = false; console.log(`✗ ${msg}`); } return cond; };
@@ -156,12 +156,14 @@ for (const level of [1, 2, 3]) {
     const free = plan.taken.filter((t) => !t).length;
     const need = plan.groups.reduce((a, g) => a + g, 0);
     check(plan.groups.length > 0 && free >= need, `客席誘導 ${level} の並びで席が足りない`);
-    // 2 人組ぜんぶを、左から順に詰めて座らせられるか（答えは必ずあるので、貪欲でなく探して確かめる）
+    // 組ぜんぶを、同じ列のとなり同士で座らせられるか（答えは必ずあるので、貪欲でなく探して確かめる）
     const taken = plan.taken.slice();
     const solve = (gi) => {
       if (gi === plan.groups.length) return true;
       for (let c = 0; c < taken.length; c++) {
-        const use = plan.groups[gi] === 2 ? (c % plan.cols < plan.cols - 1 && !taken[c] && !taken[c + 1] ? [c, c + 1] : null) : (taken[c] ? null : [c]);
+        const size = plan.groups[gi];
+        const use = c % plan.cols + size <= plan.cols && Array.from({ length: size }, (_, k) => c + k).every((u) => !taken[u])
+          ? Array.from({ length: size }, (_, k) => c + k) : null;
         if (!use) continue;
         for (const u of use) taken[u] = true;
         if (solve(gi + 1)) { for (const u of use) taken[u] = false; return true; }
@@ -175,7 +177,24 @@ for (const level of [1, 2, 3]) {
   }
   pass();
 }
-check(JSON.stringify(pairSeats([false, false, true], 3, 0)) === '[0,1]' && pairSeats([false, true, false], 3, 0) === null, '2 人組の席の選び方がおかしい');
+check(JSON.stringify(groupSeats([false, false, true], 3, 0, 2)) === '[0,1]' && groupSeats([false, true, false], 3, 0, 2) === null, '2 人組の席の選び方がおかしい');
+check(JSON.stringify(groupSeats([false, false, false, true], 4, 2, 3)) === '[0,1,2]' && groupSeats([false, false, true, false], 4, 1, 3) === null, '3 人組の席の選び方がおかしい');
+check(groupSeats([true, false, false, false], 2, 1, 2) === null, '組が列をまたいで座ってしまう');
+// 段が上がるほど、余りの席が少なく、大きい組が多い（むずかしくなる）
+{
+  const stats = [1, 2, 3].map((level) => {
+    let spare = 0, big = 0;
+    for (let k = 0; k < 100; k++) {
+      let sd = k * 31 + level;
+      const r = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+      const pl = makeSeatPlan(level, r);
+      spare += pl.taken.filter((t) => !t).length - pl.groups.reduce((a, g) => a + g, 0);
+      big += pl.groups.filter((g) => g === 3).length;
+    }
+    return { spare, big };
+  });
+  check(stats[0].spare >= stats[1].spare && stats[1].spare >= stats[2].spare && stats[0].big < stats[2].big, `客席誘導の段のむずかしさの並び ${JSON.stringify(stats)}`);
+}
 pass();
 
 // ---- 屋外で立っている実行委員の場所
