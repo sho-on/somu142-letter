@@ -1,6 +1,7 @@
 // 保存データの形（ブラウザと Node の両方から使う。DOM に触れない）
-//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id], coins, goods: { [グッズの id]: 個数 } }
+//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id], coins, goods: { [グッズの id]: 個数 }, log: { [日]: アルバム用の記録（game-album.js） } }
 import { cleanName } from './game-world.js';
+import { normalizeLog } from './game-album.js';
 
 export const SAVE_V = 2;
 
@@ -30,5 +31,6 @@ export function normalizeSave(raw, { days, ids, canStand, isItem = () => false, 
   if (raw.goods && typeof raw.goods === 'object' && !Array.isArray(raw.goods)) {
     for (const [id, n] of Object.entries(raw.goods)) if (goodsIds.has(id) && Number.isInteger(n) && n > 0) goods[id] = n;
   }
-  return { v: SAVE_V, day, minute, at, found, today, cleared, name, happi, bag, coins, goods };
+  const log = normalizeLog(raw.log, { days, found: new Set(found) });
+  return { v: SAVE_V, day, minute, at, found, today, cleared, name, happi, bag, coins, goods, log };
 }

@@ -17,6 +17,7 @@ import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
 import { createRenderer } from './game-render.js';
 import { createMinigames } from './game-minigames.js';
+import { buildAlbum, emptyDayLog, outfitStyle } from './game-album.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -24,7 +25,7 @@ const els = {
   dialog: $('dialog'), who: $('who'), line: $('line'),
   floors: $('floors'), floorsTitle: $('floors-title'), floorsList: $('floors-list'), floorsCancel: $('floors-cancel'),
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
-  end: $('end'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
+  end: $('end'), endAlbum: $('end-album'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
   mg: $('mg'),
   btnNote: $('btn-note'), note: $('note'), noteTotal: $('note-total'), noteTabs: $('note-tabs'), noteList: $('note-list'), noteClose: $('note-close'),
@@ -89,7 +90,7 @@ function writeSave({ day = game.day, minute = Math.floor(game.minute), at = game
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name,
-      happi: game.happi, bag: [...game.bag], coins: game.coins, goods: game.goods,
+      happi: game.happi, bag: [...game.bag], coins: game.coins, goods: game.goods, log: game.log,
     }));
   } catch { /* 同上 */ }
 }
@@ -113,6 +114,7 @@ const game = {
   coins: 0, // グッズコイン（発見 1 つで 1 枚）
   goods: {}, // 集めたグッズ { id: 個数 }
   today: [], // その日に見つけた発見
+  log: {}, // 日ごとの記録（3日間のアルバムに使う）
   cleared: {}, // 終えた日
   fired: new Set(), // その日に出したステージの知らせ
   map: null,
@@ -130,6 +132,10 @@ const game = {
 };
 
 const dayInfo = () => DAYS.find((d) => d.day === game.day);
+// その日の記録（アルバム用）
+const dayLog = () => (game.log[game.day] ??= emptyDayLog());
+// アルバムの「よくいた場所」に使う名前（屋外は数えない）
+const logPlace = (map) => (map.outdoor ? null : BUILDING_FLOORS[map.building]?.name ?? map.name);
 const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
 
 // セリフの {name} を、遊ぶ人の名前に置きかえる
@@ -371,7 +377,7 @@ function setMinute(min) {
 }
 
 function updateHud() {
-  els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}　${game.happi ? '法被' : '私服'}　コイン ${game.coins}`;
+  els.objective.textContent = `${game.happi ? '法被' : '私服'}　コイン ${game.coins}`;
   els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
 
@@ -401,6 +407,7 @@ function discover(d) {
   if (!d || game.found.has(d.id)) return;
   game.found.add(d.id);
   game.today.push(d);
+  dayLog().found.push(d.id);
   game.coins += COIN_PER_FIND;
   showPlace(`発見！ ${d.title}\nグッズコイン +${COIN_PER_FIND}`);
   updateHud();
@@ -488,6 +495,7 @@ async function interactObject(o) {
     const { now, next } = stageStatus(game.day, o.id, game.minute);
     const lines = [`${o.name}。`];
     if (now) lines.push(`今は「${now.title}」の時間（${now.start}〜${now.end}）。`, '客席のうしろから、しばらく見ていた。');
+    if (now?.title === 'Ending') { lines.push('スクリーンに、3日間の写真が次々と映る。'); dayLog().ending = true; }
     else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
     else lines.push('今日のステージはおしまい。');
     await say(lines);
@@ -866,6 +874,11 @@ function tickClock(dt) {
   if (game.minute >= CLOSE_MIN) return;
   const before = Math.floor(game.minute);
   const next = Math.min(CLOSE_MIN, game.minute + dt / MS_PER_MINUTE);
+  // アルバム用に、どの姿で・どこにいたかを数える
+  const l = dayLog(), dm = next - game.minute;
+  if (game.happi) l.happi += dm; else l.plain += dm;
+  const place = game.map && logPlace(game.map);
+  if (place) l.places[place] = (l.places[place] ?? 0) + dm;
   game.minute = next;
   if (Math.floor(next) === before) return;
   setMinute(next);
@@ -958,6 +971,7 @@ async function beginDay(day, { resume = null } = {}) {
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
   Object.assign(game, { dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
+  if (!resume) game.log[day] = emptyDayLog(); // 朝から始めるときは、その日の記録をつけ直す
   els.title.hidden = true;
   els.nameForm.hidden = true;
   els.end.hidden = true;
@@ -977,7 +991,8 @@ async function beginDay(day, { resume = null } = {}) {
 async function endDay() {
   const day = game.day;
   const text = DAY_TEXT[day];
-  await say(text.endLines);
+  const style = outfitStyleOfAll();
+  await say(typeof text.endLines === 'function' ? text.endLines(style) : text.endLines);
   game.cleared[day] = true;
   // 食べずに持っていた物は、帰り道に食べた
   for (const id of [...game.bag]) if (isFood(id)) game.bag.delete(id);
@@ -991,15 +1006,42 @@ async function endDay() {
   els.endFound.textContent = game.today.length
     ? `今日の発見 ${game.today.length} 件（${titles}${game.today.length > 5 ? ' など' : ''}）`
     : '今日は、のんびり歩いた一日。';
+  // 最後の日は、3日間のアルバム
+  els.endAlbum.replaceChildren();
+  els.endAlbum.hidden = !!next;
+  els.endFound.hidden = !next;
+  if (!next) showAlbum();
   els.endAruaru.textContent = text.aruaru;
-  els.endNote.textContent = text.endNote ?? `発見ノートは ${game.found.size} / ${CATALOG.length}。つぎは${next}日目。`;
+  els.endNote.textContent = text.endNote ?? `つぎは${next}日目。`;
   els.btnNext.hidden = !next;
   if (next) els.btnNext.textContent = `${next}日目へ`;
   els.btnNext.dataset.day = next ? String(next) : '';
   els.hud.hidden = true;
   els.end.hidden = false;
   game.busy = true;
-  els.end.querySelector('button:not([hidden])').focus();
+  els.end.querySelector('button:not([hidden])').focus({ preventScroll: true });
+  els.end.scrollTop = 0; // アルバムは上から読めるように
+}
+
+// 3日間、法被と私服のどちらで長くいたか
+function outfitStyleOfAll() {
+  return outfitStyle(DAYS.map((d) => game.log[d.day]));
+}
+
+// 3日間のアルバムを、終わりの画面に並べる
+function showAlbum() {
+  const byId = new Map(CATALOG.map((d) => [d.id, d.title]));
+  const album = buildAlbum({ log: game.log, days: DAYS, bag: game.bag, titleOf: (id) => byId.get(id), itemName });
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const list = el('ol', 'album-pages');
+  for (const p of album.pages) {
+    const li = el('li', p.walked ? 'album-page' : 'album-page album-empty');
+    li.append(el('p', 'album-day', `${p.label}　${p.date}`));
+    for (const t of p.lines) li.append(el('p', 'album-line', t));
+    list.append(li);
+  }
+  els.endAlbum.append(el('p', 'album-label', '3日間のアルバム'), list);
+  for (const w of album.words) els.endAlbum.append(el('p', 'album-word', w));
 }
 
 // ---------------------------------------------------------------- 発見ノート
@@ -1138,7 +1180,7 @@ function refreshTitle() {
 
 // 保存データの名前・発見を、今の状態に入れる
 function loadInto(s) {
-  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0, coins: s.coins, goods: { ...s.goods } });
+  Object.assign(game, { log: s.log ?? {}, name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0, coins: s.coins, goods: { ...s.goods } });
 }
 
 function openNameForm() {
@@ -1157,7 +1199,7 @@ els.nameBox.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = cleanName(els.nameInput.value);
   if (!name) { els.nameInput.focus(); return; }
-  Object.assign(game, { name, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false, coins: 0, goods: {} });
+  Object.assign(game, { name, log: {}, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false, coins: 0, goods: {} });
   beginDay(1);
 });
 els.nameCancel.addEventListener('click', () => { els.nameForm.hidden = true; els.title.hidden = false; els.btnDay.focus(); });
@@ -1267,7 +1309,7 @@ if (DEBUG) {
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
-      happi: game.happi, bag: [...game.bag],
+      log: game.log, happi: game.happi, bag: [...game.bag],
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,

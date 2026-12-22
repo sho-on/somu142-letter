@@ -112,7 +112,7 @@ const heard = (await readDialog()).join(' / ');
 check(heard.includes('テスト') && !heard.includes('無線') && !heard.includes('運営系統'), '会話に名前が入り、無線の名乗りは出ない');
 s = await state();
 check(s.map === 'shokudo2' && !s.dialog && s.clock === '10:00', `食堂 2F の控室から始まる（${s.map} ${s.clock}）`);
-check((await page.textContent('#objective')).includes('発見 0 /'), '上に発見の数が出る');
+check(!(await page.textContent('#objective')).includes('発見') && (await page.textContent('#objective')).includes('法被'), '上には発見の数を出さず、姿とコインだけ出る');
 {
   const hudBottom = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().bottom);
   const top = await page.evaluate(() => window.__game.tileToScreen(0, 0));
@@ -369,6 +369,12 @@ await page.evaluate(() => window.__game.skipDialog());
 await wait(100);
 check((await state()).end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
 check(!(await page.isVisible('#btn-next')), '最後の日には「次へ」が出ない');
+{
+  const pages = await page.$$eval('#end-album .album-page', (els) => els.map((e) => e.textContent));
+  const words = await page.$$eval('#end-album .album-word', (els) => els.map((e) => e.textContent));
+  check(await page.isVisible('#end-album') && !(await page.isVisible('#end-found')) && pages.length === 3 && pages[0].includes('1日目') && words.length >= 1,
+    `最後の日に、3日間のアルバムが出る（${pages.map((p) => p.slice(0, 24)).join(' | ')} / ${words[0]}）`);
+}
 await shot('14-final');
 await page.tap('#btn-title');
 await wait(300);
