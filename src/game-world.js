@@ -78,11 +78,6 @@ export function secretOpen(secret, day, minutes) {
 }
 const toMinutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
-// 無線の名乗り（遊ぶ人が決めた学年と名前を入れる）
-export function callSign({ year, name }) {
-  return `運営系統総務局${year}年${name}`;
-}
-
 // 名前の入力を、画面に出してよい形にそろえる（前後の空白と制御文字を除き、8 文字まで）
 export const NAME_MAX = 8;
 export function cleanName(raw) {

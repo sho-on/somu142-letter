@@ -68,8 +68,10 @@ button { font: inherit; color: inherit; }
 
 .place {
   position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%);
-  margin: 0; padding: 8px 18px; border-radius: 999px;
-  background: rgba(47, 42, 58, .82); color: #fff; font-weight: 700; white-space: nowrap;
+  width: max-content; max-width: calc(100vw - 24px);
+  margin: 0; padding: 8px 18px; border-radius: 20px;
+  background: rgba(47, 42, 58, .82); color: #fff; font-weight: 700;
+  white-space: pre-line; text-align: center; line-height: 1.5;
   opacity: 0; transition: opacity .3s; pointer-events: none;
 }
 .place.show { opacity: 1; }
@@ -90,13 +92,10 @@ button { font: inherit; color: inherit; }
 }
 .dialog:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
 .who, .line { display: block; }
-.dialog.radio { background: #eef7f4; border-color: var(--mint-deep); }
-.dialog.radio .who::before { content: "📻 "; }
 .dialog.narration .who { display: none; }
 .who {
   margin: 0 0 4px; font-size: .8rem; font-weight: 700; color: var(--purple);
 }
-.dialog.radio .who { color: var(--mint-deep); }
 .line { margin: 0; font-size: 1rem; line-height: 1.7; white-space: pre-wrap; }
 .next {
   position: absolute; right: 14px; bottom: 6px; font-size: .7rem; color: var(--purple);
@@ -311,10 +310,6 @@ button { font: inherit; color: inherit; }
   font: inherit; font-size: 1.05rem; -webkit-user-select: text; user-select: text;
 }
 .name-input:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
-.name-years { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; border: 0; }
-.name-years legend { width: 100%; margin-bottom: 4px; }
-.name-years label { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-weight: 700; }
-.name-years input { width: 20px; height: 20px; accent-color: var(--purple); }
 .name-note { margin: 0; font-size: .76rem; color: #636376; }
 .name-warn { margin: 0; font-size: .8rem; font-weight: 700; color: #a4506a; }
 .end-found { margin: 0 0 14px; line-height: 1.7; }

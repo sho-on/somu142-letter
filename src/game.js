@@ -9,10 +9,10 @@ import {
   AMBIENT_LINES, STAFF_LINES, SHOP_LINES, talkFor,
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
-import { CATEGORIES, buildCatalog, discoveryOf, showDiscovery, secretOpen, callSign, cleanName } from './game-world.js';
+import { CATEGORIES, buildCatalog, discoveryOf, showDiscovery, secretOpen, cleanName } from './game-world.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
-import { SAVE_V, YEARS, normalizeSave } from './game-save.js';
+import { SAVE_V, normalizeSave } from './game-save.js';
 import { createRenderer } from './game-render.js';
 import { createMinigames } from './game-minigames.js';
 
@@ -50,8 +50,9 @@ const MS_PER_MINUTE = 2000;
 const REFRESH_EVERY_MIN = 10;
 // ひみつの場所が光って見える距離（マス）
 const SECRET_GLOW = 3;
-// 演目の始まる何分前に無線で知らせるか
-const SHOW_CALL_MIN = 10;
+// 演目の始まる何分前に知らせるか・知らせを出しておく時間（ミリ秒）
+const SHOW_NOTICE_MIN = 10;
+const NOTICE_MS = 4000;
 const DAY_COUNT = DAYS.length;
 const START_MIN = toMin(DAY_START);
 const CLOSE_MIN = toMin(DAY_CLOSE);
@@ -83,7 +84,7 @@ function writeSave({ day = game.day, minute = Math.floor(game.minute), at = game
   if (game.free || !game.name || game.dayOver) return; // 散策モード・1 日を終えたあとは保存しない
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name, year: game.year,
+      v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name,
     }));
   } catch { /* 同上 */ }
 }
@@ -102,11 +103,10 @@ const game = {
   minute: START_MIN, // ゲーム内の時刻（分）
   clock: DAY_START, // 描画用の時刻 'HH:MM'
   name: '',
-  year: 1,
   found: new Set(), // 見つけた発見の id
   today: [], // その日に見つけた発見
   cleared: {}, // 終えた日
-  fired: new Set(), // その日に流した無線
+  fired: new Set(), // その日に出したステージの知らせ
   map: null,
   layer: null,
   player: null,
@@ -124,8 +124,8 @@ const game = {
 const dayInfo = () => DAYS.find((d) => d.day === game.day);
 const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
 
-// セリフの {me}・{name} を置きかえる
-const fmt = (text) => text.replaceAll('{me}', callSign(game)).replaceAll('{name}', game.name || 'あなた');
+// セリフの {name} を、遊ぶ人の名前に置きかえる
+const fmt = (text) => text.replaceAll('{name}', game.name || 'あなた');
 const fmtLines = (lines) => lines.map((l) => (typeof l === 'string' ? fmt(l) : { ...l, text: fmt(l.text) }));
 
 function makeActor(look, x, y, dir = 0) {
@@ -269,11 +269,11 @@ async function fadeTo(fn) {
 }
 
 let placeTimer = 0;
-function showPlace(text) {
+function showPlace(text, ms = 1400) {
   els.place.textContent = text;
   els.place.classList.add('show');
   clearTimeout(placeTimer);
-  placeTimer = setTimeout(() => els.place.classList.remove('show'), 1400);
+  placeTimer = setTimeout(() => els.place.classList.remove('show'), ms);
 }
 
 // ---------------------------------------------------------------- 会話
@@ -371,40 +371,24 @@ function updateHud() {
   els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
 
-// その日の無線（一般公開の始まり・実行委員会の企画の少し前・一般公開の終わり）
-function radioCalls(day) {
-  const calls = [{
-    id: 'open', at: START_MIN,
-    lines: [{ radio: true, text: `本部より全体。第142回明大祭${day}日目、一般公開を開始します。どうぞ。` }, '（「{me}です。了解しました」と返した）'],
-  }];
+// 実行委員会のステージ企画が始まる少し前に、画面の上に小さく知らせる（歩くのは止めない）
+function showNotices(day) {
+  const list = [];
   for (const [venue, shows] of Object.entries(TIMETABLE[day])) {
-    for (const sh of shows.filter((s) => s.staff)) {
-      calls.push({
-        id: `show:${venue}:${sh.start}`, at: toMin(sh.start) - SHOW_CALL_MIN,
-        lines: [{ radio: true, text: `本部より全体。${sh.start} から、${VENUES[venue]}で「${sh.title}」です。見られる人は、ぜひ。どうぞ。` }],
-      });
+    for (const sh of shows.filter((x) => x.staff)) {
+      list.push({ id: `${venue}:${sh.start}`, at: toMin(sh.start) - SHOW_NOTICE_MIN, text: `もうすぐ「${sh.title}」\n${sh.start}〜 ${VENUES[venue]}` });
     }
   }
-  calls.push({
-    id: 'close', at: CLOSE_MIN,
-    lines: day < DAY_COUNT
-      ? [{ radio: true, text: `本部より全体。${day}日目の一般公開、終了です。お疲れさまでした。以上。` }, '（控室に戻って先輩に声をかけると、今日はおしまい）']
-      : [{ radio: true, text: '本部より全体。第142回明大祭、すべての一般公開が終了しました。3日間、本当にお疲れさまでした。以上。' }, '（控室に戻って、先輩に声をかけよう）'],
-  });
-  return calls.sort((a, b) => a.at - b.at);
+  return list.sort((x, y) => x.at - y.at);
 }
-
-// 時刻が来た無線を流す（会話中でなければ）
-async function checkRadio() {
-  if (game.free || game.busy || !game.started) return;
-  const due = radioCalls(game.day).find((c) => c.at <= game.minute && !game.fired.has(c.id));
-  if (!due) return;
-  game.fired.add(due.id);
-  // 遅れて着いた無線（まとめて時刻が進んだときなど）のうち、もう過ぎた演目の知らせは流さない
-  if (due.id.startsWith('show:') && game.minute > due.at + SHOW_CALL_MIN) return;
-  game.player.path = [];
-  game.pending = null;
-  await say(due.lines);
+function checkNotices() {
+  if (game.free || !game.started) return;
+  for (const n of showNotices(game.day)) {
+    if (n.at > game.minute || game.fired.has(n.id)) continue;
+    game.fired.add(n.id);
+    // 時刻をまとめて飛ばしたときなど、もう始まった演目の知らせは出さない
+    if (game.minute <= n.at + SHOW_NOTICE_MIN) showPlace(n.text, NOTICE_MS);
+  }
 }
 
 // ---------------------------------------------------------------- 発見
@@ -726,7 +710,7 @@ function stepActor(a, dt, speed = STEP_MS) {
 // 時計を進める（会話やメニューの間は止まる。一般公開の終わりで止まる）
 function tickClock(dt) {
   if (game.free || game.busy) return;
-  if (game.minute >= CLOSE_MIN) { checkRadio(); return; } // 一般公開の終わりの無線は、時計が止まってから流す
+  if (game.minute >= CLOSE_MIN) return;
   const before = Math.floor(game.minute);
   const next = Math.min(CLOSE_MIN, game.minute + dt / MS_PER_MINUTE);
   game.minute = next;
@@ -735,7 +719,7 @@ function tickClock(dt) {
   updateHud();
   updateSecrets();
   if (Math.floor(next) % REFRESH_EVERY_MIN === 0) { refreshAudience(); writeSave(); }
-  checkRadio();
+  checkNotices();
 }
 
 let lastTime = performance.now();
@@ -826,15 +810,14 @@ async function beginDay(day, { resume = null } = {}) {
   els.hud.hidden = false;
   const minute = resume?.minute ?? START_MIN;
   setMinute(minute);
-  // 再開したときは、もう過ぎた無線は流さない
-  if (resume) for (const c of radioCalls(day)) if (c.at <= minute) game.fired.add(c.id);
+  // 再開したときは、もう過ぎた知らせは出さない
+  if (resume) for (const n of showNotices(day)) if (n.at <= minute) game.fired.add(n.id);
   const start = resume?.at ?? DAY_TEXT[day].start;
   setMap(start.map, start.x, start.y, DIR[start.dir] ?? DIR.down);
   updateHud();
   showPlace(placeName(game.map));
   writeSave();
   if (!resume) await say(DAY_TEXT[day].enter);
-  await checkRadio();
 }
 
 async function endDay() {
@@ -957,7 +940,7 @@ function refreshTitle() {
 
 // 保存データの名前・発見を、今の状態に入れる
 function loadInto(s) {
-  Object.assign(game, { name: s.name, year: s.year, found: new Set(s.found), cleared: { ...s.cleared } });
+  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared } });
 }
 
 function openNameForm() {
@@ -969,16 +952,14 @@ function openNameForm() {
   els.nameInput.focus();
 }
 function previewName() {
-  const year = Number(els.nameBox.elements.year.value);
-  els.namePreview.textContent = `${year}年${cleanName(els.nameInput.value) || '〇〇'}`;
+  els.namePreview.textContent = cleanName(els.nameInput.value) || '〇〇';
 }
 els.nameBox.addEventListener('input', previewName);
 els.nameBox.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = cleanName(els.nameInput.value);
-  const year = Number(els.nameBox.elements.year.value);
-  if (!name || !YEARS.includes(year)) { els.nameInput.focus(); return; }
-  Object.assign(game, { name, year, found: new Set(), cleared: {} });
+  if (!name) { els.nameInput.focus(); return; }
+  Object.assign(game, { name, found: new Set(), cleared: {} });
   beginDay(1);
 });
 els.nameCancel.addEventListener('click', () => { els.nameForm.hidden = true; els.title.hidden = false; els.btnDay.focus(); });
@@ -1100,7 +1081,7 @@ if (DEBUG) {
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
-      name: game.name, year: game.year, route: els.route.textContent,
+      name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),
     // マス (x, y) の画面上の位置（CSS ピクセル）
@@ -1108,8 +1089,8 @@ if (DEBUG) {
     teleport(map, x, y) { setMap(map, x, y); },
     // 屋内のマップの、階段の降り口（確認用）
     spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },
-    // 時刻を変える（無線はその時刻の分から流れる）
-    setClock(t) { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); },
+    // 時刻を変える（ステージの知らせは、その時刻の分から出る）
+    setClock(t) { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); checkNotices(); },
     endDay() { endDay(); },
     abortMinigame: () => minigames.abort(),
     skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },

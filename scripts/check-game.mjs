@@ -12,7 +12,7 @@
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
-import { CATEGORIES, buildCatalog, secretOpen, callSign, cleanName } from '../src/game-world.js';
+import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
@@ -143,7 +143,6 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
   check(catalog.every((d) => d.title && d.area), '発見に名前か場所がない');
   // 落とし物などの、遊んで楽しくない札は発見にしない
   check(!catalog.some((d) => /落とし物|お手洗い|空き教室/.test(d.title)), '発見にしない札が入っている');
-  check(callSign({ year: 1, name: 'あいう' }) === '運営系統総務局1年あいう', '無線の名乗りの形');
   check(cleanName('  あい\u0007うえおかきくけこ ') === 'あいうえおかきく', '名前の整え方');
   pass();
 }
@@ -196,7 +195,7 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
 {
   const ids = new Set(['a', 'b']);
   const opt = { days: 3, ids, canStand: (map, x, y) => map === 'outdoor' && x === 1 && y === 1 };
-  const good = { v: SAVE_V, day: 2, minute: 700, at: { map: 'outdoor', x: 1, y: 1 }, found: ['a', 'a', 'zzz', 3], today: ['a', 'b'], cleared: { 1: true, x: true }, name: ' 名前 ', year: 1 };
+  const good = { v: SAVE_V, day: 2, minute: 700, at: { map: 'outdoor', x: 1, y: 1 }, found: ['a', 'a', 'zzz', 3], today: ['a', 'b'], cleared: { 1: true, x: true }, name: ' 名前 ' };
   const r = normalizeSave(good, opt);
   check(r?.day === 2 && r.minute === 700 && r.at?.map === 'outdoor', '正しい保存データが読めない');
   check(JSON.stringify(r?.found) === '["a"]', '発見の重複・不明な id が消えない');
@@ -208,7 +207,6 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   check(normalizeSave({ ...good, minute: 'x' }, opt)?.minute === null, '数でない時刻を使ってしまう');
   check(normalizeSave({ ...good, v: SAVE_V + 1 }, opt) === null, '版の違う保存データを読んでしまう');
   check(normalizeSave({ ...good, name: '   ' }, opt) === null, '名前のない保存データを読んでしまう');
-  check(normalizeSave({ ...good, year: 7 }, opt) === null, '学年がおかしい保存データを読んでしまう');
   check(normalizeSave(null, opt) === null && normalizeSave('x', opt) === null, '保存データでない値を読んでしまう');
   pass();
 }

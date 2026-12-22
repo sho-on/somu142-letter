@@ -94,8 +94,7 @@ await page.tap('#name-ok');
 await wait(200);
 check(!(await state()).started, '名前が空のままでは始まらない');
 await page.fill('#name-input', '  テスト  ');
-await page.check('input[name="year"][value="1"]');
-check((await page.textContent('#name-preview')) === '1年テスト', '名乗りの見本に名前が入る');
+check((await page.textContent('#name-preview')) === 'テスト', '呼ばれ方の見本に名前が入る');
 await shot('02-name');
 await page.tap('#name-ok');
 await wait(400);
@@ -103,7 +102,7 @@ let s = await state();
 check(s.started && s.name === 'テスト' && s.dialog, `名前を決めると 1日目が始まり、会話が出る（${s.name}）`);
 await shot('03-intro');
 const heard = (await readDialog()).join(' / ');
-check(heard.includes('テスト') && heard.includes('運営系統総務局1年テストです'), '会話に名前が入り、無線で「運営系統総務局1年テストです」と名乗る');
+check(heard.includes('テスト') && !heard.includes('無線') && !heard.includes('運営系統'), '会話に名前が入り、無線の名乗りは出ない');
 s = await state();
 check(s.map === 'shokudo2' && !s.dialog && s.clock === '10:00', `食堂 2F の控室から始まる（${s.map} ${s.clock}）`);
 check((await page.textContent('#objective')).includes('発見 0 /'), '上に発見の数が出る');
@@ -146,8 +145,12 @@ check(s.found.includes('gurume:ソーダ'), '模擬店が発見ノートに残�
 check((await page.textContent('#place')).includes('発見'), '見つけたときに「発見！」と出る');
 
 // 演目中のステージを調べる（時刻を Opening に合わせる）
+// 実行委員会の企画の少し前は、歩くのを止めずに画面の上で知らせる
+await page.evaluate(() => window.__game.setClock('10:55'));
+await wait(100);
+s = await state();
+check((await page.textContent('#place')).includes('もうすぐ「Opening」\n11:00〜') && !s.dialog && !s.busy, 'ステージ企画の少し前に、会話を開かずに小さく知らせる');
 await page.evaluate(() => window.__game.setClock('11:10'));
-await readDialog(); // 時刻を飛ばしたぶんの無線
 s = await state();
 check(s.audience >= 8, `演目中のステージの前に人が集まっている（${s.audience} 人）`);
 check(await talkTo(9, 43), 'ステージを調べられる');
@@ -255,8 +258,7 @@ await wait(300);
 await readDialog();
 await page.evaluate(() => window.__game.setClock('18:00'));
 await wait(300);
-const close3 = (await readDialog()).join(' ');
-check(close3.includes('すべての一般公開が終了'), '最終日の 18:00 に、一般公開の終わりの無線が流れる');
+check(!(await state()).dialog, '18:00 になっても、会話は勝手に開かない');
 check((await state()).route.includes('先輩'), '一般公開が終わると、控室へ戻る案内が出る');
 await page.evaluate(() => window.__game.endDay());
 await wait(100);

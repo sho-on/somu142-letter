@@ -1,7 +1,7 @@
 // 会話の枠（1 文字ずつ表示し、タップ・Enter・スペースで送る）
 //
 // セリフの形は game-story.js を参照。
-//   '文字列' … ナレーション / { who, text } … 人のセリフ / { radio: true, text } … 無線
+//   '文字列' … ナレーション / { who, text } … 人のセリフ
 
 const TYPE_MS = 28;
 
@@ -11,9 +11,8 @@ export function createDialog({ box, who, line, live }, { reduceMotion = false, o
   let typing = null;
 
   function show(item) {
-    box.classList.toggle('radio', !!item.radio);
-    box.classList.toggle('narration', !item.radio && !item.who);
-    who.textContent = item.radio ? '無線' : (item.who ?? '');
+    box.classList.toggle('narration', !item.who);
+    who.textContent = item.who ?? '';
     if (live) live.textContent = who.textContent ? `${who.textContent}：${item.text}` : item.text;
     const chars = [...item.text];
     line.textContent = '';
