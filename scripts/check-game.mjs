@@ -14,7 +14,8 @@ import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor, AMBIENT_LINES, STAFF_PLAIN_LINES, SHOP_LINES } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
-import { EVENTS, ITEMS, eventOpen, isItem } from '../src/game-events.js';
+import { EVENTS, ITEMS, eventOpen, isItem, isFoodTent } from '../src/game-events.js';
+import { crowdFactor, crowdCount, queueShape, planQueues } from '../src/game-crowd.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { buildAlbum, outfitStyle, favoritePlace, normalizeLog, emptyDayLog } from '../src/game-album.js';
 import { DAYS } from '../src/game-timetable.js';
@@ -304,6 +305,50 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   check(AMBIENT_LINES.every((l) => Array.isArray(l) || l.ask || (l.happi?.length && l.plain?.length)), '来場者のひとことに、法被と私服の両方がある');
   check(!plain.some((t) => /もらえますか|どこですか|案内した/.test(t)), '私服のときに、来場者が委員に聞くセリフが出ない');
   check(STAFF_PLAIN_LINES.length && !SHOP_LINES('たこ焼き', false).some((l) => l.text.includes('実行委員')), '私服のとき、模擬店や委員が「実行委員さん」扱いしない');
+  pass();
+}
+
+// ---- 人の多さと模擬店の行列
+{
+  const m = (h, mm = 0) => h * 60 + mm;
+  for (const d of [1, 2, 3]) {
+    check(crowdFactor(d, m(10)) < crowdFactor(d, m(12)) && crowdFactor(d, m(18, 30)) < crowdFactor(d, m(10)), `${d}日目: 朝は少なく、お昼がいちばん多く、夜はもっと少ない`);
+  }
+  check(crowdFactor(2, m(12)) > crowdFactor(1, m(12)) && crowdCount(16, 3, m(20)) >= 1, '土曜日（2日目）は多く、夜でも 0 人にはならない');
+  check(queueShape(1, m(12)).length === 3 && queueShape(1, m(10)).length === 0 && queueShape(1, m(18)).length === 0, 'お昼は行列が長く、朝と夜はない');
+  const map = MAPS.outdoor;
+  const tents = map.objects.filter(isFoodTent);
+  const W = (x, y) => walkable(map, x, y);
+  const reach = (block) => {
+    const start = [42, 56];
+    const seen = new Set([start.join(',')]);
+    const q = [start];
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = `${x + dx},${y + dy}`;
+        if (seen.has(k) || block.has(k) || !W(x + dx, y + dy)) continue;
+        seen.add(k); q.push([x + dx, y + dy]);
+      }
+    }
+    return seen;
+  };
+  const all = reach(new Set());
+  let peakMin = Infinity, worst = '';
+  for (const d of [1, 2, 3]) {
+    for (let t = m(10); t < m(18); t += 10) {
+      const qs = planQueues(tents, { day: d, minute: t, walkable: W });
+      if (queueShape(d, t).length === 3) peakMin = Math.min(peakMin, qs.length);
+      const block = new Set(qs.flatMap((q) => q.cells.map((c) => `${c.x},${c.y}`)));
+      const got = reach(block);
+      const lost = [...all].filter((k) => !block.has(k) && !got.has(k));
+      if (lost.length) worst = `${d}日目 ${t} 分: ${lost.length} マス`;
+      // 行列の人が並ぶ店は、行列のほかのマスからも買える
+      for (const q of qs) check([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => W(q.tent.x + dx, q.tent.y + dy) && !block.has(`${q.tent.x + dx},${q.tent.y + dy}`)), `${q.tent.label} の行列で、店の前がふさがる`);
+    }
+  }
+  check(!worst, `行列で、たどり着けない場所ができる（${worst}）`);
+  check(peakMin >= 3, `お昼に行列のできる店が少なすぎる（${peakMin}）`);
   pass();
 }
 

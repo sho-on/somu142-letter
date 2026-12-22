@@ -169,6 +169,21 @@ s = await state();
 check(s.found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
 check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見ると、「ステージの袖から」が発見ノートに残る');
 
+// 時間で人の数が変わり、お昼は模擬店に行列ができる
+{
+  await page.evaluate(() => window.__game.setClock('10:20'));
+  await wait(100);
+  const am = await state();
+  await page.evaluate(() => window.__game.setClock('12:10'));
+  await wait(100);
+  const noon = await state();
+  check(am.queue === 0 && noon.queue >= 6, `お昼は模擬店に行列ができる（朝 ${am.queue} 人 → お昼 ${noon.queue} 人）`);
+  check(noon.visitors >= am.visitors, `お昼は歩いている人も多い（朝 ${am.visitors} 人 → お昼 ${noon.visitors} 人）`);
+  await shot('05-noon-queue');
+  await page.evaluate(() => window.__game.setClock('11:10'));
+  await wait(100);
+}
+
 // 寄り道の遊び: ステージ担当に話しかけると、客席誘導に誘われる
 check(await talkTo(8, 46), 'ステージ担当に話しかけられる');
 await readDialog();

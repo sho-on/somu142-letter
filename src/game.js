@@ -18,6 +18,7 @@ import { SAVE_V, normalizeSave } from './game-save.js';
 import { createRenderer } from './game-render.js';
 import { createMinigames } from './game-minigames.js';
 import { buildAlbum, emptyDayLog, outfitStyle } from './game-album.js';
+import { crowdCount, planQueues } from './game-crowd.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -41,7 +42,9 @@ const STEP_MS = 150; // 1 マス歩く時間（主人公）
 const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
 const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
 const WANDER_MAX_STEPS = 10;
-const VISITOR_COUNT = 16;
+const VISITOR_COUNT = 16; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
+// 人を足したり減らしたりするのは、主人公からこのマス数より離れた所だけ（目の前で消えないように）
+const CROWD_FAR = 8;
 // 建物の中の通りすがりの人（上限と、何マスに 1 人か）
 const INDOOR_VISITOR_MAX = 6;
 const INDOOR_TILES_PER_VISITOR = 180;
@@ -201,12 +204,10 @@ function spawnNpcs() {
   const day = game.day;
   if (map.outdoor) {
     seed = 7 + day * 31;
-    for (let i = 0; i < VISITOR_COUNT; i++) {
-      const pos = randomWalkable(map);
-      if (!pos || onSecret(pos[0], pos[1])) continue;
-      const a = makeActor(VISITOR_LOOKS[i % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
-      Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[i % AMBIENT_LINES.length], wanderAt: rand() * 3000 });
-      list.push(a);
+    const want = crowdCount(VISITOR_COUNT, day, game.minute);
+    for (let i = 0; i < want; i++) {
+      const a = makeVisitor(map, i);
+      if (a) list.push(a);
     }
     for (const [i, [x, y]] of (map.staffSpots ?? []).entries()) {
       const a = makeActor([LOOKS.staff, LOOKS.staff2, LOOKS.staff3][i % 3], x, y, i % 4);
@@ -214,10 +215,12 @@ function spawnNpcs() {
       list.push(a);
     }
     list.push(...spawnAudience(map, list));
+    list.push(...spawnQueues(map, list));
   } else if (map.roomId) {
     // フロアマップから作った階には、通りすがりの人を少しだけ（広さに合わせて）
     seed = 11 + day * 31 + map.floor * 7;
-    const count = Math.min(INDOOR_VISITOR_MAX, Math.floor((map.w * map.h) / INDOOR_TILES_PER_VISITOR));
+    const base = Math.min(INDOOR_VISITOR_MAX, Math.floor((map.w * map.h) / INDOOR_TILES_PER_VISITOR));
+    const count = base ? Math.min(INDOOR_VISITOR_MAX, crowdCount(base, day, game.minute)) : 0;
     for (let i = 0; i < count; i++) {
       const pos = randomWalkable(map);
       const near = (x, y) => Math.abs(x - pos?.[0]) + Math.abs(y - pos?.[1]) <= 1;
@@ -261,11 +264,60 @@ function spawnAudience(map, others) {
   return out;
 }
 
-// 時刻が進んだら、ステージ前の人だかりを入れかえる
+// 屋外を歩き回る来場者を 1 人つくる（主人公の近くとひみつの場所には置かない）
+let visitorNo = 0;
+function makeVisitor(map, i = visitorNo++, far = 0) {
+  const pos = randomWalkable(map);
+  if (!pos || onSecret(pos[0], pos[1])) return null;
+  const p = game.player;
+  if (far && p && Math.abs(pos[0] - p.x) + Math.abs(pos[1] - p.y) <= far) return null;
+  const a = makeActor(VISITOR_LOOKS[i % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
+  Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[i % AMBIENT_LINES.length], wanderAt: rand() * 3000 });
+  return a;
+}
+
+// 模擬店の行列（お昼がいちばん長い）。店のほうを向いて立ったまま動かない
+const FOOD_TENTS = MAPS.outdoor.objects.filter((o) => isFoodTent(o));
+function spawnQueues(map, others) {
+  const p = game.player;
+  const keep = [[p.x, p.y], ...others.filter((a) => a.story || a.kind === 'audience').map((a) => [a.x, a.y])];
+  const taken = new Set(others.map((a) => `${a.x},${a.y}`));
+  const free = (x, y) => !taken.has(`${x},${y}`) && !onSecret(x, y) && !keep.some(([kx, ky]) => Math.abs(kx - x) + Math.abs(ky - y) <= 1)
+    && !map.trigger[y * map.w + x];
+  const out = [];
+  for (const q of planQueues(FOOD_TENTS, { day: game.day, minute: game.minute, walkable: (x, y) => walkable(map, x, y), free })) {
+    q.cells.forEach((c, k) => {
+      const a = makeActor(VISITOR_LOOKS[(c.x * 5 + c.y * 3 + k) % VISITOR_LOOKS.length], c.x, c.y, DIR[c.dir]);
+      const label = q.tent.label;
+      Object.assign(a, { kind: 'queue', lines: k === q.cells.length - 1
+        ? { happi: ['最後尾、ここで合ってますか？', '（「はい、こちらが最後尾です！」と答えた）'], plain: [`${label}、あと少しで買えそう。`] }
+        : [`${label}、ずっと気になってたんです。`] });
+      out.push(a);
+    });
+  }
+  return out;
+}
+
+// 時刻が進んだら、ステージ前の人だかりと行列を入れかえ、歩く人の数を時間に合わせる
 function refreshAudience() {
   if (!game.map?.outdoor) return;
-  const rest = game.npcs.filter((a) => a.kind !== 'audience');
-  game.npcs = [...rest, ...spawnAudience(game.map, rest)];
+  const map = game.map, p = game.player;
+  let rest = game.npcs.filter((a) => a.kind !== 'audience' && a.kind !== 'queue');
+  const walkers = rest.filter((a) => a.kind === 'visitor');
+  const want = crowdCount(VISITOR_COUNT, game.day, game.minute);
+  const dist = (a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y);
+  if (walkers.length > want) {
+    // 遠くにいる人から帰っていく
+    const leave = new Set(walkers.filter((a) => dist(a) > CROWD_FAR).sort((a, b) => dist(b) - dist(a)).slice(0, walkers.length - want));
+    rest = rest.filter((a) => !leave.has(a));
+  } else {
+    for (let i = walkers.length, tries = 0; i < want && tries < want * 4; tries++) {
+      const a = makeVisitor(map, undefined, CROWD_FAR);
+      if (a) { rest.push(a); i++; }
+    }
+  }
+  const withAudience = [...rest, ...spawnAudience(map, rest)];
+  game.npcs = [...withAudience, ...spawnQueues(map, withAudience)];
 }
 
 async function fadeTo(fn) {
@@ -928,7 +980,7 @@ function update(dt) {
   }
   // 通りすがりの人はゆっくり歩き回る
   for (const a of game.npcs) {
-    if (!a.kind || a.kind === 'audience') continue;
+    if (!a.kind || a.kind === 'audience' || a.kind === 'queue') continue;
     if (a.path.length) { stepActor(a, dt, WANDER_STEP_MS); continue; }
     a.frame = 0;
     a.wanderAt -= dt;
@@ -1333,7 +1385,7 @@ if (DEBUG) {
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
       log: game.log, happi: game.happi, bag: [...game.bag],
-      items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
+      items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length, queue: game.npcs.filter((a) => a.kind === 'queue').length, visitors: game.npcs.filter((a) => a.kind === 'visitor').length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),
