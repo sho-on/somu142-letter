@@ -286,37 +286,36 @@ await examine(42, 49, 'ArrowRight');
 await readDialog();
 check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
 
-// 図書館前の公式グッズ販売ブース: ガチャガチャ（缶バッジ）
+// 図書館前の公式グッズ販売ブース: ガチャガチャで公式グッズが出る
 await examine(49, 55, 'ArrowRight');
 await readDialog();
-await pick('gacha');
+await pick('yes');
 await page.waitForSelector('#mg:not([hidden]) .mg-gacha', { timeout: 3000 });
 await page.tap('#mg .mg-gacha-btns .btn');
 await page.waitForSelector('#mg .mg-prize:not([hidden])', { timeout: 3000 });
 s = await state();
-check(s.coins === coinsBefore - 1 && Object.keys(s.goods).length === 1 && Object.keys(s.goods)[0].startsWith('badge'), `ガチャガチャを回すとコインが 1 枚減り、缶バッジが 1 つ出る（${JSON.stringify(s.goods)}）`);
-check((await page.textContent('#mg .mg-prize-tag')).includes('NEW'), 'はじめて出た缶バッジには NEW と出る');
+check(s.coins === coinsBefore - 1 && Object.keys(s.goods).length === 1, `ガチャガチャを回すとコインが 1 枚減り、公式グッズが 1 つ出る（${JSON.stringify(s.goods)}）`);
+check((await page.textContent('#mg .mg-prize-tag')).includes('NEW'), 'はじめて出たグッズには NEW と出る');
 await shot('11-gacha');
+// もう 1 回まわす
+await wait(150);
+await page.tap('#mg .mg-gacha-btns .btn');
+await page.waitForSelector('#mg .mg-gacha:not(.turn)', { timeout: 3000 });
+await wait(1100);
+s = await state();
+check(s.coins === coinsBefore - 2 && Object.values(s.goods).reduce((x, y) => x + y, 0) === 2, '「もう 1 回」で続けて回せる');
+const kinds = Object.keys(s.goods).length;
 await page.tap('#mg .mg-replay');
 await wait(200);
 await readDialog();
 s = await state();
-check(!s.minigame && s.bag.includes('ticket'), '買ったあとのアンケートで、大抽選会の抽選券がもらえる');
-// グッズを選んで買う
-await examine(49, 55, 'ArrowRight');
-await readDialog();
-await pick('shop');
-await pick('pen');
-await wait(150);
-await readDialog();
-s = await state();
-check(s.goods.pen === 1 && s.coins === coinsBefore - 2, 'ボールペンを選んで買える');
+check(!s.minigame && s.bag.includes('ticket'), '回したあとのアンケートで、大抽選会の抽選券がもらえる');
 await page.tap('#btn-note');
 await wait(150);
 await page.tap('.note-tab[data-cat="bag"]');
 await wait(100);
 const bagText = await page.textContent('#note-list');
-check(bagText.includes('グッズ　2/15') && bagText.includes('ボールペン') && bagText.includes('パンフレット　'), '持ち物に、グッズのコレクションと今日の時間表が出る');
+check(bagText.includes(`グッズ　${kinds}/9`) && bagText.includes('パンフレット　'), `持ち物に、グッズのコレクションと今日の時間表が出る（${kinds}/9）`);
 await shot('12-goods');
 await page.tap('#note-close');
 await wait(100);

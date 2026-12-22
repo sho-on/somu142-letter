@@ -346,7 +346,7 @@ button { font: inherit; color: inherit; }
 .mg-prize-name { margin: 2px 0; font-weight: 700; }
 .mg-prize-desc { margin: 0; font-size: .82rem; color: #636376; line-height: 1.5; }
 .mg-gacha-btns { display: grid; gap: 8px; }
-.note-goods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.note-goods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none; }
 .note-goods li { display: grid; justify-items: center; gap: 2px; padding: 4px 2px; border-radius: 8px; background: #f6f3fa; font-size: .66rem; text-align: center; line-height: 1.3; }
 .note-goods li.rare { background: #fff6dc; }
 .note-goods canvas { width: 32px; height: 32px; image-rendering: pixelated; }
