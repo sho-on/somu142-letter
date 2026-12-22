@@ -6,7 +6,7 @@ import { MAPS, BUILDING_FLOORS, audienceSpots } from './game-maps.js';
 import { arrivalStair, findPath, nearestReachable, pathToAdjacent, walkable } from './game-path.js';
 import {
   NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, DAY_START, DAY_CLOSE,
-  AMBIENT_LINES, STAFF_LINES, SHOP_LINES, talkFor,
+  AMBIENT_LINES, STAFF_LINES, STAFF_PLAIN_LINES, SHOP_LINES, talkFor,
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
@@ -458,11 +458,15 @@ async function interactNpc(a) {
   }
   if (a.lines?.ask) {
     const v = a.lines.ask;
-    await say([{ who: '来場者', text: `次の${VENUES[v]}って、何時から？` }, { who: '自分', text: nextShowText(v) }, { who: '来場者', text: 'ありがとうございます！' }]);
+    const q = game.happi ? `次の${VENUES[v]}って、何時から？` : `次の${VENUES[v]}って、何時からか知ってます？`;
+    await say([{ who: '来場者', text: q }, { who: '自分', text: nextShowText(v) }, { who: '来場者', text: 'ありがとうございます！' }]);
     return;
   }
   const who = a.kind === 'staff' ? '実行委員' : '来場者';
-  await say(a.lines.map((t) => (t.startsWith('（') ? t : { who, text: t })));
+  // 私服のときは、委員に向けたセリフを来場者どうし・休憩中の委員あてのものにする
+  let lines = Array.isArray(a.lines) ? a.lines : game.happi ? a.lines.happi : a.lines.plain;
+  if (a.kind === 'staff' && !game.happi) lines = STAFF_PLAIN_LINES[Math.max(0, STAFF_LINES.indexOf(a.lines)) % STAFF_PLAIN_LINES.length];
+  await say(lines.map((t) => (t.startsWith('（') ? t : { who, text: t })));
 }
 
 // 寄り道の遊びに誘われる
@@ -500,7 +504,10 @@ async function interactObject(o) {
   if (o.type === 'stage') {
     const { now, next } = stageStatus(game.day, o.id, game.minute);
     const lines = [`${o.name}。`];
-    if (now) lines.push(`今は「${now.title}」の時間（${now.start}〜${now.end}）。`, '客席のうしろから、しばらく見ていた。');
+    // 法被で袖に回るときは、客席から見ていたとは書かない
+    const toSode = eventsFor(eventCtx(), target)[0]?.id === 'iin:sode';
+    if (now) lines.push(`今は「${now.title}」の時間（${now.start}〜${now.end}）。`);
+    if (now && !toSode) lines.push('客席のうしろから、しばらく見ていた。');
     if (now?.title === 'Ending') { lines.push('スクリーンに、3日間の写真が次々と映る。'); dayLog().ending = true; }
     if (now) { /* 演目中は、見ていたところで終わる */ } else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
     else lines.push('今日のステージはおしまい。');
@@ -561,7 +568,7 @@ const holdingFood = () => [...game.bag].find(isFood) ?? null;
 function gain(id) { game.bag.add(id); writeSave(); }
 
 async function foodTent(o) {
-  await say(o.msg ?? SHOP_LINES(o.label));
+  await say(o.msg ?? SHOP_LINES(o.label, game.happi));
   if (game.happi) { await say([happiNote('模擬店で買えない')]); return; }
   const held = holdingFood();
   if (held) { await say([`（もう${itemName(held)}を持っている。ベンチやテーブルで食べてから）`]); return; }

@@ -11,7 +11,7 @@
 //   - 客席誘導の並びは、どの段でも全員を座らせられる
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute } from '../src/game-path.js';
-import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
+import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor, AMBIENT_LINES, STAFF_PLAIN_LINES, SHOP_LINES } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
 import { EVENTS, ITEMS, eventOpen, isItem } from '../src/game-events.js';
@@ -295,6 +295,15 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
     const r4 = normalizeSave({ ...good, coins: -1 }, o3);
     check(r4?.coins === r4.found.length && Object.keys(r4.goods).length === 0, 'コインがない保存データは、発見の数だけコインを持つ');
   }
+  pass();
+}
+
+// ---- 私服のときのセリフ（委員に向けたセリフが出ない）
+{
+  const plain = AMBIENT_LINES.flatMap((l) => (Array.isArray(l) ? l : l.ask ? [] : l.plain ?? []));
+  check(AMBIENT_LINES.every((l) => Array.isArray(l) || l.ask || (l.happi?.length && l.plain?.length)), '来場者のひとことに、法被と私服の両方がある');
+  check(!plain.some((t) => /もらえますか|どこですか|案内した/.test(t)), '私服のときに、来場者が委員に聞くセリフが出ない');
+  check(STAFF_PLAIN_LINES.length && !SHOP_LINES('たこ焼き', false).some((l) => l.text.includes('実行委員')), '私服のとき、模擬店や委員が「実行委員さん」扱いしない');
   pass();
 }
 

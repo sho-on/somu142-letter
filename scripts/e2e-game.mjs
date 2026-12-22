@@ -163,7 +163,7 @@ check(s.audience >= 8, `演目中のステージの前に人が集まってい�
 check(await talkTo(9, 43), 'ステージを調べられる');
 {
   const seen = (await readDialog()).join(' ');
-  check(seen.includes('しばらく見ていた') && !seen.includes('おしまい') && !seen.includes('次は'), '演目中は「見ていた」で終わり、「次は」「おしまい」は出ない');
+  check(seen.includes('袖') && !seen.includes('客席のうしろ') && !seen.includes('おしまい') && !seen.includes('次は'), '法被で実行委員会の企画を見ると袖に回り、「客席のうしろ」「次は」「おしまい」は出ない');
 }
 s = await state();
 check(s.found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
