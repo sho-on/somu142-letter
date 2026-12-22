@@ -1,4 +1,4 @@
-// ゲームをスマホ相当のブラウザで実際にタップして遊び、最後まで進めるか確かめる。
+// ゲームをスマホ相当のブラウザで実際にタップして遊び、1 日を過ごして次の日へ進めるか確かめる。
 // 使い方: node scripts/e2e-game.mjs <URL> <スクショ保存先>
 //   URL は手紙サイトのトップ（例: http://localhost:8142/）
 import { createRequire } from 'node:module';
@@ -21,14 +21,17 @@ const check = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if
 const state = () => page.evaluate(() => window.__game.state());
 const wait = (ms) => page.waitForTimeout(ms);
 
-// 会話を最後までタップで送る
+// 会話を最後までタップで送る。読み上げ用の欄に出たセリフを返す
 async function readDialog() {
-  for (let i = 0; i < 80; i++) {
+  const heard = [];
+  for (let i = 0; i < 120; i++) {
     const s = await state();
-    if (!s.dialog) return;
+    if (!s.dialog) return heard;
+    heard.push(await page.textContent('#dialog-live'));
     await page.tap('#dialog');
-    await wait(60);
+    await wait(50);
   }
+  return heard;
 }
 
 // 歩き終わるまで待つ
@@ -61,6 +64,15 @@ async function tapTile(x, y) {
   return state();
 }
 
+// 人や物をタップして、会話が出るまで近づく
+async function talkTo(x, y) {
+  for (let i = 0; i < 6 && !(await state()).dialog && !(await state()).floors; i++) {
+    await tapTile(x, y);
+    await wait(250);
+  }
+  return (await state()).dialog;
+}
+
 // ---- 手紙のページからゲームへ
 await page.goto(url);
 await wait(500);
@@ -74,15 +86,27 @@ await shot('01-title');
 check(await page.isVisible('#btn-day'), 'タイトル画面が出る');
 check(!(await page.isVisible('#btn-continue')), '保存がないときは「つづきから」が出ない');
 
-// ---- 当日編 1日目: 食堂 2F の控室から
+// ---- はじめから: 名前と学年を決める
 await page.tap('#btn-day');
-await wait(500);
-await shot('02-intro');
-check((await state()).dialog, '始めると会話が出る');
-await readDialog();
+await wait(200);
+check(await page.isVisible('#name-form') && !(await page.isVisible('#name-warn')), '名前を決める画面が出る（前の記録がなければ注意は出ない）');
+await page.tap('#name-ok');
+await wait(200);
+check(!(await state()).started, '名前が空のままでは始まらない');
+await page.fill('#name-input', '  テスト  ');
+await page.check('input[name="year"][value="1"]');
+check((await page.textContent('#name-preview')) === '1年テスト', '名乗りの見本に名前が入る');
+await shot('02-name');
+await page.tap('#name-ok');
+await wait(400);
 let s = await state();
-check(s.map === 'shokudo2' && !s.dialog, `食堂 2F から始まる（${s.map}）`);
-await shot('03-room');
+check(s.started && s.name === 'テスト' && s.dialog, `名前を決めると 1日目が始まり、会話が出る（${s.name}）`);
+await shot('03-intro');
+const heard = (await readDialog()).join(' / ');
+check(heard.includes('テスト') && heard.includes('運営系統総務局1年テストです'), '会話に名前が入り、無線で「運営系統総務局1年テストです」と名乗る');
+s = await state();
+check(s.map === 'shokudo2' && !s.dialog && s.clock === '10:00', `食堂 2F の控室から始まる（${s.map} ${s.clock}）`);
+check((await page.textContent('#objective')).includes('発見 0 /'), '上に発見の数が出る');
 {
   const hudBottom = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().bottom);
   const top = await page.evaluate(() => window.__game.tileToScreen(0, 0));
@@ -94,144 +118,53 @@ s = await tapTile(14, 1);
 check((await state()).tapFx, 'タップした場所に手ごたえ（輪）が出る');
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '階段に乗ると行き先の階のメニューが出る');
-await shot('04-floors');
 await page.tap('.floor-btn[data-floor="3"]');
 await wait(500);
-s = await state();
-check(s.map === 'shokudo3', `3F へ移動できる（${s.map}）`);
-
-// 本部の人をタップして話しかける
-for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-  s = await tapTile(8, 6);
-  await wait(200);
-}
-check((await state()).dialog, '本部の人まで歩いて話しかけられる');
-await shot('05-honbu');
+check((await state()).map === 'shokudo3', '3F へ移動できる');
+check(await talkTo(8, 6), '本部の人まで歩いて話しかけられる');
 await readDialog();
 s = await state();
-check(s.step === 1, `次のステップへ進む（step ${s.step}）`);
+check(s.found.includes('hito:honbu'), `話しかけた人が発見ノートに残る（${s.found}）`);
 
-// 階段で 1F へ
-s = await tapTile(14, 1);
+// 階段で 1F → 出口から外へ
+await tapTile(14, 1);
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 await page.tap('.floor-btn[data-floor="1"]');
 await wait(500);
-s = await state();
-check(s.map === 'shokudo1', `1F へ移動できる（${s.map}）`);
-
-// 出口から外へ
-s = await tapTile(15, 4);
+await tapTile(15, 4);
 await wait(500);
 s = await state();
 check(s.map === 'outdoor' && s.x === 10 && s.y === 36, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
-await shot('05-outdoor');
+check(s.minute > 600, `歩いているうちに時計が進む（${s.clock}）`);
+await shot('04-outdoor');
 
-// 図書館前の総合インフォメーションの人をタップして話しかける
-//   食堂から広場を東へ抜けてから向かう（画面の端をタップして近づくので、遠回りの経路に入らないように）
-s = await tapTile(36, 38);
-for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-  s = await tapTile(42, 49);
-  await wait(200);
-}
-check((await state()).dialog, '総合インフォメーションの人まで歩いて話しかけられる');
-await shot('06-info');
+// 模擬店のテントを調べる
+check(await talkTo(12, 38), '模擬店のテントを調べられる');
 await readDialog();
 s = await state();
-check(s.step === 2, `次のステップへ進む（step ${s.step}）`);
+check(s.found.includes('gurume:ソーダ'), '模擬店が発見ノートに残る');
+check((await page.textContent('#place')).includes('発見'), '見つけたときに「発見！」と出る');
 
-// Opening と迷子の子は自動で進める
-await page.evaluate(() => window.__game.completeStep());
-await page.evaluate(() => window.__game.completeStep());
+// 演目中のステージを調べる（時刻を Opening に合わせる）
+await page.evaluate(() => window.__game.setClock('11:10'));
+await readDialog(); // 時刻を飛ばしたぶんの無線
 s = await state();
-check(s.step === 4 && s.follower, `迷子の子がついてくる（step ${s.step}）`);
 check(s.audience >= 8, `演目中のステージの前に人が集まっている（${s.audience} 人）`);
-
-// 途中で再読み込みしても続きから遊べる
-await page.reload();
-await wait(600);
-check(await page.isVisible('#btn-continue'), '再読み込みすると「つづきから」が出る');
-await page.tap('#btn-continue');
-await wait(400);
+check(await talkTo(9, 43), 'ステージを調べられる');
 await readDialog();
-s = await state();
-check(s.step === 4 && s.map === 'outdoor' && s.follower, `続きから再開できる（step ${s.step} ${s.map}）`);
-check(s.target?.x === 35 && s.target?.y === 36, `案内が第一校舎の入口を指している ${JSON.stringify(s.target)}`);
-await shot('07-follower');
+check((await state()).found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
 
-// 第一校舎へ入り、階段で 3F へ
-s = await tapTile(35, 36);
-await wait(500);
-s = await state();
-check(s.map === 'ichi1', `第一校舎に入れる（${s.map}）`);
-check(!!s.follower, '建物に入っても迷子の子がついてくる');
-s = await tapTile(16, 30);
+// 寄り道の遊び: ステージ担当に話しかけると、客席誘導に誘われる
+check(await talkTo(8, 46), 'ステージ担当に話しかけられる');
+await readDialog();
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
-check(!(await page.isDisabled('.floor-btn[data-floor="4"]')), '用事のない 4F にも行ける');
-await page.tap('.floor-btn[data-floor="3"]');
-await wait(500);
-s = await state();
-check(s.map === 'ichi3' && s.x === 16 && s.y === 29, `3F の同じ位置の階段に出る（${s.map} ${s.x},${s.y}）`);
-await shot('08-ichi3');
-
-// 3F の廊下の人に聞いて回る（2 人）→ 保護者に話しかける
-async function talkTo(x, y) {
-  for (let i = 0; i < 6 && (await state()).dialog === false; i++) {
-    await tapTile(x, y);
-    await wait(300);
-  }
-}
-check((await state()).route.startsWith('ヒント'), `同じ階では矢印のかわりに手がかりが出る（${(await state()).route}）`);
-await talkTo(14, 12);
-check((await state()).dialog, '北の廊下の人に聞ける');
-await readDialog();
-s = await state();
-check(s.got.length === 1 && (await page.textContent('#objective')).includes('1/2'), `聞いた数が目的に出る（${s.got}）`);
-// 吹き抜けの東側の廊下を通って南の廊下へ（画面の外の端をタップすると吹き抜けに当たるので、近くを順に）
-await tapTile(16, 20);
-await tapTile(16, 30);
-await talkTo(22, 33);
-await readDialog();
-s = await state();
-check(s.step === 5, `2 人に聞くと保護者を探すステップへ（step ${s.step}）`);
-await talkTo(7, 22);
-check((await state()).dialog, '保護者に話しかけられる');
-await readDialog();
-s = await state();
-check(s.step === 6 && !s.follower, `迷子の子を送り届けて次へ（step ${s.step}）`);
-await readDialog();
-
-// 落とし物: 1 つ拾ってから再読み込みしても、拾った数が残る
-await page.evaluate(() => window.__game.teleport('media1', 33, 12));
-await wait(200);
-s = await tapTile(34, 12);
-await wait(200);
-check((await state()).dialog, '落とし物のマスに歩くと拾える');
-await readDialog();
-s = await state();
-check(s.got.length === 1 && s.items.length === 0, `拾った物は消える（${s.got}）`);
-await page.reload();
-await wait(600);
-await page.tap('#btn-continue');
-await wait(400);
-await readDialog();
-s = await state();
-check(s.step === 6 && s.got.length === 1 && (await page.textContent('#objective')).includes('1/3'), `再読み込みしても拾った数が残る（${s.got} ${await page.textContent('#objective')}）`);
-check(s.target && s.route.includes('へ'), `まだの落とし物の建物へ案内が出る（${s.route}）`);
-
-// 客席誘導のミニゲーム: ステージ前の通路に着くと始まり、タップで遊べる
-await page.evaluate(() => window.__game.goto(2));
-await page.evaluate(() => window.__game.skipDialog());
-await page.evaluate(() => window.__game.teleport('outdoor', 17, 43));
-await wait(200);
-await tapTile(16, 43);
-await wait(300);
-await readDialog();
+check(true, '話したあとに遊びに誘われる');
+await shot('05-offer');
+await page.tap('.floor-btn[data-choice="yes"]');
 await page.waitForSelector('#mg:not([hidden])', { timeout: 3000 });
-check((await state()).minigame, 'ミニゲームの説明が出る');
-await shot('09-seat-intro');
 await page.tap('#mg .btn');
 await wait(200);
-await shot('09-seat-play');
+await shot('06-seat');
 for (let i = 0; i < 40; i++) {
   const left = await page.$$('#mg .mg-seat:not(.taken):not(.mine)');
   if (!left.length || !(await page.isVisible('#mg .mg-seats'))) break;
@@ -239,74 +172,124 @@ for (let i = 0; i < 40; i++) {
   await wait(80);
 }
 await page.waitForSelector('#mg .mg-result', { timeout: 45000 });
-check(true, '客席誘導が最後まで遊べて結果が出る');
-await shot('09-seat-result');
 await page.tap('#mg .btn');
 await wait(300);
-check(!(await state()).minigame && (await state()).dialog, '結果のあとは終わりのセリフへ');
+await readDialog();
+check((await state()).found.includes('asobi:seat'), '客席誘導を遊ぶと、遊びが発見ノートに残る');
+
+// ひみつの場所: 近くに来ると光り、そのマスに行くと見つかる
+await page.evaluate(() => window.__game.teleport('ichi1', 11, 25));
+await wait(200);
+await tapTile(11, 24);
+s = await state();
+check(s.items.includes('skylight'), `近くに来ると、ひみつの場所が光る（${s.items}）`);
+await shot('07-secret');
+await tapTile(11, 22);
+await wait(200);
+check((await state()).dialog, 'ひみつの場所のマスに行くと見つかる');
+await readDialog();
+check((await state()).found.includes('himitsu:skylight'), 'ひみつの場所が発見ノートに残る');
+
+// 発見ノート
+await page.tap('#btn-note');
+await wait(200);
+s = await state();
+check(s.note && (await page.textContent('#note-total')).startsWith(`${s.found.length} /`), `発見ノートが開き、数が合う（${await page.textContent('#note-total')}）`);
+await page.tap('.note-tab[data-cat="himitsu"]');
+await wait(100);
+check((await page.textContent('#note-list')).includes('天窓の真下'), '種類を切りかえると、見つけたものの名前が並ぶ');
+await shot('08-note');
+await page.tap('#note-close');
+await wait(100);
+check(!(await state()).note && !(await state()).busy, '発見ノートを閉じると歩ける');
+
+// 途中で再読み込みしても、同じ時刻・同じ場所から続けられる
+const before = await state();
+await page.reload();
+await wait(600);
+check(await page.isVisible('#btn-continue') && (await page.textContent('#btn-continue')).includes('テスト'), '再読み込みすると「つづきから」が出る');
+await page.tap('#btn-continue');
+await wait(400);
+s = await state();
+check(s.map === before.map && s.x === before.x && s.y === before.y && !s.dialog, `続きから再開すると同じ場所に立ち、朝の会話は出ない（${s.map} ${s.x},${s.y}）`);
+check(s.found.length === before.found.length && Math.abs(s.minute - before.minute) <= 10, `発見と時刻が残る（${s.found.length} 件 ${s.clock}）`);
+
+// 控室の先輩に話しかけて、今日はあがる
+await page.evaluate(() => window.__game.teleport('shokudo2', 8, 6));
+await wait(200);
+check(await talkTo(8, 4), '先輩に話しかけられる');
+await readDialog();
+await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
+check((await page.textContent('#floors-title')).includes('あがる'), '先輩に「今日はあがる？」と聞かれる');
+await page.tap('.floor-btn[data-choice="end"]');
+await wait(200);
 await readDialog();
 s = await state();
-check(s.step === 3, `ミニゲームのあと次のステップへ（step ${s.step}）`);
-
-// 残りは自動で進めて、章の終わりまで
-for (let i = 0; i < 10 && !(await state()).end; i++) {
-  await page.evaluate(() => window.__game.skipDialog());
-  await page.evaluate(() => window.__game.completeStep());
-  await wait(100);
-}
-s = await state();
-check(s.end, '1日目の終わりの画面が出る');
+check(s.end && (await page.textContent('#end-found')).includes(`今日の発見 ${s.today} 件`) && s.today >= 7, `1日目の終わりの画面に、再読み込みの前の分も含めた今日の発見が出る（${s.today} 件）`);
 await shot('09-end');
 check(await page.isVisible('#btn-next') && (await page.textContent('#btn-next')).includes('2日目'), '「2日目へ」のボタンが出る');
 await page.tap('#btn-title');
 await wait(300);
-check(await page.isVisible('#btn-continue') && (await page.textContent('#btn-continue')).includes('2日目'), 'タイトルの「つづきから」が 2日目になる');
-check(await page.isVisible('#day-pick button[data-chapter="day2"]'), 'タイトルで 2日目を選べる');
+check((await page.textContent('#btn-continue')).includes('2日目の朝'), 'タイトルの「つづきから」が 2日目の朝になる');
+check(await page.isVisible('#day-pick button[data-day="2"]'), 'タイトルで 2日目を選べる');
 
-// ---- 2日目・3日目: 新しい建物に入れて、最後まで進める
+// ---- 2日目・3日目: 発見ノートを持ったまま進み、最後の日を終える
+const found1 = (await state()).found.length;
 await page.tap('#btn-continue');
 await wait(400);
 s = await state();
-check(s.chapter === 'day2' && s.step === 0, `2日目が始まる（${s.chapter} step ${s.step}）`);
-await page.evaluate(() => window.__game.skipDialog());
-for (const m of ['shokudo3', 'ichi1', 'ichi2', 'ichi3', 'ichi4', 'media1', 'media2', 'media3', 'media4', 'media5', 'media6', 'ls1', 'ls2', 'ls3', 'ls4', 'ls5', 'ls6']) {
+check(s.day === 2 && s.dialog && s.found.length === found1, `2日目が始まり、発見ノートが続いている（${s.day}日目 ${s.found.length} 件）`);
+await readDialog(); // 朝の会話と、続けて流れる朝の無線
+for (const m of ['ichi2', 'ichi3', 'ichi4', 'media1', 'media3', 'media5', 'media6', 'ls2', 'ls4', 'ls6']) {
   await page.evaluate((id) => window.__game.teleport(id, ...window.__game.spawnOf(id)), m);
-  await wait(120);
-  s = await state();
-  check(s.map === m, `${m} を表示できる`);
+  await wait(100);
+  check((await state()).map === m, `${m} を表示できる`);
 }
-await shot('10-day2-map');
-async function playChapter(id) {
-  for (let i = 0; i < 20; i++) {
-    s = await state();
-    if (s.end || s.chapter !== id) return;
-    await page.evaluate(() => window.__game.skipDialog());
-    await page.evaluate(() => window.__game.completeStep());
-    await wait(80);
-  }
-}
-await page.evaluate(() => window.__game.goto(0));
-await playChapter('day2');
-s = await state();
-check(s.end && (await page.textContent('#btn-next')).includes('3日目'), '2日目の終わりに「3日目へ」が出る');
+await page.evaluate(() => window.__game.endDay());
+await wait(100);
+await page.evaluate(() => window.__game.skipDialog());
+await wait(100);
+check((await state()).end && (await page.textContent('#btn-next')).includes('3日目'), '2日目の終わりに「3日目へ」が出る');
 await page.tap('#btn-next');
-await wait(400);
-await playChapter('day3');
-s = await state();
-check(s.end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
+await wait(300);
+await readDialog();
+await page.evaluate(() => window.__game.setClock('18:00'));
+await wait(300);
+const close3 = (await readDialog()).join(' ');
+check(close3.includes('すべての一般公開が終了'), '最終日の 18:00 に、一般公開の終わりの無線が流れる');
+check((await state()).route.includes('先輩'), '一般公開が終わると、控室へ戻る案内が出る');
+await page.evaluate(() => window.__game.endDay());
+await wait(100);
+await page.evaluate(() => window.__game.skipDialog());
+await wait(100);
+check((await state()).end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
 check(!(await page.isVisible('#btn-next')), '最後の日には「次へ」が出ない');
-await shot('11-final');
+await shot('10-final');
 await page.tap('#btn-title');
 await wait(300);
-check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pick button[data-chapter="day3"]'), '全部終えたら「つづきから」は消え、日を選べる');
+check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pick button[data-day="3"]'), '全部終えたら「つづきから」は消え、好きな日を選べる');
+await page.tap('#day-pick button[data-day="2"]');
+await wait(300);
+s = await state();
+check(s.day === 2 && s.found.length >= found1, `選んだ日を、発見ノートを持ったまま歩き直せる（${s.day}日目）`);
+await page.evaluate(() => window.__game.skipDialog());
+await page.tap('#btn-note').catch(() => {});
+await wait(100);
+await page.keyboard.press('Escape');
+await wait(100);
+await page.evaluate(() => { document.getElementById('btn-title').click(); });
+await wait(200);
+await page.evaluate(() => window.__game.skipDialog());
 
-// ---- 散策モード（テスト用）: 話を進めず、日・時刻・場所を自由に変えられる。保存は変わらない
+// ---- 散策モード（テスト用）: 日・時刻・場所を自由に変えられる。発見も保存も変わらない
 {
+  await page.goto(new URL('game.html?debug=1', url).href);
+  await wait(500);
   const saved = await page.evaluate(() => localStorage.getItem('happi-days-save'));
   await page.tap('#btn-free');
   await wait(400);
   s = await state();
-  check(s.started && s.map === 'outdoor' && !s.dialog && !s.target, `散策モードは会話も目的地もなしで始まる（${s.map}）`);
+  check(s.started && s.free && s.map === 'outdoor' && !s.dialog, `散策モードは会話なしで始まる（${s.map}）`);
   check(await page.isVisible('#free-bar'), '散策モードの操作が出る');
   const t0 = s.clock;
   await page.tap('#free-time');
@@ -314,7 +297,7 @@ check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pic
   check((await state()).clock !== t0, `時刻を変えられる（${t0} → ${(await state()).clock}）`);
   await page.tap('#free-day');
   await wait(150);
-  check((await state()).chapter === 'day2', '日を変えられる');
+  check((await state()).day === 2, '日を変えられる');
   await page.tap('#free-warp');
   await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
   await page.tap('.floor-btn[data-map="ls4"]');
@@ -326,7 +309,7 @@ check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pic
   await wait(150);
   s = await state();
   check(s.map === 'ls4' && !s.busy && !s.floors, 'ワープの一覧は「やめる」で閉じられる');
-  check(await page.evaluate(() => localStorage.getItem('happi-days-save')) === saved, '散策モードでは保存が変わらない');
+  check(s.found.length === 0 && await page.evaluate(() => localStorage.getItem('happi-days-save')) === saved, '散策モードでは発見も保存も変わらない');
   await page.tap('#free-exit');
   await wait(300);
   check(await page.isVisible('#btn-day') && !(await page.isVisible('#hud')), '散策モードからタイトルへ戻れる');
@@ -349,25 +332,27 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   await kp.waitForTimeout(500);
   await kp.focus('#btn-day');
   await kp.keyboard.press('Enter');
+  await kp.waitForTimeout(200);
+  check(await kp.evaluate(() => document.activeElement.id === 'name-input'), 'Enter で名前の欄へ進む');
+  await kp.keyboard.type('キー');
+  await kp.keyboard.press('Enter');
   await kp.waitForTimeout(400);
   let k = await ks();
-  check(k.started && k.dialog, 'Enter で当日編を始めると会話が出る');
+  check(k.started && k.dialog && k.name === 'キー', '名前を打って Enter で始まり、会話が出る');
   const live = await kp.textContent('#dialog-live');
   check(live && live.length > 2, `会話が読み上げ用の欄にも入る（${live?.slice(0, 20)}…）`);
   for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press('Enter'); await kp.waitForTimeout(40); }
   k = await ks();
   check(!k.dialog, 'Enter で会話を最後まで送れる');
-  const before = [k.x, k.y];
+  const start = [k.x, k.y];
   for (const key of ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp']) {
     await kp.keyboard.press(key);
     await kp.waitForTimeout(260);
     k = await ks();
-    if (k.x !== before[0] || k.y !== before[1]) break;
+    if (k.x !== start[0] || k.y !== start[1]) break;
   }
-  check(k.x !== before[0] || k.y !== before[1], `矢印キーで 1 マス歩ける（${before} → ${k.x},${k.y}）`);
+  check(k.x !== start[0] || k.y !== start[1], `矢印キーで 1 マス歩ける（${start} → ${k.x},${k.y}）`);
   // 総合インフォメーションの人の西に立って、東を向いて Enter
-  await kp.evaluate(() => window.__game.goto(1));
-  await kp.evaluate(() => window.__game.skipDialog());
   await kp.evaluate(() => window.__game.teleport('outdoor', 41, 49));
   await kp.keyboard.press('ArrowRight');
   await kp.waitForTimeout(260);
@@ -378,6 +363,17 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');
   for (let i = 0; i < 80 && (await ks()).dialog; i++) { await kp.keyboard.press(' '); await kp.waitForTimeout(40); }
   check(!(await ks()).dialog, 'スペースでも会話を送れる');
+  // 発見ノートを Enter で開き、矢印キーで種類を切りかえ、Escape で閉じる
+  await kp.focus('#btn-note');
+  await kp.keyboard.press('Enter');
+  await kp.waitForTimeout(150);
+  check((await ks()).note, 'Enter で発見ノートを開ける');
+  await kp.keyboard.press('ArrowRight');
+  await kp.waitForTimeout(100);
+  check(await kp.evaluate(() => document.activeElement.dataset.cat === 'basho'), '矢印キーで種類を切りかえられる');
+  await kp.keyboard.press('Escape');
+  await kp.waitForTimeout(100);
+  check(!(await ks()).note && !(await ks()).busy, 'Escape で発見ノートを閉じられる');
   // 階段に乗って、Escape で階の選択をやめる
   await kp.evaluate(() => window.__game.teleport('ichi1', 16, 29));
   await kp.keyboard.press('ArrowDown');

@@ -1,17 +1,18 @@
 // ゲームのデータを、ブラウザなしで機械的に確かめる。
 // 使い方: node scripts/check-game.mjs
 //   - 出入口と階段・エスカレーターの行き先が存在し、立てるマスになっている
-//   - 各ステップの開始地点から、目的の人のとなりまでたどり着ける
-//   - ストーリーの人・開始地点が、立てるマスにいる
+//   - 登場人物・ひみつの場所が立てるマスにあり、控室からたどり着ける
+//   - 発見ノートの一覧に重複がなく、どの種類にも中身がある
 //   - タイムテーブルの時刻が会場ごとに重なっていない
 //   - ステージ前に観客の立てるマスが足りている
 //   - ラーニングスクエアの廊下が 2 マス以上ある
 //   - 教室の企画（ROOM_PROJECTS）が、どれもどこかの部屋の札になっている。札が長すぎない
-//   - 探し物が立てるマスにあり、開始地点からたどり着ける。ミニゲームの種類があり、場所に行ける
+//   - 寄り道の遊びのミニゲームがあり、問題に答えがある
 //   - 客席誘導の並びは、どの段でも全員を座らせられる
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
-import { walkable, planRoute, pathToAdjacent } from '../src/game-path.js';
-import { STORY, NPCS, LOOKS, isNpcVisible } from '../src/game-story.js';
+import { walkable, planRoute } from '../src/game-path.js';
+import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
+import { CATEGORIES, buildCatalog, secretOpen, callSign, cleanName } from '../src/game-world.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
@@ -92,80 +93,59 @@ for (const map of Object.values(MAPS).filter((m) => m.building === 'ls')) {
   pass();
 }
 
-// ---- ストーリー
+// ---- 登場人物・ひみつの場所・発見ノート
+const START = { map: 'shokudo2', x: 4, y: 6 };
 for (const n of NPCS) {
   const m = MAPS[n.map];
   if (!check(m, `${n.id} のマップ ${n.map} がない`)) continue;
   check(m.solid[n.y * m.w + n.x] === 0 && !m.trigger[n.y * m.w + n.x], `${n.id} が立てないマス (${n.x},${n.y}) にいる`);
   check(LOOKS[n.look], `${n.id} の見た目 ${n.look} がない`);
+  check(planRoute(MAPS, START, n, { adjacent: true }), `控室から ${n.id} のところへ行けない`);
+  for (const d of [1, 2, 3]) check(talkFor(n, d)?.length, `${n.id} の ${d}日目のセリフがない`);
+  if (n.game) check(GAMES[n.game], `${n.id} の遊び ${n.game} がない`);
   pass();
 }
-// 見える期間（visible.from / until）が実在するステップを指している
-for (const n of NPCS) {
-  check(!n.chapter || STORY[n.chapter], `${n.id} の章 ${n.chapter} がない`);
-  for (const id of Object.keys(STORY)) {
-    let err = null;
-    try { isNpcVisible(n, id, 0); } catch (e) { err = e; }
-    check(!err, `${n.id} の visible が ${id} で使えない: ${err?.message}`);
-  }
+check(new Set(NPCS.map((n) => n.id)).size === NPCS.length, '登場人物の id が重複している');
+for (const sc of SECRETS) {
+  const m = MAPS[sc.map];
+  if (!check(m, `ひみつ ${sc.id} のマップ ${sc.map} がない`)) continue;
+  check(m.solid[sc.y * m.w + sc.x] === 0 && !m.trigger[sc.y * m.w + sc.x], `ひみつ ${sc.id} が立てないマス (${sc.x},${sc.y}) にある`);
+  check(!NPCS.some((n) => n.map === sc.map && n.x === sc.x && n.y === sc.y), `ひみつ ${sc.id} が人と同じマスにある`);
+  check(planRoute(MAPS, START, sc), `控室からひみつ ${sc.id} へ行けない`);
+  check(sc.title && sc.hint && sc.text?.length, `ひみつ ${sc.id} に title・hint・text がない`);
+  // いつかは見られる（日と時刻の幅が 10:00〜18:30 のどこかにある）
+  check([1, 2, 3].some((d) => [600, 700, 800, 900, 960, 990, 1030, 1080, 1100].some((mm) => secretOpen(sc, d, mm))), `ひみつ ${sc.id} が見られる時間がない`);
   pass();
 }
-for (const [id, ch] of Object.entries(STORY)) {
-  const steps = ch.steps;
-  const ids = steps.map((s) => s.id);
-  check(ids.every(Boolean) && new Set(ids).size === ids.length, `${id} のステップ id が空か重複している`);
-  check(steps.at(-1).goal?.end, `${id} の最後のステップが章の終わりになっていない`);
-  for (const [i, s] of steps.entries()) {
-    const m = MAPS[s.start.map];
-    if (!check(m && walkable(m, s.start.x, s.start.y), `${id} ステップ${i} の開始地点が立てないマス`)) continue;
-    if (s.goal?.talk) {
-      const npc = NPCS.find((n) => n.id === s.goal.talk);
-      if (!check(npc, `${id} ステップ${i} の相手 ${s.goal.talk} がいない`)) continue;
-      const visible = isNpcVisible(npc, id, i);
-      check(visible, `${id} ステップ${i} で ${npc.id} が表示されていない`);
-      const route = planRoute(MAPS, s.start, npc, { adjacent: true });
-      check(route, `${id} ステップ${i}: 開始地点から ${npc.id} のところへたどり着けない`);
-      // 前のステップの終わり（相手のとなり）からも行ける
-      if (i > 0 && steps[i - 1].goal?.talk) {
-        const prev = NPCS.find((n) => n.id === steps[i - 1].goal.talk);
-        const pm = MAPS[prev.map];
-        const adj = pathToAdjacent(pm, prev.x, prev.y + 1, prev.x, prev.y)?.at ?? [prev.x, prev.y + 1];
-        check(planRoute(MAPS, { map: prev.map, x: adj[0], y: adj[1] }, npc, { adjacent: true }), `${id} ステップ${i}: 前のステップの場所から ${npc.id} へ行けない`);
-      }
-      pass();
-    }
-    if (s.goal?.collect) {
-      const items = s.goal.collect;
-      check(items.length && new Set(items.map((it) => it.id)).size === items.length, `${id} ステップ${i} の探し物の id が空か重複している`);
-      for (const it of items) {
-        const im = MAPS[it.map];
-        if (!check(im, `${id} ${it.id} のマップ ${it.map} がない`)) continue;
-        check(im.solid[it.y * im.w + it.x] === 0 && !im.trigger[it.y * im.w + it.x], `${id} ${it.id} が立てないマス (${it.x},${it.y}) にある`);
-        check(!NPCS.some((n) => n.map === it.map && n.x === it.x && n.y === it.y), `${id} ${it.id} が人と同じマスにある`);
-        check(it.hint && it.label, `${id} ${it.id} に hint か label がない`);
-        if (it.look) check(LOOKS[it.look], `${id} ${it.id} の見た目 ${it.look} がない`);
-        check(planRoute(MAPS, s.start, it, { adjacent: !!it.look }), `${id} ステップ${i}: 開始地点から ${it.id} へたどり着けない`);
-        pass();
-      }
-    }
-    if (s.goal?.game) {
-      check(MINIGAMES.includes(s.goal.game), `${id} ステップ${i} のミニゲーム ${s.goal.game} がない`);
-      if (s.goal.at) {
-        const am = MAPS[s.goal.at.map];
-        check(am && walkable(am, s.goal.at.x, s.goal.at.y), `${id} ステップ${i} のミニゲームの場所が立てないマス`);
-        check(planRoute(MAPS, s.start, s.goal.at), `${id} ステップ${i}: 開始地点からミニゲームの場所へ行けない`);
-      }
-      if (s.goal.game === 'radio') {
-        for (const r of s.goal.rounds ?? []) check(r.choices?.length >= 2 && r.answer >= 0 && r.answer < r.choices.length, `${id} ステップ${i} の無線の問題の答えがない`);
-        check(s.goal.rounds?.length, `${id} ステップ${i} の無線の問題がない`);
-      }
-      check(s.result?.win && s.result?.lose, `${id} ステップ${i} にミニゲームの結果ごとのセリフ（result）がない`);
-      pass();
-    }
-    if (s.follower) check(NPCS.some((n) => n.id === s.follower), `${id} ステップ${i} のついてくる人 ${s.follower} がいない`);
-    check(/^\d{2}:\d{2}$/.test(s.clock), `${id} ステップ${i} の時刻 ${s.clock} の形`);
-    if (i > 0) check(toMin(s.clock) >= toMin(steps[i - 1].clock), `${id} ステップ${i} の時刻が前より戻っている`);
+check(new Set(SECRETS.map((sc) => sc.id)).size === SECRETS.length, 'ひみつの id が重複している');
+for (const [id, g] of Object.entries(GAMES)) {
+  for (const d of [1, 2, 3]) {
+    const def = g.def(d);
+    check(MINIGAMES.includes(def.game), `遊び ${id} のミニゲーム ${def.game} がない`);
+    if (def.game === 'radio') for (const r of def.rounds) check(r.choices?.length >= 2 && r.answer >= 0 && r.answer < r.choices.length, `遊び ${id} の問題の答えがない`);
   }
+  check(g.win?.length && g.lose?.length && g.ask && g.title, `遊び ${id} のセリフが足りない`);
+  check(NPCS.some((n) => n.game === id), `遊び ${id} に誘う人がいない`);
+  pass();
+}
+for (const r of [...RADIO_ROUNDS, ...QUIZ_ROUNDS]) { check(r.choices.length === 3 && r.answer >= 0 && r.answer < 3, `問題「${r.text.slice(0, 10)}」の選択肢`); pass(); }
+check(NPCS.some((n) => n.endsDay && n.map === DAY_TEXT[1].start.map), '朝の控室に、1 日を終える人がいない');
+for (const [d, t] of Object.entries(DAY_TEXT)) {
+  check(walkable(MAPS[t.start.map], t.start.x, t.start.y), `${d}日目の朝の場所が立てないマス`);
+  check(t.enter?.length && t.endLines?.length && t.aruaru, `${d}日目のセリフが足りない`);
+  pass();
+}
+{
+  const games = Object.entries(GAMES).map(([id, g]) => ({ id, ...g }));
+  const catalog = buildCatalog(MAPS, { npcs: NPCS, secrets: SECRETS, games });
+  check(new Set(catalog.map((d) => d.id)).size === catalog.length, '発見の id が重複している');
+  for (const c of CATEGORIES) check(catalog.some((d) => d.cat === c.id), `発見の種類 ${c.name} が 1 つもない`);
+  check(catalog.every((d) => d.title && d.area), '発見に名前か場所がない');
+  // 落とし物などの、遊んで楽しくない札は発見にしない
+  check(!catalog.some((d) => /落とし物|お手洗い|空き教室/.test(d.title)), '発見にしない札が入っている');
+  check(callSign({ year: 1, name: 'あいう' }) === '運営系統総務局1年あいう', '無線の名乗りの形');
+  check(cleanName('  あい\u0007うえおかきくけこ ') === 'あいうえおかきく', '名前の整え方');
+  pass();
 }
 
 // ---- 客席誘導: 答えの座り方があり、どの段でも全員が座れる（乱数を変えて何度も作る）
@@ -214,25 +194,22 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
 
 // ---- 保存データの読み込み（壊れたデータでも落ちない）
 {
-  const first = Object.keys(STORY)[0];
-  const good = { v: SAVE_V, chapter: first, step: 1, cleared: {} };
-  check(normalizeSave(good, STORY)?.step === 1, '正しい保存データが読めない');
-  check(normalizeSave({ ...good, step: 999 }, STORY)?.step === 0, '範囲外のステップが 0 に戻らない');
-  check(normalizeSave({ ...good, step: -1 }, STORY)?.step === 0, '負のステップが 0 に戻らない');
-  check(normalizeSave({ ...good, step: '2' }, STORY)?.step === 0, '数でないステップが 0 に戻らない');
-  check(normalizeSave({ ...good, v: SAVE_V + 1 }, STORY) === null, '版の違う保存データを読んでしまう');
-  check(normalizeSave({ ...good, chapter: 'nope' }, STORY) === null, '無い章の保存データを読んでしまう');
-  check(normalizeSave({ ...good, chapter: 'constructor' }, STORY) === null, '章の名前で Object の中身を読んでしまう');
-  check(normalizeSave(null, STORY) === null && normalizeSave('x', STORY) === null, '保存データでない値を読んでしまう');
-  // 探し物の途中: そのステップにある物だけ残し、重複を消す
-  const ci = Object.entries(STORY).flatMap(([cid, ch]) => ch.steps.map((st, i) => [cid, i, st])).find(([, , st]) => st.goal?.collect);
-  if (check(ci, '探し物のステップがない')) {
-    const [cid, i, st] = ci;
-    const one = st.goal.collect[0].id;
-    const r = normalizeSave({ v: SAVE_V, chapter: cid, step: i, cleared: {}, got: [one, one, 'nope', 3] }, STORY);
-    check(JSON.stringify(r?.got) === JSON.stringify([one]), `探し物の途中の保存が正しく読めない ${JSON.stringify(r?.got)}`);
-    check(JSON.stringify(normalizeSave({ v: SAVE_V, chapter: cid, step: i, cleared: {} }, STORY)?.got) === '[]', 'got のない保存データが読めない');
-  }
+  const ids = new Set(['a', 'b']);
+  const opt = { days: 3, ids, canStand: (map, x, y) => map === 'outdoor' && x === 1 && y === 1 };
+  const good = { v: SAVE_V, day: 2, minute: 700, at: { map: 'outdoor', x: 1, y: 1 }, found: ['a', 'a', 'zzz', 3], today: ['a', 'b'], cleared: { 1: true, x: true }, name: ' 名前 ', year: 1 };
+  const r = normalizeSave(good, opt);
+  check(r?.day === 2 && r.minute === 700 && r.at?.map === 'outdoor', '正しい保存データが読めない');
+  check(JSON.stringify(r?.found) === '["a"]', '発見の重複・不明な id が消えない');
+  check(JSON.stringify(r?.today) === '["a"]', 'その日の発見が、見つけた物の中だけにならない');
+  check(JSON.stringify(r?.cleared) === '{"1":true}', '終えた日の形が整わない');
+  check(r?.name === '名前', '名前の前後の空白が消えない');
+  check(normalizeSave({ ...good, day: 9 }, opt)?.day === 1, '範囲外の日が 1 に戻らない');
+  check(normalizeSave({ ...good, at: { map: 'outdoor', x: 5, y: 5 } }, opt)?.at === null, '立てない場所の保存を使ってしまう');
+  check(normalizeSave({ ...good, minute: 'x' }, opt)?.minute === null, '数でない時刻を使ってしまう');
+  check(normalizeSave({ ...good, v: SAVE_V + 1 }, opt) === null, '版の違う保存データを読んでしまう');
+  check(normalizeSave({ ...good, name: '   ' }, opt) === null, '名前のない保存データを読んでしまう');
+  check(normalizeSave({ ...good, year: 7 }, opt) === null, '学年がおかしい保存データを読んでしまう');
+  check(normalizeSave(null, opt) === null && normalizeSave('x', opt) === null, '保存データでない値を読んでしまう');
   pass();
 }
 

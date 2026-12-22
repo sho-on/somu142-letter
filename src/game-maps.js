@@ -142,12 +142,12 @@ function buildOutdoor() {
   door(9, 26, { map: 'shokudo1', x: 14, y: 4 }, { x: 10, y: 26 }); // 食堂は広場に面した東
   door(37, 40, { map: 'media1', x: 38, y: 8 }, { x: 38, y: 40 }); // メディア棟の入口は東
   door(16, 40, { map: 'ls1', x: 30, y: 1 }, { x: 16, y: 39 }); // ラーニングスクエアは北の東寄り
-  const closed = (x, y, msg) => objects.push({ type: 'door', x, y, walkable: false, msg });
-  closed(13, 24, ['明大マートは大にぎわい。', 'お仕事中なので、買い物はまたあとで。']);
-  closed(45, 42, ['図書館は明大祭のあいだもしずか。', '3日目は、中のホールでトークセッションがある。']);
-  closed(13, 10, ['体育館。今日は用事がない。']);
-  closed(13, 17, ['第二学生会館。1F のラウンジでは、ダンスや演奏の企画をやっている。', '今日は用事がないので、また今度。']);
-  closed(8, 16, ['部室センター B 棟の多目的ホール。', '中からバンドの演奏が聞こえる。']);
+  const closed = (x, y, name, msg) => objects.push({ type: 'door', x, y, name, walkable: false, msg });
+  closed(13, 24, '明大マート', ['明大マートは大にぎわい。', 'レジに長い列。買い物はまたあとで。']);
+  closed(45, 42, '和泉図書館', ['図書館は明大祭のあいだもしずか。', '3日目は、中のホールでトークセッションがある。']);
+  closed(13, 10, '体育館', ['体育館。中は今日はしずか。']);
+  closed(13, 17, '第二学生会館', ['第二学生会館。1F のラウンジでは、ダンスや演奏の企画をやっている。', '中は人でいっぱい。また今度のぞいてみよう。']);
+  closed(8, 16, '部室センター B 棟', ['部室センター B 棟の多目的ホール。', '中からバンドの演奏が聞こえる。']);
 
   // ステージ・総合インフォメーション・模擬店など（置き物）
   objects.push(
@@ -155,7 +155,7 @@ function buildOutdoor() {
     { type: 'stage', id: 'perf', name: 'パフォーマンスエリア', x: 28, y: 34, w: 3, h: 2, face: 'north' },
     { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
     { type: 'info', name: '総合インフォメーション', x: 43, y: 38, w: 2, h: 3 }, // 西向き（正門からの通路に受付を向ける）
-    { type: 'planter-round', x: 40, y: 30, w: 3, h: 3, msg: ['エントランスエリアの後ろの、丸い植え込み。', '待ち合わせの目印になっている。'] },
+    { type: 'planter-round', name: '丸い植え込み', x: 40, y: 30, w: 3, h: 3, msg: ['エントランスエリアの後ろの、丸い植え込み。', '待ち合わせの目印になっている。'] },
     { type: 'gate', name: '第142回明大祭', x: 41, y: 47, w: 4, h: 1, walkable: true },
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
     { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
@@ -191,14 +191,14 @@ function buildOutdoor() {
   ];
   for (const [x, y, label, color, msg] of booths) objects.push({ type: 'tent', x, y, w: 2, h: 2, label, color, msg });
   objects.push(
-    { type: 'cafe', x: 8, y: 38, w: 3, walkable: false, msg: ['白い長テーブルと赤い椅子。', 'ラーニングスクエアの前は、ひと休みする人でいっぱい。'] },
+    { type: 'cafe', name: 'LS 前のテーブル', x: 8, y: 38, w: 3, walkable: false, msg: ['白い長テーブルと赤い椅子。', 'ラーニングスクエアの前は、ひと休みする人でいっぱい。'] },
     // 屋外の休憩所・ごみステーション（GS）・自販機は、明大祭公式サイトのキャンパスマップの説明どおりの場所に置く
-    { type: 'bench', x: 28, y: 23, walkable: false, msg: ['ベンチ。和泉のへそでひと休み。', '模擬店のいい匂いがする。'] },
-    { type: 'bench', x: 16, y: 18, walkable: false, msg: ['第二学生会館の前のベンチ。', 'ここでひと息ついている人が多い。'] },
-    { type: 'bench', x: 11, y: 30, walkable: false, msg: ['メインステージのそばのベンチ。', 'ステージの音がよく聞こえる。'] },
-    { type: 'bench', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
-    { type: 'vending', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', 'こまめな水分補給も、実行委員の大事な仕事。'] },
-    { type: 'vending', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
+    { type: 'bench', name: '和泉のへそのベンチ', x: 28, y: 23, walkable: false, msg: ['ベンチ。和泉のへそでひと休み。', '模擬店のいい匂いがする。'] },
+    { type: 'bench', name: '第二学生会館前のベンチ', x: 16, y: 18, walkable: false, msg: ['第二学生会館の前のベンチ。', 'ここでひと息ついている人が多い。'] },
+    { type: 'bench', name: 'メインステージ横のベンチ', x: 11, y: 30, walkable: false, msg: ['メインステージのそばのベンチ。', 'ステージの音がよく聞こえる。'] },
+    { type: 'bench', name: '図書館横の休憩所', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
+    { type: 'vending', name: '明大マート横の自販機', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', '歩き回る日は、こまめな水分補給がいちばん。'] },
+    { type: 'vending', name: '第一校舎前の自販機', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
     { type: 'trash', x: 38, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
     { type: 'trash', x: 37, y: 44, walkable: false, msg: ['メディア棟の横のごみステーション。', '正門から入ってきた人がよく使う。'] },
     { type: 'trash', x: 20, y: 44, walkable: false, msg: ['ラーニングスクエアとメディア棟のあいだのごみステーション。', '模擬店のごみで、容器がいっぱいになってきた。'] },
@@ -287,7 +287,7 @@ const SHOKUDO2 = indoor({
     ################`,
   stairs: [{ x: 14, y: 1, spawn: { x: 14, y: 2 } }], // 階段は北東
   props: [
-    { type: 'note', x: 5, y: 1, w: 4, label: 'ホワイトボード', msg: ['ホワイトボードに今日の動きが書いてある。', '「11:00 Opening／17:10 Fight on the Stage」'] },
+    { type: 'note', x: 5, y: 1, w: 4, label: 'ホワイトボード', msg: ['ホワイトボードに、3日間のステージの時間がびっしり。', '委員のひとことメモや、差し入れのお礼も書いてある。'] },
     { type: 'note', x: 1, y: 1, w: 3, msg: ['棚には無線機の充電器がずらり。', '充電を忘れると一日がつらい。'] },
     { type: 'note', x: 13, y: 5, w: 2, h: 3, msg: ['段ボールの山。', '中身は予備のガムテープと軍手と養生テープ。'] },
   ],

@@ -1,7 +1,7 @@
 // 画面の描画（ゲームの状態を読むだけで、変えない）
 //
 // scene に必要なもの:
-//   map, layer（マップの動かない層）, npcs, items（探し物の印）, player, follower, hidePlayer, target, busy, clock
+//   map, layer（マップの動かない層）, npcs, items（ひみつの場所の光）, player, follower, hidePlayer, busy, clock
 // opts: { day（何日目）, elapsed（経過ミリ秒。ゆれ・点滅に使う） }
 import { T, personSprite, drawObject, drawDecor } from './game-sprites.js';
 import { stageStatus, toMin } from './game-timetable.js';
@@ -137,20 +137,10 @@ export function createRenderer(canvas, { hud }) {
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
 
-    // 案内: 目的の人には「！」、話の登場人物には「…」、扉などには三角
-    const tg = scene.target;
+    // 話せる登場人物の頭の上に「…」
     if (!scene.busy) {
-      const bob = Math.round(Math.sin(elapsed / 200) * 2);
       for (const a of scene.npcs) {
-        if (!a.story && !a.item) continue;
-        const goal = tg?.npc && tg.id === a.id;
-        drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2 + (goal ? bob : 0), goal);
-      }
-      if (tg && !tg.npc) {
-        const sx = tg.x * T - cx + T / 2, sy = tg.y * T - cy - 2 + bob;
-        ctx.fillStyle = '#f3b6c2';
-        ctx.beginPath(); ctx.moveTo(sx - 5, sy - 6); ctx.lineTo(sx + 5, sy - 6); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#7b5aa6'; ctx.fillRect(sx - 1, sy - 5, 2, 2);
+        if (a.story) drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2, false);
       }
     }
 
@@ -159,7 +149,6 @@ export function createRenderer(canvas, { hud }) {
 
     out.drawImage(buf, 0, 0, view.W * view.scale, view.H * view.scale);
     drawLabels(scene, cx, cy, day);
-    drawArrow(scene, cx, cy, elapsed);
   }
 
   // 屋内: 部屋のまわりを建物の壁の色と薄い格子で埋め、部屋に影と枠をつける
@@ -177,7 +166,7 @@ export function createRenderer(canvas, { hud }) {
     ctx.fillRect(-cx - 1, -cy - 1, mw + 2, mh + 2);
   }
 
-  // 探し物の落ちているマスの、きらっと光る印（ゆっくり明滅する）
+  // ひみつの場所の、きらっと光る印（ゆっくり明滅する）
   function drawSparkle(ctx, it, cx, cy, elapsed) {
     const x = Math.round(it.x * T - cx + T / 2), y = Math.round(it.y * T - cy + T / 2);
     const k = (Math.sin(elapsed / 260 + it.x) + 1) / 2;
@@ -310,38 +299,9 @@ export function createRenderer(canvas, { hud }) {
         default: break;
       }
     }
-    // ミニゲームの場所の札
-    const tg = scene.target;
-    if (tg?.label && !scene.busy) label(tg.label, tg.x * T + T / 2 - cx, tg.y * T - cy - 6, { size: 4.6, bg: '#7b5aa6', fg: '#fff' });
   }
 
-  // 目的地が画面の外にあるときは、画面のふちに矢印を出す
-  function drawArrow(scene, cx, cy, elapsed) {
-    const tg = scene.target;
-    if (!tg || scene.busy) return;
-    const tx = tg.x * T + T / 2 - cx, ty = tg.y * T + T / 2 - cy;
-    const margin = 14;
-    // 上の表示（目的・時刻）にかからないように
-    const top = Math.max(margin, hudBottom());
-    if (tx > margin && tx < view.W - margin && ty > top && ty < view.H - margin) return;
-    const px = scene.player.px + T / 2 - cx, py = scene.player.py + T / 2 - cy;
-    const dx = tx - px, dy = ty - py;
-    const kx = dx > 0 ? (view.W - margin - px) / dx : dx < 0 ? (margin - px) / dx : Infinity;
-    const ky = dy > 0 ? (view.H - margin - py) / dy : dy < 0 ? (top - py) / dy : Infinity;
-    const k = Math.max(0, Math.min(kx, ky));
-    const s = view.scale * 7 * (1 + Math.sin(elapsed / 180) * 0.08);
-    out.save();
-    out.translate((px + dx * k) * view.scale, (py + dy * k) * view.scale);
-    out.rotate(Math.atan2(dy, dx));
-    out.fillStyle = '#f3b6c2';
-    out.strokeStyle = '#7b5aa6';
-    out.lineWidth = view.scale;
-    out.beginPath();
-    out.moveTo(s, 0); out.lineTo(-s * 0.7, -s * 0.75); out.lineTo(-s * 0.35, 0); out.lineTo(-s * 0.7, s * 0.75);
-    out.closePath();
-    out.fill(); out.stroke();
-    out.restore();
-  }
+
 
   resize();
   return { resize, draw, screenToTile, tileToScreen };

@@ -19,7 +19,10 @@
   <!-- 画面上部: 目的と時刻 -->
   <div class="hud" id="hud" hidden aria-live="polite">
     <p class="clock" id="clock"></p>
-    <p class="objective" id="objective"></p>
+    <div class="hud-row">
+      <p class="objective" id="objective"></p>
+      <button type="button" class="note-btn" id="btn-note" aria-haspopup="dialog">発見ノート</button>
+    </div>
     <p class="route" id="route"></p>
     <!-- 散策モード（テスト用）の操作 -->
     <div class="free-bar" id="free-bar" hidden>
@@ -51,6 +54,38 @@
   <!-- ミニゲーム（中身は game-minigames.js が作る） -->
   <div class="mg" id="mg" hidden role="dialog" aria-modal="true" aria-labelledby="mg-title"></div>
 
+  <!-- 発見ノート -->
+  <div class="note" id="note" hidden role="dialog" aria-modal="true" aria-labelledby="note-title">
+    <div class="note-box">
+      <p class="note-title" id="note-title">発見ノート</p>
+      <p class="note-total" id="note-total"></p>
+      <div class="note-tabs" id="note-tabs" role="tablist" aria-label="発見の種類"></div>
+      <div class="note-list" id="note-list" role="tabpanel"></div>
+      <button type="button" class="btn" id="note-close">とじる</button>
+    </div>
+  </div>
+
+  <!-- はじめるときの名前 -->
+  <section class="title-screen" id="name-form" hidden>
+    <form class="title-box name-box" id="name-box">
+      <h2>名前を決めよう</h2>
+      <p class="name-lead">無線では「運営系統総務局<span id="name-preview">1年〇〇</span>です」と名乗ります。</p>
+      <label class="name-label" for="name-input">名前（8 文字まで）</label>
+      <input class="name-input" id="name-input" type="text" maxlength="8" autocomplete="off" enterkeyhint="done" required>
+      <fieldset class="name-years">
+        <legend class="name-label">学年</legend>
+        <label><input type="radio" name="year" value="1" checked> 1年</label>
+        <label><input type="radio" name="year" value="2"> 2年</label>
+        <label><input type="radio" name="year" value="3"> 3年</label>
+        <label><input type="radio" name="year" value="4"> 4年</label>
+      </fieldset>
+      <p class="name-note">名前はこの端末の中にだけ残り、どこにも送られません。</p>
+      <p class="name-warn" id="name-warn" hidden>前の記録は消えて、1日目からになります。</p>
+      <button type="submit" class="btn" id="name-ok">はじめる</button>
+      <button type="button" class="btn btn-ghost" id="name-cancel">もどる</button>
+    </form>
+  </section>
+
   <!-- タイトル -->
   <section class="title-screen" id="title">
     <div class="title-box">
@@ -58,12 +93,12 @@
       <p class="title-lead">和泉キャンパスの3日間</p>
       <div class="title-buttons" id="title-buttons">
         <button type="button" class="btn" id="btn-continue" hidden>つづきから</button>
-        <button type="button" class="btn" id="btn-day">当日編<small>1日目から</small></button>
+        <button type="button" class="btn" id="btn-day">はじめから<small>名前を決めて、1日目から</small></button>
         <div class="day-pick" id="day-pick" hidden></div>
         <button type="button" class="btn btn-ghost" id="btn-prep" disabled>準備編<small>準備中</small></button>
         <button type="button" class="btn btn-ghost" id="btn-free">散策モード<small>テスト用・話を進めずに自由に歩ける</small></button>
       </div>
-      <p class="title-note">紫の法被を着た実行委員になって、<wbr>明大祭の3日間を<wbr>走り回ろう。<br>行きたい場所を<wbr>タップすると<wbr>歩きます。<br><span class="keys">キーボードなら<wbr>矢印キーで<wbr>歩いて、<wbr>Enter で<wbr>話しかけます。</span></p>
+      <p class="title-note">紫の法被を着た実行委員になって、<wbr>明大祭の3日間を<wbr>のんびり歩こう。<wbr>企画や場所を調べると、<wbr>発見ノートに残ります。<br>行きたい場所を<wbr>タップすると<wbr>歩きます。<br><span class="keys">キーボードなら<wbr>矢印キーで<wbr>歩いて、<wbr>Enter で<wbr>話しかけます。</span></p>
       <p class="closed" id="closed" hidden>公開期間は<wbr>終了しました。<br>遊んでくださって、<wbr>ありがとうございました。</p>
       <a class="back-link" href="./">手紙のページへ</a>
     </div>
@@ -74,6 +109,7 @@
     <div class="end-box">
       <p class="end-day" id="end-day"></p>
       <h2 id="end-title">おつかれさまでした</h2>
+      <p class="end-found" id="end-found"></p>
       <p class="end-aruaru-label">明大祭あるある</p>
       <p class="end-aruaru" id="end-aruaru"></p>
       <p class="end-note" id="end-note"></p>

@@ -257,14 +257,64 @@ button { font: inherit; color: inherit; }
 .mg-choice.wrong { background: #f8e3e8; border-color: #c97a8c; }
 .mg-choice.wrong::before { content: "× "; color: #c97a8c; }
 .mg-choice:disabled { cursor: default; color: var(--ink); }
-.mg-tent {
-  min-height: 64px; padding: 6px 2px; border-radius: 12px 12px 6px 6px; cursor: pointer;
-  border: 2px solid #c9b8a6; background: #fff8ec; font-size: .8rem; font-weight: 700;
-  border-top: 10px solid var(--mint);
-}
-.mg-tent.leak { background: #dbe9f7; border-color: #5a7fb0; border-top-color: #5a7fb0; }
-.mg-tent.leak::before { content: "💧"; display: block; font-size: 1.2rem; }
 @keyframes mg-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-@keyframes mg-pop { 50% { transform: scale(1.08); } }
 .mg .shake { animation: mg-shake .25s 2; }
-.mg .pop { animation: mg-pop .2s; }
+
+/* ---------- 発見ノート ---------- */
+.hud-row { display: flex; align-items: center; gap: 8px; }
+.hud-row .objective { flex: 1; min-width: 0; }
+.note-btn {
+  pointer-events: auto; flex: none;
+  min-height: 34px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: .82rem; font-weight: 700;
+  color: var(--ink); background: var(--pink); border: 2px solid #fff;
+}
+.note-btn:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.note {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(47, 42, 58, .6);
+}
+.note-box {
+  width: min(400px, 100%); max-height: 100%;
+  display: flex; flex-direction: column;
+  padding: 16px; border-radius: 20px;
+  background: var(--paper); border: 3px solid var(--purple-deep);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, .25);
+}
+.note-title { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; color: var(--purple); }
+.note-total { margin: 2px 0 10px; text-align: center; font-weight: 700; color: var(--mint-deep); }
+.note-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+.note-tab {
+  min-height: 36px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--lilac); background: #fff; font-weight: 700; font-size: .82rem;
+}
+.note-tab[aria-selected="true"] { background: var(--purple); border-color: var(--purple); color: #fff; }
+.note-tab:focus-visible, #note-close:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.note-tab small { font-weight: 500; opacity: .85; margin-left: 2px; }
+.note-list { flex: 1; min-height: 120px; overflow-y: auto; margin-bottom: 12px; padding: 0 4px; }
+.note-area { margin: 10px 0 4px; font-size: .8rem; font-weight: 700; color: var(--mint-deep); }
+.note-area:first-child { margin-top: 0; }
+.note-items { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 0; padding: 0; list-style: none; }
+.note-items li { padding: 4px 8px; border-radius: 8px; background: #f6f1fb; font-size: .86rem; line-height: 1.4; }
+.note-items li.unknown { background: #eeeaf2; color: #8a8494; }
+.note-items li small { display: block; font-size: .7rem; color: #636376; }
+
+/* ---------- 名前 ---------- */
+.name-box { text-align: left; display: grid; gap: 8px; }
+.name-box h2 { margin: 0; text-align: center; color: var(--purple); }
+.name-lead { margin: 0 0 4px; font-size: .88rem; line-height: 1.6; }
+.name-label { font-size: .82rem; font-weight: 700; color: var(--mint-deep); }
+.name-input {
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--purple);
+  font: inherit; font-size: 1.05rem; -webkit-user-select: text; user-select: text;
+}
+.name-input:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.name-years { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; border: 0; }
+.name-years legend { width: 100%; margin-bottom: 4px; }
+.name-years label { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-weight: 700; }
+.name-years input { width: 20px; height: 20px; accent-color: var(--purple); }
+.name-note { margin: 0; font-size: .76rem; color: #636376; }
+.name-warn { margin: 0; font-size: .8rem; font-weight: 700; color: #a4506a; }
+.end-found { margin: 0 0 14px; line-height: 1.7; }

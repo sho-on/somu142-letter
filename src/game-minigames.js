@@ -1,15 +1,15 @@
-// ミニゲーム（客席誘導・無線の聞き取り・雨対策）
+// ミニゲーム（客席誘導・無線の聞き取り）
 //
 // 画面の上に重ねて出す、短い遊び。タップで遊べて、キーボード（矢印キー・Enter）でも遊べる。
 // どれも「説明 → 遊ぶ → 結果」の順に進み、結果 { win, score, total } で解決する。
 // 失敗しても話は先へ進む（結果で変わるのは、終わりのセリフだけ）。
 //
-// 使うときの形（game-story.js の goal に書く）
+// 遊ぶときの形（game-story.js の GAMES から作る）
 //   { game: 'seat', level: 1〜3 }                       … 客席誘導
-//   { game: 'radio', rounds: [{ text, choices, answer }] } … 無線の聞き取り（answer は choices の番号）
-//   { game: 'rain' }                                     … 雨対策
+//   { game: 'radio', rounds: [{ text, choices, answer }], noise?, title? } … 無線の聞き取り（answer は choices の番号）
+//     noise: false なら伏せ字なしの「3 つから選ぶ」クイズになる
 
-export const MINIGAMES = ['seat', 'radio', 'rain'];
+export const MINIGAMES = ['seat', 'radio'];
 
 // ---------------------------------------------------------------- 決めごと
 // 客席誘導: 段ごとの、来る人の数・2 人組の割合・おとりの空席の数・制限時間（秒）
@@ -23,13 +23,6 @@ const SEAT_LEVELS = {
 // 無線: はじめに伏せる文字の割合と、聞き直せる回数
 const RADIO_MASK = 0.55;
 const RADIO_REPLAYS = 2;
-// 雨対策: 遊ぶ時間・雨もりが始まる間隔・押さえるまでの猶予（ミリ秒）・勝ちに要る割合
-const RAIN_TENTS = ['焼きそば', 'からあげ', 'クレープ', 'たこ焼き', 'ポテト', 'かき氷', 'フランク', 'ドリンク', 'わたあめ'];
-const RAIN_COLS = 3;
-const RAIN_MS = 24000;
-const RAIN_EVERY_MS = 1600;
-const RAIN_GRACE_MS = 2600;
-const RAIN_WIN_RATE = 0.7;
 const TICK_MS = 100;
 
 const shuffle = (list, rand) => {
@@ -306,69 +299,7 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
     });
   }
 
-  // ------------------------------------------------ 雨対策
-  async function rain() {
-    const title = '雨対策';
-    await intro(title, [
-      '雨もりしはじめたテントをタップして、シートと重りで押さえよう。',
-      `早く押さえないと、商品がぬれてしまう。${Math.round(RAIN_MS / 1000)} 秒がんばろう。`,
-      `雨もりの ${Math.round(RAIN_WIN_RATE * 10)} 割を押さえられたらクリア。`,
-    ]);
-    const f = frame({ title });
-    const grid = el('div', 'mg-grid mg-tents');
-    grid.style.setProperty('--cols', RAIN_COLS);
-    f.body.append(grid);
-    const leak = new Map(); // テントの番号 → 雨もりが始まった時刻
-    let fixed = 0, missed = 0, total = 0;
-    const tents = RAIN_TENTS.map((name, k) => {
-      const b = button('mg-tent', name, () => tap(k));
-      grid.append(b);
-      return b;
-    });
-    function paint(left) {
-      tents.forEach((b, k) => {
-        b.classList.toggle('leak', leak.has(k));
-        b.setAttribute('aria-label', `${RAIN_TENTS[k]}のテント${leak.has(k) ? '　雨もり中' : ''}`);
-      });
-      f.status.textContent = `押さえた ${fixed}　ぬれた ${missed}　のこり ${Math.ceil(left / 1000)} 秒`;
-    }
-    function tap(k) {
-      if (!leak.has(k)) return;
-      leak.delete(k);
-      fixed += 1;
-      f.say(`${RAIN_TENTS[k]}を押さえた`);
-      if (!reduceMotion) { tents[k].classList.remove('pop'); void tents[k].offsetWidth; tents[k].classList.add('pop'); }
-    }
-    gridKeys(grid, RAIN_COLS);
-    tents[4].focus();
-    let lastSpawn = -Infinity;
-    const start = performance.now();
-    await new Promise((resolve) => {
-      timer(RAIN_MS, (left) => {
-        const now = performance.now();
-        for (const [k, t0] of leak) {
-          if (now - t0 > RAIN_GRACE_MS) { leak.delete(k); missed += 1; f.say(`${RAIN_TENTS[k]}がぬれてしまった`); }
-        }
-        // 終わり際には新しい雨もりを出さない（押さえる猶予がないので）
-        if (now - lastSpawn > RAIN_EVERY_MS && now - start < RAIN_MS - RAIN_GRACE_MS) {
-          const dry = [...tents.keys()].filter((k) => !leak.has(k));
-          const k = dry[Math.floor(Math.random() * dry.length)];
-          leak.set(k, now);
-          total += 1;
-          lastSpawn = now;
-          f.say(`${RAIN_TENTS[k]}が雨もり`);
-        }
-        paint(left);
-      }, resolve);
-    });
-    missed += leak.size;
-    leak.clear();
-    const win = total > 0 && fixed / total >= RAIN_WIN_RATE;
-    await result(title, `${total} か所の雨もりのうち、${fixed} か所を押さえた。`, win);
-    return { win, score: fixed, total };
-  }
-
-  const GAMES = { seat, radio, rain };
+  const GAMES = { seat, radio };
 
   // 途中でやめる（確認用の場面移動など）。遊んでいたミニゲームは null で解決する
   let cancel = null;
