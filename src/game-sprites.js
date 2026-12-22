@@ -612,6 +612,17 @@ export function drawObject(ctx, o, ox, oy, t) {
       px('#b8a48c', 3, 2, 10, 14); px('#9cc7d8', 4, 3, 3, 10); px('#9cc7d8', 9, 3, 3, 10);
       break;
     }
+    case 'hanger': { // ハンガーラック（2 マス）に、紫の法被が 3 着かかっている
+      const w = (o.w ?? 1) * T;
+      px('#8a8494', 1, 2, w - 2, 1); px('#8a8494', 1, 2, 1, 13); px('#8a8494', w - 2, 2, 1, 13);
+      px('#8a8494', 0, 14, 4, 1); px('#8a8494', w - 4, 14, 4, 1);
+      for (let i = 0; i < 3; i++) {
+        const hx = 4 + i * 8;
+        px('#5b4a74', hx + 2, 3, 1, 1);
+        px('#7b5aa6', hx, 4, 6, 8); px('#ffffff', hx + 1, 4, 1, 8); px('#4f3a70', hx, 10, 6, 1);
+      }
+      break;
+    }
     default: break;
   }
 }
@@ -777,6 +788,6 @@ export function renderMapLayer(map) {
   }
   for (const e of [...(map.escalators ?? []), ...(map.flights ?? [])]) drawEscalatorArrow(ctx, e);
   for (const o of map.objects) if (o.type === 'room-door' && o.toilet) drawToiletSign(ctx, o);
-  for (const o of map.objects) if (o.type === 'door' || o.type === 'planter-round' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
+  for (const o of map.objects) if (o.type === 'door' || o.type === 'hanger' || o.type === 'planter-round' || o.type === 'bench' || o.type === 'vending' || o.type === 'trash' || o.type === 'cafe' || o.type === 'pitch' || o.type === 'courts') drawObject(ctx, o, 0, 0, 0);
   return c;
 }

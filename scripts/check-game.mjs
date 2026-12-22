@@ -13,6 +13,7 @@ import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
+import { EVENTS, ITEMS, eventOpen, directionQuestion, isItem } from '../src/game-events.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
@@ -147,6 +148,41 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
   pass();
 }
 
+// ---- できごと・持ち物
+{
+  const objects = Object.values(MAPS).flatMap((m) => m.objects.map((o) => ({ map: m.id, ...o })));
+  const given = new Set(['pamphlet', ...EVENTS.flatMap((e) => e.gives ?? [])]); // パンフレットはインフォでもらえる
+  for (const ev of EVENTS) {
+    check(CATEGORIES.some((c) => c.id === ev.cat) && ev.title && ev.hint && ev.area, `できごと ${ev.id} の種類・名前・手がかり`);
+    const on = ev.on;
+    if (on.kind === 'object') {
+      const hit = objects.some((o) => (!on.map || o.map === on.map) && o.type === on.type && (!on.label || (o.label ?? o.name ?? '').startsWith(on.label)));
+      check(hit, `できごと ${ev.id} の調べる物がマップにない`);
+    }
+    if (on.kind === 'npc') check(NPCS.some((n) => n.id === on.npc), `できごと ${ev.id} の人 ${on.npc} がいない`);
+    for (const it of [...(ev.needs ?? []), ...(ev.takes ?? []), ...(ev.gives ?? [])]) check(Object.hasOwn(ITEMS, it), `できごと ${ev.id} の持ち物 ${it} がない`);
+    for (const it of ev.needs ?? []) check(given.has(it), `できごと ${ev.id} に要る ${it} を手に入れる方法がない`);
+    // いつかは起こせる（10:00〜18:30 のどこかで）
+    let open = false;
+    for (const day of [1, 2, 3]) for (let m = 600; m <= 1110 && !open; m += 5) open = eventOpen(ev, { day, minute: m });
+    check(open, `できごと ${ev.id} が起こせる時間がない`);
+    if (ev.quiz) check(ev.quiz.choices.length === 3 && ev.quiz.answer >= 0 && ev.quiz.answer < 3, `できごと ${ev.id} の問題の答え`);
+    check(ev.on.kind === 'visitor' || ev.lines.length > 0, `できごと ${ev.id} のセリフがない`);
+    pass();
+  }
+  check(new Set(EVENTS.map((e) => e.id)).size === EVENTS.length, 'できごとの id が重複している');
+  check(EVENTS.some((e) => e.happi === true) && EVENTS.some((e) => e.happi === false), '法被のときと私服のとき、どちらのできごともある');
+  check(isItem('food:たこ焼き') && isItem('pamphlet') && !isItem('food:') && !isItem('zzz'), '持ち物の見分け方');
+  check(objects.some((o) => o.map === 'shokudo2' && o.type === 'hanger'), '控室に着替えのハンガーがない');
+  for (let k = 0; k < 50; k++) {
+    let sd = k * 97 + 3;
+    const r = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+    const q = directionQuestion(MAPS, r);
+    check(q.choices.length === 3 && new Set(q.choices).size === 3 && q.answer >= 0, `道案内の問題 ${q.text}`);
+  }
+  pass();
+}
+
 // ---- 客席誘導: 答えの座り方があり、どの段でも全員が座れる（乱数を変えて何度も作る）
 for (const level of [1, 2, 3]) {
   for (let k = 0; k < 200; k++) {
@@ -227,6 +263,12 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   check(normalizeSave({ ...good, v: SAVE_V + 1 }, opt) === null, '版の違う保存データを読んでしまう');
   check(normalizeSave({ ...good, name: '   ' }, opt) === null, '名前のない保存データを読んでしまう');
   check(normalizeSave(null, opt) === null && normalizeSave('x', opt) === null, '保存データでない値を読んでしまう');
+  {
+    const o2 = { ...opt, isItem: (id) => id === 'pamphlet' || id.startsWith('food:') };
+    const r2 = normalizeSave({ ...good, happi: false, bag: ['pamphlet', 'pamphlet', 'zzz', 3, 'food:たこ焼き'] }, o2);
+    check(r2?.happi === false && JSON.stringify(r2.bag) === '["pamphlet","food:たこ焼き"]', '法被と持ち物の保存が読めない');
+    check(normalizeSave(good, o2)?.happi === true && normalizeSave(good, o2).bag.length === 0, '古い保存データは法被を着て、持ち物なしになる');
+  }
   pass();
 }
 

@@ -9,7 +9,8 @@ import {
   AMBIENT_LINES, STAFF_LINES, SHOP_LINES, talkFor,
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
-import { CATEGORIES, buildCatalog, discoveryOf, showDiscovery, secretOpen, cleanName } from './game-world.js';
+import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
+import { FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
@@ -74,7 +75,7 @@ const SAVE_KEY = 'happi-days-save';
 const canStand = (id, x, y) => !!MAPS[id] && Number.isInteger(x) && Number.isInteger(y) && walkable(MAPS[id], x, y) && !MAPS[id].trigger[y * MAPS[id].w + x];
 function loadSave() {
   try {
-    return normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)), { days: DAY_COUNT, ids: CATALOG_IDS, canStand });
+    return normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)), { days: DAY_COUNT, ids: CATALOG_IDS, canStand, isItem });
   } catch {
     return null; // 保存できない／壊れている環境では保存なしで遊ぶ
   }
@@ -85,6 +86,7 @@ function writeSave({ day = game.day, minute = Math.floor(game.minute), at = game
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name,
+      happi: game.happi, bag: [...game.bag],
     }));
   } catch { /* 同上 */ }
 }
@@ -104,6 +106,9 @@ const game = {
   clock: DAY_START, // 描画用の時刻 'HH:MM'
   name: '',
   found: new Set(), // 見つけた発見の id
+  happi: true, // 法被を着ている（委員）か、脱いでいる（来場者）か
+  bag: new Set(), // 持ち物（ITEMS の id と、food:食べ物の名前）
+  toldHanger: false, // 法被を脱げる場所を、もう教えたか
   today: [], // その日に見つけた発見
   cleared: {}, // 終えた日
   fired: new Set(), // その日に出したステージの知らせ
@@ -144,7 +149,7 @@ function setMap(id, x, y, dir) {
   if (!layerCache.has(id)) layerCache.set(id, renderMapLayer(map));
   game.layer = layerCache.get(id);
   const p = game.player ?? makeActor(LOOKS.player, x, y);
-  Object.assign(p, { x, y, px: x * T, py: y * T, path: [], dir: dir ?? p.dir });
+  Object.assign(p, { x, y, px: x * T, py: y * T, path: [], dir: dir ?? p.dir, look: game.happi ? LOOKS.player : LOOKS.playerCasual });
   game.player = p;
   spawnNpcs();
   updateSecrets();
@@ -286,9 +291,14 @@ const minigames = createMinigames(els.mg, { reduceMotion });
 
 // ---------------------------------------------------------------- 選択肢・階段（同じ枠を使う）
 // 選んだ value で解決する。「やめる」なら null
+// 会話の最後の 1 行を送ったタップが、そのまま開いた選択肢を押してしまわないよう、開いた直後のタップは受けない
+const CHOICE_GUARD_MS = 350;
+let choiceOpenedAt = 0;
+const choiceGuarded = () => performance.now() - choiceOpenedAt < CHOICE_GUARD_MS;
 function choose(title, options) {
   return new Promise((resolve) => {
     game.busy = true;
+    choiceOpenedAt = performance.now();
     game.choice = (v) => { game.choice = null; els.floors.hidden = true; game.busy = false; resolve(v); };
     els.floorsTitle.textContent = fmt(title);
     els.floorsList.replaceChildren(...options.map((o) => {
@@ -298,7 +308,7 @@ function choose(title, options) {
       b.dataset.choice = String(o.value);
       b.textContent = o.label;
       if (o.note) { const s = document.createElement('small'); s.textContent = o.note; b.append(s); }
-      b.addEventListener('click', () => game.choice?.(o.value));
+      b.addEventListener('click', () => { if (!choiceGuarded()) game.choice?.(o.value); });
       return b;
     }));
     els.floors.hidden = false;
@@ -340,8 +350,8 @@ function openFloors() {
   els.floors.hidden = false;
   els.floorsList.querySelector('button:not(:disabled)')?.focus();
 }
-function cancelFloors() {
-  if (game.choice) { game.choice(null); return; }
+function cancelFloors(e) {
+  if (game.choice) { if (!(e?.type === 'click' && choiceGuarded())) game.choice(null); return; }
   els.floors.hidden = true;
   els.floorsList.classList.remove('warp');
   game.busy = false;
@@ -367,7 +377,7 @@ function updateHud() {
     els.route.textContent = '';
     return;
   }
-  els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}`;
+  els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}　${game.happi ? '法被' : '私服'}`;
   els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
 
@@ -432,8 +442,14 @@ async function interactNpc(a) {
     const n = a.story;
     await say(talkFor(n, game.day));
     discover(CATALOG.find((d) => d.id === `hito:${n.id}`));
-    if (n.game) await offerGame(n.game);
+    await tryEvents({ kind: 'npc', npc: n.id });
+    if (n.game && game.happi) await offerGame(n.game);
+    else if (n.game) await say([{ who: n.name, text: '今は休憩中？ 遊ぶなら、法被を着てからね。' }]);
     if (n.endsDay && !game.free) await offerEndDay();
+    return;
+  }
+  if (a.kind === 'visitor' && game.happi && !game.free && (!game.found.has('iin:michi') || rand() < DIRECTION_RATE)) {
+    await askDirections();
     return;
   }
   if (a.lines?.ask) {
@@ -475,11 +491,8 @@ async function offerEndDay() {
 
 async function interactObject(o) {
   const map = game.map;
-  if (o.type === 'tent') {
-    await say(o.msg ?? SHOP_LINES(o.label));
-    discover(discoveryOf(map, o));
-    return;
-  }
+  if (o.type === 'hanger') { await changeClothes(); return; }
+  const target = { kind: 'object', map: map.id, type: o.type, label: o.label ?? o.name };
   if (o.type === 'stage') {
     const { now, next } = stageStatus(game.day, o.id, game.minute);
     const lines = [`${o.name}。`];
@@ -488,21 +501,131 @@ async function interactObject(o) {
     else lines.push('今日のステージはおしまい。');
     await say(lines);
     if (now) discover(showDiscovery(now));
+    await tryEvents(target);
+    return;
+  }
+  if (await tryEvents(target)) return;
+  if (o.type === 'tent') {
+    if (isFoodTent(o)) { await foodTent(o); return; }
+    await say(o.msg ?? [`${o.label}のブース。`]);
+    if (game.happi) await say([happiNote('企画には参加できない')]);
     return;
   }
   if (o.type === 'info') {
     await say(['総合インフォメーションのテント。', 'パンフレットや、キャンパスの地図が並んでいる。']);
-    discover(discoveryOf(map, o));
+    if (!game.bag.has('pamphlet')) { gain('pamphlet'); await say(['（持ち物に「パンフレット」が増えた。今日のステージの時間が書いてある）']); }
     return;
   }
+  if ((o.type === 'bench' || o.type === 'cafe') && holdingFood()) { await eatAt(o); return; }
   if (o.msg) await say(o.msg);
   else if (o.label) await say([`${o.label}。`]);
-  discover(discoveryOf(map, o));
+  if (isKikakuRoom(o) && game.happi) await say([happiNote('企画は見られない')]);
   // LS101 の札は、演目中ならその演目も見られる
   if (map.id === 'ls1' && o.label === 'LS101') {
     const { now } = stageStatus(game.day, 'ls101', game.minute);
     if (now) { await say([`今は「${now.title}」の時間。照明の落ちた教室から、拍手が聞こえる。`]); discover(showDiscovery(now)); }
   }
+}
+
+// ---------------------------------------------------------------- 法被・持ち物・できごと
+// 法被を着ているとできないことの知らせ（はじめの 1 回だけ着替えの場所も添える）
+function happiNote(what) {
+  const first = !game.toldHanger;
+  game.toldHanger = true;
+  return first ? `（法被のままでは${what}。控室のハンガーで法被を脱ぐと、来場者として楽しめる）` : `（法被のままでは${what}）`;
+}
+
+function setHappi(on) {
+  game.happi = on;
+  if (game.player) game.player.look = on ? LOOKS.player : LOOKS.playerCasual;
+  updateHud();
+}
+
+async function changeClothes() {
+  const v = await choose(game.happi ? '法被を脱いで、来場者として回る？' : '法被を着て、委員にもどる？', [
+    { label: game.happi ? '法被を脱ぐ' : '法被を着る', value: 'yes' },
+    { label: 'やめておく', value: 'no' },
+  ]);
+  if (v !== 'yes') return;
+  await fadeTo(() => setHappi(!game.happi));
+  showPlace(game.happi ? '法被を着た（委員）' : '法被を脱いだ（来場者）');
+}
+
+const holdingFood = () => [...game.bag].find(isFood) ?? null;
+function gain(id) { game.bag.add(id); writeSave(); }
+
+async function foodTent(o) {
+  await say(o.msg ?? SHOP_LINES(o.label));
+  if (game.happi) { await say([happiNote('模擬店で買えない')]); return; }
+  const held = holdingFood();
+  if (held) { await say([`（もう${itemName(held)}を持っている。ベンチやテーブルで食べてから）`]); return; }
+  const v = await choose(`${o.label}を買う？`, [{ label: '買う', value: 'yes' }, { label: 'やめておく', value: 'no' }]);
+  if (v !== 'yes') return;
+  gain(FOOD_PREFIX + o.label);
+  showPlace(`${o.label}を買った`);
+  if (!(await tryEvents({ kind: 'buy' }, { food: o.label }))) await say([`（${o.label}を買った。どこかに座って食べよう）`]);
+}
+
+async function eatAt(o) {
+  const held = holdingFood();
+  const food = itemName(held);
+  if (game.happi) { await say([`（法被のままでは、${food}は食べられない）`]); return; }
+  const v = await choose(`${food}を食べる？`, [{ label: '食べる', value: 'yes' }, { label: 'あとで', value: 'no' }]);
+  if (v !== 'yes') return;
+  game.bag.delete(held);
+  writeSave();
+  if (!(await tryEvents({ kind: 'eat', type: o.type }, { food }))) await say([`${food}を食べた。おいしい。`]);
+}
+
+// できごとを起こす。起きたら true
+function eventCtx(extra) {
+  return {
+    day: game.day, minute: game.minute, happi: game.happi, items: game.bag, found: game.found,
+    staffShowNow: !!stageStatus(game.day, 'main', game.minute).now?.staff, ...extra,
+  };
+}
+async function tryEvents(target, extra = {}) {
+  if (game.free) return false;
+  const ev = eventsFor(eventCtx(extra), target)[0];
+  if (!ev) return false;
+  return runEvent(ev, extra);
+}
+async function runEvent(ev, { food = '' } = {}) {
+  const sub = (lines) => lines.map((l) => (typeof l === 'string' ? l.replaceAll('{food}', food) : { ...l, text: l.text.replaceAll('{food}', food) }));
+  if (ev.ask) {
+    const v = await choose(ev.ask, [{ label: 'はい', value: 'yes' }, { label: 'やめておく', value: 'no' }]);
+    if (v !== 'yes') return true; // 断った（会話はした）
+  }
+  if (ev.quiz) {
+    await say(sub(ev.lines.slice(0, 1)));
+    const v = await choose(ev.quiz.text, ev.quiz.choices.map((c, i) => ({ label: c, value: String(i) })));
+    if (v === null) return true;
+    if (Number(v) !== ev.quiz.answer) { await say(['……ちがったみたい。また考えてみよう。']); return true; }
+    await say(sub(ev.lines.slice(1)));
+  } else {
+    await say(sub(ev.lines));
+  }
+  for (const it of ev.takes ?? []) game.bag.delete(it);
+  for (const it of ev.gives ?? []) game.bag.add(it);
+  discover(CATALOG.find((d) => d.id === ev.id));
+  writeSave();
+  return true;
+}
+
+// 法被で来場者に話しかけると、道を聞かれる（はじめての道案内のあとは、ときどき）
+const DIRECTION_RATE = 0.35;
+async function askDirections() {
+  const q = directionQuestion(MAPS, rand);
+  game.lastQuestion = q; // 確認用
+  await say([{ who: '来場者', text: q.text }]);
+  const v = await choose(`「${q.label}」はどこ？`, q.choices.map((c, i) => ({ label: c, value: String(i) })));
+  if (v === null) { await say([{ who: '来場者', text: 'あ、パンフレットで探してみますね。' }]); return; }
+  if (Number(v) !== q.answer) {
+    await say([{ who: '来場者', text: 'あれ、なかったみたい……。インフォで聞いてみます！' }, `（本当は ${q.choices[q.answer]} だった）`]);
+    return;
+  }
+  await say([{ who: '来場者', text: 'ありがとうございます！ 行ってみます！' }]);
+  discover(CATALOG.find((d) => d.id === 'iin:michi'));
 }
 
 // ---------------------------------------------------------------- タップ
@@ -802,6 +925,8 @@ function drawTitleBackground(now) {
 // resume: 保存した時刻と場所から（朝のセリフは流さない）
 async function beginDay(day, { resume = null } = {}) {
   const today = (resume?.today ?? []).map((id) => CATALOG.find((d) => d.id === id)).filter(Boolean);
+  // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
+  game.happi = resume ? resume.happi !== false : true;
   Object.assign(game, { free: false, dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
   els.freeBar.hidden = true;
   els.title.hidden = true;
@@ -825,6 +950,8 @@ async function endDay() {
   const text = DAY_TEXT[day];
   await say(text.endLines);
   game.cleared[day] = true;
+  // 食べずに持っていた物は、帰り道に食べた
+  for (const id of [...game.bag]) if (isFood(id)) game.bag.delete(id);
   const next = day < DAY_COUNT ? day + 1 : null;
   // 次に「つづきから」を選ぶと、次の日の朝から（最後の日なら、その日の朝から）
   writeSave({ day: next ?? day, at: null });
@@ -848,6 +975,32 @@ async function endDay() {
 
 // ---------------------------------------------------------------- 発見ノート
 let noteCat = CATEGORIES[0].id;
+const BAG_TAB = { id: 'bag', name: '持ち物' };
+
+// 持ち物の一覧。パンフレットを持っていれば、今日のステージの時間も載せる
+function bagNodes() {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const nodes = [];
+  const ul = el('ul', 'note-items note-bag');
+  for (const id of game.bag) {
+    const li = el('li', null, itemName(id));
+    li.append(el('small', null, itemDesc(id)));
+    ul.append(li);
+  }
+  if (!game.bag.size) nodes.push(el('p', 'note-empty', 'まだ何も持っていない。'));
+  else nodes.push(ul);
+  if (game.bag.has('pamphlet')) {
+    nodes.push(el('p', 'note-area', `パンフレット　${dayInfo().label}のステージ`));
+    for (const [venue, shows] of Object.entries(TIMETABLE[game.day])) {
+      if (!shows.length) continue;
+      nodes.push(el('p', 'note-venue', VENUES[venue]));
+      const list = el('ul', 'note-times');
+      for (const sh of shows) list.append(el('li', game.found.has(`stage:${sh.title}`) ? 'seen' : null, `${sh.start}〜${sh.end}　${sh.title}`));
+      nodes.push(list);
+    }
+  }
+  return nodes;
+}
 function openNote() {
   if (game.busy || !game.started) return;
   game.busy = true;
@@ -863,8 +1016,8 @@ function closeNote() {
 }
 function renderNote() {
   els.noteTotal.textContent = `${game.found.size} / ${CATALOG.length}`;
-  els.noteTabs.replaceChildren(...CATEGORIES.map((c) => {
-    const list = CATALOG.filter((d) => d.cat === c.id);
+  els.noteTabs.replaceChildren(...[...CATEGORIES, BAG_TAB].map((c) => {
+    const list = c === BAG_TAB ? null : CATALOG.filter((d) => d.cat === c.id);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'note-tab';
@@ -873,11 +1026,12 @@ function renderNote() {
     b.dataset.cat = c.id;
     b.textContent = c.name;
     const s = document.createElement('small');
-    s.textContent = `${list.filter((d) => game.found.has(d.id)).length}/${list.length}`;
+    s.textContent = list ? `${list.filter((d) => game.found.has(d.id)).length}/${list.length}` : String(game.bag.size);
     b.append(s);
     b.addEventListener('click', () => { noteCat = c.id; renderNote(); els.noteTabs.querySelector(`[data-cat="${c.id}"]`)?.focus(); });
     return b;
   }));
+  if (noteCat === BAG_TAB.id) { els.noteList.replaceChildren(...bagNodes()); return; }
   // 場所ごとにまとめて、見つけた物は名前、まだの物は「？？？」（手がかりがあれば添える）
   const groups = new Map();
   for (const d of CATALOG.filter((dd) => dd.cat === noteCat)) {
@@ -940,7 +1094,7 @@ function refreshTitle() {
 
 // 保存データの名前・発見を、今の状態に入れる
 function loadInto(s) {
-  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared } });
+  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0 });
 }
 
 function openNameForm() {
@@ -959,7 +1113,7 @@ els.nameBox.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = cleanName(els.nameInput.value);
   if (!name) { els.nameInput.focus(); return; }
-  Object.assign(game, { name, found: new Set(), cleared: {} });
+  Object.assign(game, { name, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false });
   beginDay(1);
 });
 els.nameCancel.addEventListener('click', () => { els.nameForm.hidden = true; els.title.hidden = false; els.btnDay.focus(); });
@@ -969,7 +1123,7 @@ els.btnContinue.addEventListener('click', () => {
   const s = loadSave();
   if (!s) return;
   loadInto(s);
-  beginDay(s.day, { resume: s.at ? { at: s.at, minute: s.minute ?? START_MIN, today: s.today } : null });
+  beginDay(s.day, { resume: s.at ? { at: s.at, minute: s.minute ?? START_MIN, today: s.today, happi: s.happi } : null });
 });
 els.btnDay.addEventListener('click', openNameForm);
 function toTitle() {
@@ -1004,7 +1158,7 @@ function beginFree() {
   els.end.hidden = true;
   els.hud.hidden = false;
   els.freeBar.hidden = false;
-  Object.assign(game, { started: true, free: true, day: 1, follower: null, map: null, player: null, busy: false });
+  Object.assign(game, { started: true, free: true, day: 1, follower: null, map: null, player: null, busy: false, happi: true, bag: new Set() });
   setMinute(toMin(FREE_TIMES[1]));
   setMap(FREE_START.map, FREE_START.x, FREE_START.y, DIR.down);
   updateHud();
@@ -1080,6 +1234,7 @@ if (DEBUG) {
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
+      happi: game.happi, bag: [...game.bag], answer: game.lastQuestion?.answer ?? null,
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
@@ -1092,6 +1247,8 @@ if (DEBUG) {
     // 時刻を変える（ステージの知らせは、その時刻の分から出る）
     setClock(t) { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); checkNotices(); },
     endDay() { endDay(); },
+    // 法被で来場者に道を聞かれる（確認用）
+    directions() { askDirections(); },
     abortMinigame: () => minigames.abort(),
     skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },
   };

@@ -16,6 +16,7 @@ export const LOOKS = {
   staff3: { hair: '#222228', skin: '#e9bd9b', top: '#7b5aa6', bottom: '#3b3b44', happi: true, cap: '#86c9bb' },
   staff4: { hair: '#8a6a4a', skin: '#f8d8c0', top: '#7b5aa6', bottom: '#2f4f6f', happi: true },
   player: { hair: '#2b2626', skin: '#f6d2b8', top: '#7b5aa6', bottom: '#2f4f6f', happi: true },
+  playerCasual: { hair: '#2b2626', skin: '#f6d2b8', top: '#f2efe6', bottom: '#2f4f6f' }, // 法被を脱いだとき
   guest2: { hair: '#8a6a4a', skin: '#f8d8c0', top: '#9cc7d8', bottom: '#56566a', longHair: true },
   nurse: { hair: '#2b2626', skin: '#f2c9a8', top: '#ffffff', bottom: '#6d8f88', longHair: true },
 };
@@ -27,14 +28,14 @@ export const NPCS = [
   {
     id: 'senpai', name: '先輩', look: 'staff2', map: 'shokudo2', x: 8, y: 4, dir: 'down', endsDay: true,
     talk: {
-      0: [{ who: '先輩', text: 'おかえり！ 何か面白いもの、見つかった？' }],
+      0: [{ who: '先輩', text: 'おかえり！ 何か面白いもの、見つかった？' }, { who: '先輩', text: '法被のままだと、模擬店も企画も楽しめないからね。ハンガーで着替えていってもいいよ。' }],
       3: [{ who: '先輩', text: 'おかえり。最終日、ちゃんと楽しめてる？' }],
     },
   },
   {
     id: 'honbu', name: '本部の人', look: 'staff', map: 'shokudo3', x: 8, y: 6, dir: 'up',
     talk: {
-      0: [{ who: '本部', text: 'お疲れさまです！ ホワイトボードに、今日のステージの時間がぜんぶ書いてあるよ。' }],
+      0: [{ who: '本部', text: 'お疲れさまです！ 朝はここで申し送りをしてるよ。' }, { who: '本部', text: '実行委員会の企画のときは、ステージの袖から見られるかも。法被を着ていればね。' }],
       3: [{ who: '本部', text: '最終日だね。Ending、いい場所で見られるといいね。' }],
     },
   },
@@ -42,12 +43,12 @@ export const NPCS = [
     id: 'douki', name: '同期', look: 'staff4', map: 'shokudo2', x: 11, y: 7, dir: 'left', game: 'radio',
     talk: {
       0: [{ who: '同期', text: 'お疲れ！ ねえ、無線の聞き取りの練習しない？ 雑音まじりのやつ。' }],
-      2: [{ who: '同期', text: '昨日、寝る前に「どうぞ」って言っちゃった。……練習、もう一回やる？' }],
+      2: [{ who: '同期', text: '昨日、寝る前に「どうぞ」って言っちゃった。……練習、もう一回やる？' }, { who: '同期', text: '中夜祭のあと、控室に差し入れが届くんだって。楽しみ！' }],
     },
   },
   {
     id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 42, y: 49, dir: 'left',
-    talk: [{ who: '総合インフォメーション', text: 'パンフレットの地図、見ていく？ どの建物も、上の階まで企画が続いてるよ。' }],
+    talk: [{ who: '総合インフォメーション', text: 'どの建物も、上の階まで企画が続いてるよ。' }, { who: '総合インフォメーション', text: 'お昼すぎは、パンフレットの補充が追いつかないんだよね……。' }],
   },
   {
     id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 8, y: 46, dir: 'right', game: 'seat',
@@ -55,7 +56,7 @@ export const NPCS = [
   },
   {
     id: 'tour_staff', name: 'ツアーの係', look: 'staff3', map: 'outdoor', x: 44, y: 55, dir: 'left', game: 'quiz',
-    talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }],
+    talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }, { who: 'ツアーの係', text: 'ツアーは 11 時と 14 時に出発します。法被を脱いで、来場者として参加してみては？' }],
   },
   {
     id: 'ls_staff', name: 'LS101 の係', look: 'staff3', map: 'ls1', x: 4, y: 7, dir: 'left',
@@ -70,7 +71,7 @@ export const NPCS = [
   },
   {
     id: 'media_staff', name: 'メディア棟の委員', look: 'staff2', map: 'media5', x: 29, y: 6, dir: 'up',
-    talk: [{ who: 'メディア棟の委員', text: '5F まで来た人だけが見られる景色があるんだよ。夕方、ラウンジの窓をのぞいてみて。' }],
+    talk: [{ who: 'メディア棟の委員', text: '5F まで来た人だけが見られる景色があるんだよ。夕方、ラウンジの窓をのぞいてみて。' }, { who: 'メディア棟の委員', text: 'この階の能楽体験、すり足がむずかしいんだって。' }],
   },
   {
     id: 'ls_upper', name: 'LS 4F の委員', look: 'staff', map: 'ls4', x: 21, y: 9, dir: 'down',
@@ -78,11 +79,11 @@ export const NPCS = [
   },
   {
     id: 'ichi_upper', name: '第一校舎 4F の委員', look: 'staff4', map: 'ichi4', x: 16, y: 32, dir: 'up',
-    talk: [{ who: '第一校舎 4F の委員', text: '4F まで上がってくる人、意外と少ないんだよね。ここの企画、穴場だよ。' }],
+    talk: [{ who: '第一校舎 4F の委員', text: '4F まで上がってくる人、意外と少ないんだよね。ここの企画、穴場だよ。' }, { who: '第一校舎 4F の委員', text: '寄席は午後がいちばん盛り上がるよ。似顔絵も人気。' }],
   },
   {
     id: 'regular', name: '常連の来場者', look: 'guest2', map: 'ls2', x: 25, y: 9, dir: 'up',
-    talk: [{ who: '来場者', text: '毎年来てるんです。吹き抜けの上から見る飾り、きれいですよね。' }],
+    talk: [{ who: '来場者', text: '毎年来てるんです。吹き抜けの上から見る飾り、きれいですよね。' }, { who: '来場者', text: '企画ガチャ、回しました？ 抽選券が入ってることがあるんですよ。' }],
   },
 ];
 
@@ -197,7 +198,9 @@ export const DAY_TEXT = {
       '食堂 2F の控室。紫の法被がずらりと並ぶ。',
       { who: '先輩', text: 'お疲れさまです！ {name}、法被にあってるね。' },
       { who: '先輩', text: '今日は決まった仕事はなし。キャンパスを好きに回って、明大祭を見てきて！' },
-      { who: '先輩', text: '気になる場所や企画を調べると、「発見ノート」に残るよ。3日間で、どれだけ見つけられるかな。' },
+      { who: '先輩', text: 'その時・その場所でしか出会えないことがあると、「発見ノート」に残るよ。' },
+      { who: '先輩', text: 'それと、法被を着ていると模擬店で買ったり、企画を見たりはできないの。' },
+      { who: '先輩', text: '来場者として回りたいときは、そこのハンガーで法被を脱いでね。着ているときだけ出会えることもあるよ。' },
       { who: '先輩', text: '帰ってきてわたしに声をかけたら、その日はおしまい。' },
       '（行きたい場所をタップすると歩きます。人や物をタップすると、話しかけたり調べたりできます）',
     ],
@@ -231,7 +234,7 @@ export const DAY_TEXT = {
       { who: '先輩', text: '3日間、お疲れさまでした！' },
       { who: '先輩', text: '法被、3日間でだいぶくたびれたね。……でも、いい色になった。' },
       { who: '先輩', text: '来年は、{name}が誰かに「お疲れさまです」って言う番だよ。' },
-      '紫の法被の背中の「142」が、なんだか誇らしく見えた。',
+      'ハンガーにかけた紫の法被が、なんだか誇らしく見えた。',
     ],
     endTitle: '3日間、おつかれさまでした',
     endNote: '紫の法被で歩き回った3日間。好きな日を選んで、またキャンパスを歩けます。',

@@ -1,12 +1,12 @@
 // 保存データの形（ブラウザと Node の両方から使う。DOM に触れない）
-//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name }
+//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id] }
 import { cleanName } from './game-world.js';
 
 export const SAVE_V = 2;
 
 // 読み込んだ保存データを、今のゲームで使える形に直す。使えなければ null
 //   days … 日の数／ids … 発見の id の一覧（Set）／canStand(map, x, y) … そのマスに立てるか
-export function normalizeSave(raw, { days, ids, canStand }) {
+export function normalizeSave(raw, { days, ids, canStand, isItem = () => false }) {
   if (!raw || typeof raw !== 'object' || raw.v !== SAVE_V) return null;
   const name = cleanName(raw.name);
   if (!name) return null;
@@ -22,5 +22,7 @@ export function normalizeSave(raw, { days, ids, canStand }) {
   }
   // その日に見つけた物（found の中にあるものだけ。朝から始めるときは空）
   const today = at && Array.isArray(raw.today) ? [...new Set(raw.today.filter((id) => found.includes(id)))] : [];
-  return { v: SAVE_V, day, minute, at, found, today, cleared, name };
+  const happi = raw.happi !== false;
+  const bag = Array.isArray(raw.bag) ? [...new Set(raw.bag.filter((id) => typeof id === 'string' && isItem(id)))] : [];
+  return { v: SAVE_V, day, minute, at, found, today, cleared, name, happi, bag };
 }

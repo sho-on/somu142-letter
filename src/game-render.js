@@ -289,6 +289,7 @@ export function createRenderer(canvas, { hud }) {
         case 'room-door': if (o.label && o.sign !== false && !o.toilet) label(o.label, ox, oy + 2, { size: 4.6, bg: '#fffdf8', border: '#beaecc' }); break;
         case 'counter-sign': if (o.label) label(o.label, ox, oy + 2, { size: 4.6, bg: 'rgba(47,125,111,.9)', fg: '#fff' }); break;
         case 'note': if (o.label) label(o.label, ox, oy + 2, { size: 4.4 }); break;
+        case 'hanger': label('着替え', ox, oy + 2, { size: 4.4, bg: '#7b5aa6', fg: '#fff' }); break;
         case 'stage': {
           const { now, next } = stageStatus(day, o.id, m);
           const text = now ? `♪ ${now.title}` : next ? `次 ${next.start} ${next.title}` : '本日終了';
