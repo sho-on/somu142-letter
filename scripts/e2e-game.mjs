@@ -161,7 +161,10 @@ await page.evaluate(() => window.__game.setClock('11:10'));
 s = await state();
 check(s.audience >= 8, `演目中のステージの前に人が集まっている（${s.audience} 人）`);
 check(await talkTo(9, 43), 'ステージを調べられる');
-await readDialog();
+{
+  const seen = (await readDialog()).join(' ');
+  check(seen.includes('しばらく見ていた') && !seen.includes('おしまい') && !seen.includes('次は'), '演目中は「見ていた」で終わり、「次は」「おしまい」は出ない');
+}
 s = await state();
 check(s.found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
 check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見ると、「ステージの袖から」が発見ノートに残る');
@@ -346,6 +349,15 @@ await wait(400);
 s = await state();
 check(s.day === 2 && s.dialog && s.found.length === found1, `2日目が始まり、発見ノートが続いている（${s.day}日目 ${s.found.length} 件）`);
 await readDialog(); // 朝の会話と、続けて流れる朝の無線
+// 法被で、開場のころに正門のアーチを通ると「開場の瞬間」
+await page.evaluate(() => { window.__game.setClock('10:10'); window.__game.teleport('outdoor', 42, 56); document.activeElement?.blur(); });
+await wait(150);
+await page.keyboard.press('ArrowDown');
+await wait(500);
+{
+  const seen = (await readDialog()).join(' ');
+  check(seen.includes('正門が開く') && (await state()).found.includes('iin:kaijo'), '法被で開場のころに正門を通ると、「開場の瞬間」が発見ノートに残る');
+}
 for (const m of ['ichi2', 'ichi3', 'ichi4', 'media1', 'media3', 'media5', 'media6', 'ls2', 'ls4', 'ls6']) {
   await page.evaluate((id) => window.__game.teleport(id, ...window.__game.spawnOf(id)), m);
   await wait(100);

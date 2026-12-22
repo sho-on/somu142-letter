@@ -16,10 +16,11 @@ export function outfitStyle(logs) {
   return r >= 0.7 ? 'happi' : r <= 0.3 ? 'plain' : 'mix';
 }
 
-// いちばん長くいた場所
+// いちばん長くいた場所（ゲーム内で FAVORITE_MIN 分より短い場所は出さない）
+export const FAVORITE_MIN = 20;
 export function favoritePlace(log) {
   let best = null;
-  for (const [place, min] of Object.entries(log?.places ?? {})) if (!best || min > best[1]) best = [place, min];
+  for (const [place, min] of Object.entries(log?.places ?? {})) if (min >= FAVORITE_MIN && (!best || min > best[1])) best = [place, min];
   return best?.[0] ?? null;
 }
 

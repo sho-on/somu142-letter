@@ -404,7 +404,13 @@ function checkNotices() {
 // ---------------------------------------------------------------- 発見
 // 見つけたら記録して、ひとこと知らせる
 function discover(d) {
-  if (!d || game.found.has(d.id)) return;
+  if (!d) return;
+  if (game.found.has(d.id)) {
+    // 歩き直した日に、前に見つけたものにまた出会ったら、その日のアルバムには載せる
+    const l = dayLog();
+    if (!l.found.includes(d.id)) { l.found.push(d.id); writeSave(); }
+    return;
+  }
   game.found.add(d.id);
   game.today.push(d);
   dayLog().found.push(d.id);
@@ -496,7 +502,7 @@ async function interactObject(o) {
     const lines = [`${o.name}。`];
     if (now) lines.push(`今は「${now.title}」の時間（${now.start}〜${now.end}）。`, '客席のうしろから、しばらく見ていた。');
     if (now?.title === 'Ending') { lines.push('スクリーンに、3日間の写真が次々と映る。'); dayLog().ending = true; }
-    else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
+    if (now) { /* 演目中は、見ていたところで終わる */ } else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
     else lines.push('今日のステージはおしまい。');
     await say(lines);
     if (now) discover(showDiscovery(now));
@@ -800,6 +806,15 @@ function onArrive() {
     findSecret(secret);
     return true;
   }
+  // 通れる物（正門のアーチ）の上を通ったときのできごと
+  const over = game.map.objects.find((o) => o.walkable && o.type === 'gate' && p.x >= o.x && p.x < o.x + (o.w ?? 1) && p.y >= o.y && p.y < o.y + (o.h ?? 1));
+  const gateEv = over && eventsFor(eventCtx(), { kind: 'object', map: game.map.id, type: over.type, label: over.name })[0];
+  if (gateEv) {
+    p.path = [];
+    game.pending = null;
+    runEvent(gateEv);
+    return true;
+  }
   const t = game.map.tiles[p.y][p.x];
   if (t === 'D' || t === 'E') {
     const link = game.map.links.find((l) => l.x === p.x && l.y === p.y);
@@ -971,7 +986,8 @@ async function beginDay(day, { resume = null } = {}) {
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
   Object.assign(game, { dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
-  if (!resume) game.log[day] = emptyDayLog(); // 朝から始めるときは、その日の記録をつけ直す
+  // 朝から始めるときは、その日の時間の記録をつけ直す（見つけたものと Ending は残す）
+  if (!resume) game.log[day] = { ...emptyDayLog(), found: game.log[day]?.found ?? [], ending: game.log[day]?.ending ?? false };
   els.title.hidden = true;
   els.nameForm.hidden = true;
   els.end.hidden = true;
