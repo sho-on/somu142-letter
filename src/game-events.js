@@ -223,7 +223,5 @@ const NOT_KIKAKU = new Set(['空き教室', '講義室', 'お手洗い', '教員
 export const isKikakuRoom = (o) => o.type === 'room-door' && !!o.label && !o.toilet && !NOT_KIKAKU.has(o.label);
 // 屋外のテントのうち、食べ物でないもの
 const OUTDOOR_KIKAKU = new Set(['体験', 'フリマ', 'フォトブース', '大抽選会', 'キャンパスツアー', '企業ブース', '企画ガチャ', 'ものづくり']);
-// 模擬店でも企画でもないテント（公式グッズの販売ブース）
-const OTHER_TENTS = new Set(['公式グッズ']);
-export const isFoodTent = (o) => o.type === 'tent' && !!o.label && !OUTDOOR_KIKAKU.has(o.label) && !OTHER_TENTS.has(o.label);
+export const isFoodTent = (o) => o.type === 'tent' && !!o.label && !OUTDOOR_KIKAKU.has(o.label);
 export const isKikakuTent = (o) => o.type === 'tent' && OUTDOOR_KIKAKU.has(o.label);

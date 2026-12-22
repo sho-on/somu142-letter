@@ -10,7 +10,7 @@ import {
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
-import { GOODS, GOODS_IDS, GOODS_BOOTH, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
+import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
 import { FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
@@ -510,15 +510,15 @@ async function interactObject(o) {
   }
   if (await tryEvents(target)) return;
   if (o.type === 'tent') {
-    if (o.label === GOODS_BOOTH) { await goodsBooth(o); return; }
     if (isFoodTent(o)) { await foodTent(o); return; }
     await say(o.msg ?? [`${o.label}のブース。`]);
     if (game.happi) await say([happiNote('企画には参加できない')]);
     return;
   }
   if (o.type === 'info') {
-    await say(['総合インフォメーションのテント。', 'パンフレットや、キャンパスの地図が並んでいる。', '公式グッズは、図書館の前のブースで売っているらしい。']);
+    await say(['総合インフォメーションのテント。', 'パンフレットや地図のとなりに、公式グッズの売り場とガチャガチャがある。']);
     if (!game.bag.has('pamphlet')) { gain('pamphlet'); await say(['（持ち物に「パンフレット」が増えた。今日のステージの時間が書いてある）']); }
+    await goodsGacha();
     return;
   }
   if ((o.type === 'bench' || o.type === 'cafe') && holdingFood()) { await eatAt(o); return; }
@@ -582,9 +582,8 @@ async function eatAt(o) {
   if (!(await tryEvents({ kind: 'eat', type: o.type }, { food }))) await say([`${food}を食べた。おいしい。`]);
 }
 
-// 明大祭公式グッズの販売ブース（図書館前）。私服のときだけ、コイン 1 枚でガチャガチャを 1 回まわせる
-async function goodsBooth(o) {
-  await say(o.msg);
+// 総合インフォメーションの公式グッズのガチャガチャ。私服のときだけ、コイン 1 枚で 1 回まわせる
+async function goodsGacha() {
   if (game.free) return;
   if (game.happi) { await say([happiNote('ガチャガチャは回せない')]); return; }
   if (game.coins <= 0) { await say(['（グッズコインがない。新しい発見をすると、1 枚もらえる）']); return; }

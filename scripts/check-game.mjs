@@ -13,7 +13,7 @@ import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
 import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
-import { GOODS, GOODS_IDS, GOODS_BOOTH, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
+import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
 import { EVENTS, ITEMS, eventOpen, directionQuestion, isItem } from '../src/game-events.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
@@ -184,11 +184,11 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
   pass();
 }
 
-// ---- 公式グッズ（図書館前のガチャガチャ）
+// ---- 公式グッズ（総合インフォメーションのガチャガチャ）
 {
   check(GOODS.length === 9 && GOODS_IDS.size === 9, 'グッズは 9 種類で、id が重ならない');
   check(GOODS.every((g) => g.name && g.desc) && !GOODS.some((g) => g.name.includes('缶バッジ')), 'グッズの名前と説明（缶バッジは入れない）');
-  check(MAPS.outdoor.objects.some((o) => o.type === 'tent' && o.label === GOODS_BOOTH), '屋外に公式グッズの販売ブースがある');
+  check(MAPS.outdoor.objects.some((o) => o.type === 'info'), '屋外に、公式グッズを売る総合インフォメーションがある');
   for (const g of [...GOODS.map((x) => x.id), null]) {
     let n = 0;
     const ctx = { clearRect() {}, fillRect() { n++; }, beginPath() {}, arc() {}, fill() { n++; }, set fillStyle(v) {}, set imageSmoothingEnabled(v) {} };

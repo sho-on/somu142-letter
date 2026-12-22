@@ -272,7 +272,7 @@ await readDialog();
 s = await state();
 check(!s.bag.some((id) => id.startsWith('food:')) && s.found.includes('raijo:bench'), '買った物をベンチで食べると「ベンチでひと休み」になる');
 
-// 私服で総合インフォメーションへ: パンフレットをもらう
+// 私服で総合インフォメーションへ: パンフレットをもらい、公式グッズのガチャガチャを回す
 const coinsBefore = (await state()).coins;
 check(coinsBefore === (await state()).found.length, `発見 1 つごとにグッズコインが 1 枚（${coinsBefore} 枚）`);
 async function examine(x, y, key) {
@@ -285,10 +285,7 @@ async function examine(x, y, key) {
 await examine(42, 49, 'ArrowRight');
 await readDialog();
 check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
-
-// 図書館前の公式グッズ販売ブース: ガチャガチャで公式グッズが出る
-await examine(49, 55, 'ArrowRight');
-await readDialog();
+// 続けて、公式グッズのガチャガチャを回すか聞かれる
 await pick('yes');
 await page.waitForSelector('#mg:not([hidden]) .mg-gacha', { timeout: 3000 });
 await page.tap('#mg .mg-gacha-btns .btn');
