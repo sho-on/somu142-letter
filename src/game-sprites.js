@@ -514,6 +514,16 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
   ctx.fillStyle = '#d9d3c8'; ctx.fillRect(x, y + h - 1, w, 1);
 }
 
+// 一般公開が終わったあとの、1 マスの模擬店（布をかけて閉め、ところどころに段ボール）
+export function drawClosedTent(ctx, o, ox, oy) {
+  const x = o.x * T - ox, y = o.y * T - oy;
+  const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
+  px('#7d849c', 2, 9, 12, 7); px('#949bb2', 2, 9, 12, 1); px('#6a7088', 7, 10, 1, 6);
+  if ((o.no ?? 0) % 3 === 0) { // 段ボール
+    px('#b98a55', 3, 11, 6, 5); px('#d4a46b', 3, 11, 6, 1); px('#8f6a40', 5, 12, 2, 1);
+  }
+}
+
 // ---------------------------------------------------------------- 置き物
 export function drawObject(ctx, o, ox, oy, t) {
   const x = o.x * T - ox, y = o.y * T - oy;
@@ -627,14 +637,14 @@ export function drawObject(ctx, o, ox, oy, t) {
   }
 }
 
-// 飾り（ちょうちん・のぼり）
-export function drawDecor(ctx, d, ox, oy, t) {
+// 飾り（ちょうちん・のぼり）。lit … ちょうちんの明かり（0〜1。夕方から灯る）
+export function drawDecor(ctx, d, ox, oy, t, lit = 0) {
   const x = d.x * T - ox, y = d.y * T - oy;
   const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
   if (d.type === 'lantern') {
     const sway = Math.round(Math.sin(t / 600 + d.x) * 1);
     px('#6b5a4a', 0, 1, T, 1);
-    px('#e8665a', 6 + sway, 2, 5, 6); px('#ffb4a0', 7 + sway, 3, 2, 3); px('#3b3b44', 7 + sway, 8, 3, 1);
+    px(lit > 0.5 ? '#ff8a5c' : '#e8665a', 6 + sway, 2, 5, 6); px(lit > 0.5 ? '#ffe9a8' : '#ffb4a0', 7 + sway, 3, 2, 3); px('#3b3b44', 7 + sway, 8, 3, 1);
   } else if (d.type === 'nobori') {
     px('#8a8a8a', 4, -10, 1, 26);
     const wave = Math.round(Math.sin(t / 500 + d.y) * 1);

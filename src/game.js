@@ -6,7 +6,7 @@ import { MAPS, BUILDING_FLOORS, audienceSpots } from './game-maps.js';
 import { arrivalStair, findPath, nearestReachable, pathToAdjacent, walkable } from './game-path.js';
 import {
   NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, DAY_START, DAY_CLOSE,
-  AMBIENT_LINES, STAFF_LINES, STAFF_PLAIN_LINES, SHOP_LINES, talkFor,
+  AMBIENT_LINES, STAFF_LINES, STAFF_PLAIN_LINES, SHOP_LINES, EVENING_LINES, NIGHT_VISITOR_LINES, CLEANUP_LINES, talkFor,
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
@@ -45,6 +45,10 @@ const WANDER_MAX_STEPS = 10;
 const VISITOR_COUNT = 16; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
 // 人を足したり減らしたりするのは、主人公からこのマス数より離れた所だけ（目の前で消えないように）
 const CROWD_FAR = 8;
+// 一般公開が終わったあと、模擬店のあたりで片付けをする実行委員の数
+const CLEANUP_COUNT = 5;
+// 夕方のひとことに変わる時刻
+const EVENING_MIN = 16 * 60 + 30;
 // 建物の中の通りすがりの人（上限と、何マスに 1 人か）
 const INDOOR_VISITOR_MAX = 6;
 const INDOOR_TILES_PER_VISITOR = 180;
@@ -215,6 +219,7 @@ function spawnNpcs() {
       list.push(a);
     }
     list.push(...spawnAudience(map, list));
+    list.push(...spawnCleanup(map, list));
     list.push(...spawnQueues(map, list));
   } else if (map.roomId) {
     // フロアマップから作った階には、通りすがりの人を少しだけ（広さに合わせて）
@@ -298,11 +303,31 @@ function spawnQueues(map, others) {
   return out;
 }
 
+// 一般公開が終わったら、模擬店のあたりで実行委員が片付けを始める
+function spawnCleanup(map, others) {
+  if (game.minute < CLOSE_MIN) return [];
+  const taken = new Set(others.map((a) => `${a.x},${a.y}`));
+  const p = game.player;
+  const out = [];
+  for (const t of FOOD_TENTS.filter((o) => o.no % 9 === 4)) {
+    if (out.length >= CLEANUP_COUNT) break;
+    const spot = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([dx, dy]) => [t.x + dx, t.y + dy])
+      .find(([x, y]) => walkable(map, x, y) && !taken.has(`${x},${y}`) && !onSecret(x, y) && !(p && Math.abs(p.x - x) + Math.abs(p.y - y) <= 1));
+    if (!spot) continue;
+    taken.add(spot.join(','));
+    const i = out.length;
+    const a = makeActor([LOOKS.staff, LOOKS.staff2, LOOKS.staff3][i % 3], spot[0], spot[1], i % 4);
+    Object.assign(a, { kind: 'staff', cleanup: true, lines: CLEANUP_LINES[i % CLEANUP_LINES.length], wanderAt: 1000 + rand() * 3000, home: spot });
+    out.push(a);
+  }
+  return out;
+}
+
 // 時刻が進んだら、ステージ前の人だかりと行列を入れかえ、歩く人の数を時間に合わせる
 function refreshAudience() {
   if (!game.map?.outdoor) return;
   const map = game.map, p = game.player;
-  let rest = game.npcs.filter((a) => a.kind !== 'audience' && a.kind !== 'queue');
+  let rest = game.npcs.filter((a) => a.kind !== 'audience' && a.kind !== 'queue' && !a.cleanup);
   const walkers = rest.filter((a) => a.kind === 'visitor');
   const want = crowdCount(VISITOR_COUNT, game.day, game.minute);
   const dist = (a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y);
@@ -316,7 +341,7 @@ function refreshAudience() {
       if (a) { rest.push(a); i++; }
     }
   }
-  const withAudience = [...rest, ...spawnAudience(map, rest)];
+  const withAudience = [...rest, ...spawnAudience(map, rest), ...spawnCleanup(map, rest)];
   game.npcs = [...withAudience, ...spawnQueues(map, withAudience)];
 }
 
@@ -517,7 +542,11 @@ async function interactNpc(a) {
   const who = a.kind === 'staff' ? '実行委員' : '来場者';
   // 私服のときは、委員に向けたセリフを来場者どうし・休憩中の委員あてのものにする
   let lines = Array.isArray(a.lines) ? a.lines : game.happi ? a.lines.happi : a.lines.plain;
-  if (a.kind === 'staff' && !game.happi) lines = STAFF_PLAIN_LINES[Math.max(0, STAFF_LINES.indexOf(a.lines)) % STAFF_PLAIN_LINES.length];
+  // 屋外を歩く来場者は、夕方と夜でひとことが変わる
+  const k = Math.abs(a.x * 3 + a.y);
+  if (a.kind === 'visitor' && game.map.outdoor && game.minute >= CLOSE_MIN) lines = NIGHT_VISITOR_LINES[k % NIGHT_VISITOR_LINES.length];
+  else if (a.kind === 'visitor' && game.map.outdoor && game.minute >= EVENING_MIN) lines = EVENING_LINES[k % EVENING_LINES.length];
+  if (a.kind === 'staff' && !a.cleanup && !game.happi) lines = STAFF_PLAIN_LINES[Math.max(0, STAFF_LINES.indexOf(a.lines)) % STAFF_PLAIN_LINES.length];
   await say(lines.map((t) => (t.startsWith('（') ? t : { who, text: t })));
 }
 
@@ -1385,7 +1414,7 @@ if (DEBUG) {
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
       log: game.log, happi: game.happi, bag: [...game.bag],
-      items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length, queue: game.npcs.filter((a) => a.kind === 'queue').length, visitors: game.npcs.filter((a) => a.kind === 'visitor').length,
+      items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length, queue: game.npcs.filter((a) => a.kind === 'queue').length, cleanup: game.npcs.filter((a) => a.cleanup).length, visitors: game.npcs.filter((a) => a.kind === 'visitor').length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),

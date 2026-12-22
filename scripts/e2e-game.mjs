@@ -180,6 +180,12 @@ check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見る�
   check(am.queue === 0 && noon.queue >= 6, `お昼は模擬店に行列ができる（朝 ${am.queue} 人 → お昼 ${noon.queue} 人）`);
   check(noon.visitors >= am.visitors, `お昼は歩いている人も多い（朝 ${am.visitors} 人 → お昼 ${noon.visitors} 人）`);
   await shot('05-noon-queue');
+  check(noon.cleanup === 0, '一般公開の途中は、片付けの委員はいない');
+  await page.evaluate(() => window.__game.setClock('18:00'));
+  await wait(100);
+  const night = await state();
+  check(night.cleanup >= 3 && night.queue === 0 && night.visitors < noon.visitors, `一般公開が終わると、行列が消えて人が減り、委員が片付けを始める（片付け ${night.cleanup} 人・来場者 ${night.visitors} 人）`);
+  await shot('05-night');
   await page.evaluate(() => window.__game.setClock('11:10'));
   await wait(100);
 }

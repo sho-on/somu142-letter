@@ -3,7 +3,7 @@
 // scene に必要なもの:
 //   map, layer（マップの動かない層）, npcs, items（ひみつの場所の光）, player, follower, hidePlayer, busy, clock
 // opts: { day（何日目）, elapsed（経過ミリ秒。ゆれ・点滅に使う） }
-import { T, personSprite, drawObject, drawDecor } from './game-sprites.js';
+import { T, personSprite, drawObject, drawDecor, drawClosedTent } from './game-sprites.js';
 import { stageStatus, toMin } from './game-timetable.js';
 
 // ゲーム内の横幅を約 12 マスに固定し、端末のピクセルに整数倍で合わせる
@@ -100,6 +100,12 @@ export function createRenderer(canvas, { hud }) {
     }
     return c[3] > 0.005 ? c : null;
   }
+  // ちょうちんの明かり（16:30 から灯りはじめ、17:45 にいちばん明るい）
+  const LIT_FROM = 16 * 60 + 30, LIT_FULL = 17 * 60 + 45;
+  const lanternLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - LIT_FROM) / (LIT_FULL - LIT_FROM)));
+  const CLOSE = 18 * 60; // 一般公開の終わり。模擬店を閉める
+  const LIT_R = 22; // 明かりの広がり（ドット）
+
   // 屋外はそのまま、屋内は窓ごしの光として弱めて重ねる
   function skyTint(clock, outdoor) {
     const c = skyColor(clock);
@@ -126,9 +132,12 @@ export function createRenderer(canvas, { hud }) {
     // 奥（上）から順に描く
     const items = [];
     for (const o of map.objects) {
-      if (ANIMATED.has(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => drawObject(ctx, o, cx, cy, elapsed) });
+      // 一般公開が終わったら、模擬店（1 マスのテント）に布をかけて閉める
+      const closed = map.outdoor && o.type === 'tent' && o.w === 1 && o.no && toMin(scene.clock) >= CLOSE;
+      if (ANIMATED.has(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => { drawObject(ctx, o, cx, cy, elapsed); if (closed) drawClosedTent(ctx, o, cx, cy); } });
     }
-    for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed) });
+    const lit = map.outdoor ? lanternLit(scene.clock) : 0;
+    for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed, lit) });
     for (const it of scene.items ?? []) items.push({ y: it.y - 0.5, draw: () => drawSparkle(ctx, it, cx, cy, elapsed) });
     const actors = [...scene.npcs, ...(scene.hidePlayer ? [] : [scene.player]), ...(scene.follower ? [scene.follower] : [])];
     for (const a of actors) {
@@ -146,6 +155,22 @@ export function createRenderer(canvas, { hud }) {
 
     const tint = skyTint(scene.clock, map.outdoor);
     if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, view.W, view.H); }
+    // 夕暮れの中で、ちょうちんがぽっと明るく見える（空の色の上に重ねる）
+    if (lit > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const d of map.decor) {
+        if (d.type !== 'lantern') continue;
+        const gx = d.x * T - cx + 8, gy = d.y * T - cy + 5;
+        if (gx < -LIT_R || gy < -LIT_R || gx > view.W + LIT_R || gy > view.H + LIT_R) continue;
+        const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, LIT_R);
+        g.addColorStop(0, `rgba(255, 190, 110, ${(0.42 * lit).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 150, 80, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(gx - LIT_R, gy - LIT_R, LIT_R * 2, LIT_R * 2);
+      }
+      ctx.restore();
+    }
 
     out.drawImage(buf, 0, 0, view.W * view.scale, view.H * view.scale);
     drawLabels(scene, cx, cy, day);
