@@ -11,7 +11,7 @@ import {
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
 import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
-import { FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
+import { EVENTS, FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventOpen, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
@@ -31,6 +31,8 @@ const els = {
   nameForm: $('name-form'), nameBox: $('name-box'), nameInput: $('name-input'), namePreview: $('name-preview'), nameWarn: $('name-warn'), nameCancel: $('name-cancel'),
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
+// 確認パネル（ワープ・時刻・着替えなど）。?check=1 か、デモのページの <meta name="game:check"> があるときだけ出す
+const CHECK_PANEL = new URLSearchParams(location.search).has('check') || !!document.querySelector('meta[name="game:check"]');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? 0 : ms));
 const DIR = { down: 0, left: 1, right: 2, up: 3 };
@@ -1298,6 +1300,77 @@ els.freeWarp.addEventListener('click', openWarp);
 els.freeExit.addEventListener('click', () => { if (!dialog.isOpen()) toTitle(); });
 refreshTitle();
 requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------- 確認パネル（デモで遊んで確かめる用）
+// 遊んでいる途中に、主な場所へのワープ・時刻と日にちの変更・着替え・コインの追加ができる。
+// 「いま起きるできごと」には、この日・この時刻に起こせて、まだ見つけていないできごとが並ぶ。
+const WARPS = [
+  ['控室（食堂 2F）', 'shokudo2', 4, 4], ['本部（食堂 3F）', 'shokudo3', 8, 8], ['食堂 1F', 'shokudo1', 14, 2],
+  ['総合インフォメーション', 'outdoor', 42, 49], ['メインステージ', 'outdoor', 9, 46], ['パフォーマンスエリア', 'outdoor', 29, 47],
+  ['模擬店（和泉のへそ）', 'outdoor', 28, 25], ['正門', 'outdoor', 42, 56], ['第一校舎 1F', 'ichi1', 6, 30],
+  ['ラーニングスクエア 1F', 'ls1', 31, 7], ['メディア棟 1F', 'media1', 31, 8],
+];
+const CHECK_TIMES = ['10:00', '10:50', '11:30', '12:10', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '18:30'];
+
+// (x, y) に立てなければ、近くの立てるマス
+function standNear(id, x, y) {
+  for (let r = 0; r <= 6; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && canStand(id, x + dx, y + dy)) return [x + dx, y + dy];
+    }
+  }
+  return [x, y];
+}
+
+function setupCheckPanel() {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const open = el('button', 'check-open', '確認');
+  open.type = 'button';
+  open.setAttribute('aria-label', '確認パネルを開く');
+  const panel = el('div', 'check-panel');
+  panel.hidden = true;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', '確認パネル');
+  document.body.append(open, panel);
+
+  const close = () => { panel.hidden = true; open.focus({ preventScroll: true }); };
+  const act = (fn) => () => { fn(); close(); };
+  const btn = (text, fn) => { const b = el('button', 'check-btn', text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  const row = (title, ...kids) => { const r = el('div', 'check-row'); r.append(el('p', 'check-label', title), ...kids); return r; };
+
+  function render() {
+    panel.replaceChildren();
+    const head = el('div', 'check-head');
+    head.append(el('p', 'check-title', `確認パネル　${game.day}日目 ${game.clock}　${game.happi ? '法被' : '私服'}　コイン ${game.coins}`), btn('とじる', close));
+    const warps = el('div', 'check-grid');
+    for (const [name, id, x, y] of WARPS) warps.append(btn(name, act(() => { const [sx, sy] = standNear(id, x, y); setMap(id, sx, sy); showPlace(placeName(game.map)); })));
+    const times = el('div', 'check-grid');
+    for (const t of CHECK_TIMES) times.append(btn(t, act(() => { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); checkNotices(); })));
+    const days = el('div', 'check-grid');
+    for (let d = 1; d <= DAY_COUNT; d++) days.append(btn(`${d}日目の朝から`, act(() => { beginDay(d); })));
+    const misc = el('div', 'check-grid');
+    misc.append(
+      btn(game.happi ? '私服に着替える' : '法被を着る', act(() => setHappi(!game.happi))),
+      btn('コイン +10', act(() => { game.coins += 10; writeSave(); updateHud(); })),
+      btn('はじめからにする', () => { if (confirm('保存を消して、タイトルにもどりますか？')) { localStorage.removeItem(SAVE_KEY); location.reload(); } }),
+    );
+    // いま起こせる、まだのできごと
+    const list = el('ul', 'check-events');
+    const now = EVENTS.filter((ev) => !game.found.has(ev.id) && eventOpen(ev, { day: game.day, minute: game.minute }));
+    for (const ev of now) list.append(el('li', null, `${ev.title}（${ev.area}）— ${ev.hint}`));
+    if (!now.length) list.append(el('li', null, 'この時刻に起こせる、まだのできごとはない'));
+    panel.append(head, row('ワープ', warps), row('時刻', times), row('日にち', days), row('そのほか', misc), row('いま起きるできごと', list));
+  }
+
+  open.addEventListener('click', () => {
+    if (!game.started || game.busy || dialog.isOpen()) { showPlace('会話やメニューを閉じてから開いてください'); return; }
+    render();
+    panel.hidden = false;
+    panel.querySelector('button')?.focus();
+  });
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); e.stopPropagation(); });
+}
+if (CHECK_PANEL) setupCheckPanel();
 
 // ---------------------------------------------------------------- 確認用（?debug=1 のときだけ）
 if (DEBUG) {

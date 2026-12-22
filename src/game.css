@@ -352,3 +352,21 @@ button { font: inherit; color: inherit; }
 .note-goods canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 .note-coins { margin: 6px 0 0; font-size: .82rem; font-weight: 700; color: var(--purple); }
 @media (prefers-reduced-motion: reduce) { .mg-gacha.turn .mg-gacha-dome, .mg-gacha.turn .mg-gacha-body::after { animation: none; } }
+
+/* 確認パネル（デモで確かめる用。本番のページには出ない） */
+.check-open {
+  position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 40;
+  padding: 6px 12px; border: 2px solid #fff; border-radius: 999px; background: #3a3348; color: #fff; font: inherit; font-size: .8rem; font-weight: 700; opacity: .85;
+}
+.check-panel {
+  position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom)) 8px; z-index: 41; max-height: 75vh; overflow: auto;
+  padding: 10px 12px; border: 3px solid var(--purple); border-radius: 14px; background: #fffdf8; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); font-size: .82rem;
+}
+.check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.check-title { margin: 0; font-weight: 700; color: var(--purple); }
+.check-row { margin-top: 8px; }
+.check-label { margin: 0 0 4px; font-weight: 700; color: #636376; font-size: .74rem; }
+.check-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.check-btn { padding: 6px 8px; border: 1.5px solid var(--lilac); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: .78rem; cursor: pointer; }
+.check-btn:focus-visible, .check-open:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.check-events { margin: 0; padding-left: 1.2em; line-height: 1.6; }
