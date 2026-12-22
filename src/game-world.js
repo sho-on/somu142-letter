@@ -7,6 +7,7 @@
 //   hito   … 人（話の登場人物に話しかける）
 //   himitsu… ひみつの場所（そのマスに行くと見つかる。日や時刻が決まっているものもある）
 //   asobi  … 寄り道の遊び（ミニゲームを遊ぶ）
+import { GOODS_DISCOVERY } from './game-goods.js';
 import { BUILDING_FLOORS } from './game-maps.js';
 import { TIMETABLE, VENUES } from './game-timetable.js';
 import { EVENTS, eventDiscovery } from './game-events.js';
@@ -40,6 +41,7 @@ export function buildCatalog(maps, { npcs, secrets, games }) {
   for (const n of npcs) add({ id: `hito:${n.id}`, cat: 'hito', title: n.name, area: areaOf(maps[n.map]) });
   for (const s of secrets) add({ id: `himitsu:${s.id}`, cat: 'himitsu', title: s.title, area: areaOf(maps[s.map]), hint: s.hint });
   for (const g of games) add({ id: `asobi:${g.id}`, cat: 'asobi', title: g.title, area: g.area, hint: '法被で、係の人に話しかける' });
+  add(GOODS_DISCOVERY);
   return [...list.values()];
 }
 

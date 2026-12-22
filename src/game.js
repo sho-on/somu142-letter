@@ -10,6 +10,7 @@ import {
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
+import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
 import { FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventsFor, directionQuestion, isFoodTent, isKikakuRoom } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
@@ -75,7 +76,7 @@ const SAVE_KEY = 'happi-days-save';
 const canStand = (id, x, y) => !!MAPS[id] && Number.isInteger(x) && Number.isInteger(y) && walkable(MAPS[id], x, y) && !MAPS[id].trigger[y * MAPS[id].w + x];
 function loadSave() {
   try {
-    return normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)), { days: DAY_COUNT, ids: CATALOG_IDS, canStand, isItem });
+    return normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)), { days: DAY_COUNT, ids: CATALOG_IDS, canStand, isItem, goodsIds: GOODS_IDS });
   } catch {
     return null; // 保存できない／壊れている環境では保存なしで遊ぶ
   }
@@ -86,7 +87,7 @@ function writeSave({ day = game.day, minute = Math.floor(game.minute), at = game
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       v: SAVE_V, day, minute: at ? minute : null, at, found: [...game.found], today: at ? game.today.map((d) => d.id) : [], cleared: game.cleared, name: game.name,
-      happi: game.happi, bag: [...game.bag],
+      happi: game.happi, bag: [...game.bag], coins: game.coins, goods: game.goods,
     }));
   } catch { /* 同上 */ }
 }
@@ -109,6 +110,8 @@ const game = {
   happi: true, // 法被を着ている（委員）か、脱いでいる（来場者）か
   bag: new Set(), // 持ち物（ITEMS の id と、food:食べ物の名前）
   toldHanger: false, // 法被を脱げる場所を、もう教えたか
+  coins: 0, // グッズコイン（発見 1 つで 1 枚）
+  goods: {}, // 集めたグッズ { id: 個数 }
   today: [], // その日に見つけた発見
   cleared: {}, // 終えた日
   fired: new Set(), // その日に出したステージの知らせ
@@ -407,7 +410,8 @@ function discover(d) {
   if (!d || game.free || game.found.has(d.id)) return;
   game.found.add(d.id);
   game.today.push(d);
-  showPlace(`発見！ ${d.title}`);
+  game.coins += COIN_PER_FIND;
+  showPlace(`発見！ ${d.title}\nグッズコイン +${COIN_PER_FIND}`);
   updateHud();
   writeSave();
 }
@@ -512,8 +516,9 @@ async function interactObject(o) {
     return;
   }
   if (o.type === 'info') {
-    await say(['総合インフォメーションのテント。', 'パンフレットや、キャンパスの地図が並んでいる。']);
+    await say(['総合インフォメーションのテント。', 'パンフレットや地図のとなりに、グッズガチャの機械がある。']);
     if (!game.bag.has('pamphlet')) { gain('pamphlet'); await say(['（持ち物に「パンフレット」が増えた。今日のステージの時間が書いてある）']); }
+    await goodsGacha();
     return;
   }
   if ((o.type === 'bench' || o.type === 'cafe') && holdingFood()) { await eatAt(o); return; }
@@ -575,6 +580,38 @@ async function eatAt(o) {
   game.bag.delete(held);
   writeSave();
   if (!(await tryEvents({ kind: 'eat', type: o.type }, { food }))) await say([`${food}を食べた。おいしい。`]);
+}
+
+// グッズガチャ（総合インフォメーション）。私服のときだけ、コイン 1 枚で 1 回
+async function goodsGacha() {
+  if (game.free) return;
+  if (game.happi) { await say([happiNote('グッズガチャは回せない')]); return; }
+  if (game.coins <= 0) { await say(['（グッズコインがない。新しい発見をすると、1 枚もらえる）']); return; }
+  const v = await choose(`グッズガチャを回す？（コイン ${game.coins} 枚）`, [{ label: '回す', value: 'yes' }, { label: 'やめておく', value: 'no' }]);
+  if (v !== 'yes') return;
+  const before = goodsComplete(game.goods);
+  game.busy = true;
+  try {
+    await minigames.play({
+      game: 'gacha', coins: game.coins,
+      drawIcon: (cv, id) => drawGoodsIcon(cv.getContext('2d'), id, cv.width),
+      spin: () => {
+        const id = drawGoods(rand);
+        const count = (game.goods[id] ?? 0) + 1;
+        game.goods = { ...game.goods, [id]: count };
+        game.coins--;
+        writeSave();
+        return { ...goodsOf(id), isNew: count === 1, count, coins: game.coins };
+      },
+    });
+  } finally {
+    if (!dialog.isOpen()) game.busy = false;
+  }
+  updateHud();
+  if (!before && goodsComplete(game.goods)) {
+    await say(['グッズが、ぜんぶそろった！', 'トートバッグに詰めると、ずっしり重い。']);
+    discover(CATALOG.find((d) => d.id === GOODS_DISCOVERY.id));
+  }
 }
 
 // できごとを起こす。起きたら true
@@ -989,6 +1026,21 @@ function bagNodes() {
   }
   if (!game.bag.size) nodes.push(el('p', 'note-empty', 'まだ何も持っていない。'));
   else nodes.push(ul);
+  // グッズのコレクション（まだのものは「？」）
+  nodes.push(el('p', 'note-coins', `グッズコイン ${game.coins} 枚`));
+  nodes.push(el('p', 'note-area', `グッズ　${goodsCount(game.goods)}/${GOODS.length}`));
+  const grid = el('ul', 'note-goods');
+  for (const g of GOODS) {
+    const n = game.goods[g.id] ?? 0;
+    const li = el('li', n && g.rare ? 'rare' : null);
+    const cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 32;
+    cv.setAttribute('aria-hidden', 'true');
+    drawGoodsIcon(cv.getContext('2d'), n ? g.id : null, 32);
+    li.append(cv, n ? `${g.name}${n > 1 ? ` ×${n}` : ''}` : '？？？');
+    grid.append(li);
+  }
+  nodes.push(grid);
   if (game.bag.has('pamphlet')) {
     nodes.push(el('p', 'note-area', `パンフレット　${dayInfo().label}のステージ`));
     for (const [venue, shows] of Object.entries(TIMETABLE[game.day])) {
@@ -1026,7 +1078,7 @@ function renderNote() {
     b.dataset.cat = c.id;
     b.textContent = c.name;
     const s = document.createElement('small');
-    s.textContent = list ? `${list.filter((d) => game.found.has(d.id)).length}/${list.length}` : String(game.bag.size);
+    s.textContent = list ? `${list.filter((d) => game.found.has(d.id)).length}/${list.length}` : String(game.bag.size + goodsCount(game.goods));
     b.append(s);
     b.addEventListener('click', () => { noteCat = c.id; renderNote(); els.noteTabs.querySelector(`[data-cat="${c.id}"]`)?.focus(); });
     return b;
@@ -1094,7 +1146,7 @@ function refreshTitle() {
 
 // 保存データの名前・発見を、今の状態に入れる
 function loadInto(s) {
-  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0 });
+  Object.assign(game, { name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0, coins: s.coins, goods: { ...s.goods } });
 }
 
 function openNameForm() {
@@ -1113,7 +1165,7 @@ els.nameBox.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = cleanName(els.nameInput.value);
   if (!name) { els.nameInput.focus(); return; }
-  Object.assign(game, { name, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false });
+  Object.assign(game, { name, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false, coins: 0, goods: {} });
   beginDay(1);
 });
 els.nameCancel.addEventListener('click', () => { els.nameForm.hidden = true; els.title.hidden = false; els.btnDay.focus(); });
@@ -1234,6 +1286,7 @@ if (DEBUG) {
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
+      coins: game.coins, goods: { ...game.goods },
       happi: game.happi, bag: [...game.bag], answer: game.lastQuestion?.answer ?? null,
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length,
       name: game.name, route: els.route.textContent,

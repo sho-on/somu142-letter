@@ -318,3 +318,37 @@ button { font: inherit; color: inherit; }
 .note-venue { margin: 8px 0 2px; font-size: .78rem; font-weight: 700; color: var(--purple); }
 .note-times { margin: 0; padding: 0; list-style: none; font-size: .8rem; line-height: 1.6; }
 .note-times li.seen::after { content: " ✓"; color: var(--mint-deep); font-weight: 700; }
+
+/* グッズガチャ */
+.mg-gacha { position: relative; width: 120px; height: 150px; margin: 4px auto 12px; }
+.mg-gacha-dome {
+  position: absolute; left: 10px; top: 0; width: 100px; height: 90px; border-radius: 50px 50px 8px 8px;
+  border: 4px solid var(--purple); background:
+    radial-gradient(circle at 30% 40%, var(--pink) 0 11px, transparent 12px),
+    radial-gradient(circle at 65% 35%, var(--mint) 0 11px, transparent 12px),
+    radial-gradient(circle at 48% 68%, #e8b84a 0 11px, transparent 12px),
+    radial-gradient(circle at 78% 70%, var(--lilac) 0 11px, transparent 12px),
+    radial-gradient(circle at 20% 72%, var(--mint) 0 10px, transparent 11px),
+    #f4f1f8;
+}
+.mg-gacha-body { position: absolute; left: 0; top: 86px; width: 120px; height: 62px; border-radius: 8px; background: var(--purple); }
+.mg-gacha-body::before { content: ""; position: absolute; left: 44px; top: 12px; width: 32px; height: 32px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px var(--pink); }
+.mg-gacha-body::after { content: ""; position: absolute; left: 57px; top: 15px; width: 6px; height: 26px; border-radius: 3px; background: var(--purple); }
+.mg-gacha.turn .mg-gacha-dome { animation: mg-shake .3s ease-in-out 3; }
+.mg-gacha.turn .mg-gacha-body::after { animation: mg-turn .9s ease-in-out; }
+@keyframes mg-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
+@keyframes mg-turn { to { transform: rotate(360deg); } }
+.mg-prize { margin: 0 auto 12px; padding: 10px 12px; border: 2px solid var(--lilac); border-radius: 12px; background: #fff; }
+.mg-prize.rare { border-color: #e8b84a; background: #fff9e8; }
+.mg-prize-icon { width: 64px; height: 64px; image-rendering: pixelated; }
+.mg-prize-tag { margin: 2px 0 0; font-size: .8rem; font-weight: 700; color: #a83c62; }
+.mg-prize-tag.dup { color: #636376; }
+.mg-prize-name { margin: 2px 0; font-weight: 700; }
+.mg-prize-desc { margin: 0; font-size: .82rem; color: #636376; line-height: 1.5; }
+.mg-gacha-btns { display: grid; gap: 8px; }
+.note-goods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.note-goods li { display: grid; justify-items: center; gap: 2px; padding: 4px 2px; border-radius: 8px; background: #f6f3fa; font-size: .66rem; text-align: center; line-height: 1.3; }
+.note-goods li.rare { background: #fff6dc; }
+.note-goods canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.note-coins { margin: 6px 0 0; font-size: .82rem; font-weight: 700; color: var(--purple); }
+@media (prefers-reduced-motion: reduce) { .mg-gacha.turn .mg-gacha-dome, .mg-gacha.turn .mg-gacha-body::after { animation: none; } }

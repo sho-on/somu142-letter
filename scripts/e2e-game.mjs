@@ -272,6 +272,37 @@ await readDialog();
 s = await state();
 check(!s.bag.some((id) => id.startsWith('food:')) && s.found.includes('raijo:bench'), '買った物をベンチで食べると「ベンチでひと休み」になる');
 
+// 私服で総合インフォメーションへ: パンフレットをもらい、グッズガチャを回す
+const coinsBefore = (await state()).coins;
+check(coinsBefore === (await state()).found.length, `発見 1 つごとにグッズコインが 1 枚（${coinsBefore} 枚）`);
+await page.evaluate(() => { window.__game.teleport('outdoor', 42, 49); document.activeElement?.blur(); });
+await page.keyboard.press('ArrowRight');
+await wait(200);
+await page.keyboard.press('Enter');
+await wait(150);
+await readDialog();
+check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
+await pick('yes');
+await page.waitForSelector('#mg:not([hidden]) .mg-gacha', { timeout: 3000 });
+await page.tap('#mg .mg-gacha-btns .btn');
+await page.waitForSelector('#mg .mg-prize:not([hidden])', { timeout: 3000 });
+s = await state();
+check(s.coins === coinsBefore - 1 && Object.values(s.goods).reduce((a, b) => a + b, 0) === 1, `ガチャを回すとコインが 1 枚減り、グッズが 1 つ増える（${JSON.stringify(s.goods)}）`);
+check((await page.textContent('#mg .mg-prize-tag')).includes('NEW'), 'はじめて出たグッズには NEW と出る');
+await shot('11-gacha');
+await page.tap('#mg .mg-replay');
+await wait(200);
+check(!(await state()).minigame && !(await state()).busy, 'ガチャを「おわる」で閉じると歩ける');
+await page.tap('#btn-note');
+await wait(150);
+await page.tap('.note-tab[data-cat="bag"]');
+await wait(100);
+const bagText = await page.textContent('#note-list');
+check(bagText.includes('グッズ　1/12') && bagText.includes('パンフレット　'), `持ち物に、グッズのコレクションと今日の時間表が出る`);
+await shot('12-goods');
+await page.tap('#note-close');
+await wait(100);
+
 // 途中で再読み込みしても、同じ時刻・同じ場所から続けられる
 const before = await state();
 await page.reload();
@@ -282,7 +313,7 @@ await wait(400);
 s = await state();
 check(s.map === before.map && s.x === before.x && s.y === before.y && !s.dialog, `続きから再開すると同じ場所に立ち、朝の会話は出ない（${s.map} ${s.x},${s.y}）`);
 check(s.found.length === before.found.length && Math.abs(s.minute - before.minute) <= 10, `発見と時刻が残る（${s.found.length} 件 ${s.clock}）`);
-check(s.happi === before.happi, '続きから再開すると、法被を脱いだままの姿で続く');
+check(s.happi === before.happi && s.coins === before.coins && JSON.stringify(s.goods) === JSON.stringify(before.goods), '続きから再開すると、法被を脱いだままの姿・コイン・グッズが残る');
 
 // 控室の先輩に話しかけて、今日はあがる
 await page.evaluate(() => window.__game.teleport('shokudo2', 8, 6));
@@ -296,7 +327,7 @@ await wait(200);
 await readDialog();
 s = await state();
 check(s.end && (await page.textContent('#end-found')).includes(`今日の発見 ${s.today} 件`) && s.today >= 7, `1日目の終わりの画面に、再読み込みの前の分も含めた今日の発見が出る（${s.today} 件）`);
-await shot('11-end');
+await shot('13-end');
 check(await page.isVisible('#btn-next') && (await page.textContent('#btn-next')).includes('2日目'), '「2日目へ」のボタンが出る');
 await page.tap('#btn-title');
 await wait(300);
@@ -333,7 +364,7 @@ await page.evaluate(() => window.__game.skipDialog());
 await wait(100);
 check((await state()).end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
 check(!(await page.isVisible('#btn-next')), '最後の日には「次へ」が出ない');
-await shot('12-final');
+await shot('14-final');
 await page.tap('#btn-title');
 await wait(300);
 check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pick button[data-day="3"]'), '全部終えたら「つづきから」は消え、好きな日を選べる');

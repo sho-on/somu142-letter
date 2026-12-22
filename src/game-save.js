@@ -1,12 +1,12 @@
 // 保存データの形（ブラウザと Node の両方から使う。DOM に触れない）
-//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id] }
+//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id], coins, goods: { [グッズの id]: 個数 } }
 import { cleanName } from './game-world.js';
 
 export const SAVE_V = 2;
 
 // 読み込んだ保存データを、今のゲームで使える形に直す。使えなければ null
 //   days … 日の数／ids … 発見の id の一覧（Set）／canStand(map, x, y) … そのマスに立てるか
-export function normalizeSave(raw, { days, ids, canStand, isItem = () => false }) {
+export function normalizeSave(raw, { days, ids, canStand, isItem = () => false, goodsIds = new Set() }) {
   if (!raw || typeof raw !== 'object' || raw.v !== SAVE_V) return null;
   const name = cleanName(raw.name);
   if (!name) return null;
@@ -24,5 +24,11 @@ export function normalizeSave(raw, { days, ids, canStand, isItem = () => false }
   const today = at && Array.isArray(raw.today) ? [...new Set(raw.today.filter((id) => found.includes(id)))] : [];
   const happi = raw.happi !== false;
   const bag = Array.isArray(raw.bag) ? [...new Set(raw.bag.filter((id) => typeof id === 'string' && isItem(id)))] : [];
-  return { v: SAVE_V, day, minute, at, found, today, cleared, name, happi, bag };
+  // コインがない古い保存データは、それまでの発見の数だけもらえたことにする
+  const coins = Number.isInteger(raw.coins) && raw.coins >= 0 ? raw.coins : found.length;
+  const goods = {};
+  if (raw.goods && typeof raw.goods === 'object' && !Array.isArray(raw.goods)) {
+    for (const [id, n] of Object.entries(raw.goods)) if (goodsIds.has(id) && Number.isInteger(n) && n > 0) goods[id] = n;
+  }
+  return { v: SAVE_V, day, minute, at, found, today, cleared, name, happi, bag, coins, goods };
 }

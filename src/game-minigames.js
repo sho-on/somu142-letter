@@ -1,4 +1,4 @@
-// ミニゲーム（客席誘導・無線の聞き取り）
+// ミニゲーム（客席誘導・無線の聞き取り・グッズガチャ）
 //
 // 画面の上に重ねて出す、短い遊び。タップで遊べて、キーボード（矢印キー・Enter）でも遊べる。
 // どれも「説明 → 遊ぶ → 結果」の順に進み、結果 { win, score, total } で解決する。
@@ -8,6 +8,7 @@
 //   { game: 'seat', level: 1〜3 }                       … 客席誘導
 //   { game: 'radio', rounds: [{ text, choices, answer }], noise?, title? } … 無線の聞き取り（answer は choices の番号）
 //     noise: false なら伏せ字なしの「3 つから選ぶ」クイズになる
+//   { game: 'gacha', coins, spin, drawIcon }                 … グッズガチャ（game-goods.js）
 
 export const MINIGAMES = ['seat', 'radio'];
 
@@ -28,6 +29,8 @@ const SEAT_MAX_GROUP = 3;
 const RADIO_MASK = 0.55;
 const RADIO_REPLAYS = 2;
 const TICK_MS = 100;
+// ガチャのハンドルを回してから、カプセルが出るまで
+const GACHA_MS = 900;
 
 const shuffle = (list, rand) => {
   const a = list.slice();
@@ -318,7 +321,69 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
     });
   }
 
-  const GAMES = { seat, radio };
+  // ---------------------------------------------------------------- グッズガチャ
+  // def: { coins, spin() → { id, name, desc, rare, isNew, count, coins }, drawIcon(canvas, id) }
+  // コインがあるかぎり、何回でも続けてまわせる。結果は { win: true, score: まわした回数 }
+  function gacha(def) {
+    return new Promise((resolve) => {
+      let spins = 0;
+      let coins = def.coins;
+      const f = frame({ title: 'グッズガチャ' });
+      const machine = el('div', 'mg-gacha');
+      machine.setAttribute('aria-hidden', 'true');
+      machine.append(el('div', 'mg-gacha-dome'), el('div', 'mg-gacha-body'));
+      const prize = el('div', 'mg-prize');
+      prize.hidden = true;
+      const row = el('div', 'mg-gacha-btns');
+      const spinBtn = button('btn', '回す（コイン 1 枚）', () => spin());
+      const done = button('mg-replay', 'おわる', () => resolve({ win: true, score: spins, total: spins }));
+      row.append(spinBtn, done);
+      f.body.append(machine, prize, row);
+      const showCoins = () => {
+        f.status.textContent = `グッズコイン ${coins} 枚`;
+        spinBtn.disabled = coins <= 0;
+        spinBtn.textContent = coins > 0 ? (spins ? 'もう 1 回' : '回す（コイン 1 枚）') : 'コインがない';
+      };
+      showCoins();
+      spinBtn.focus();
+
+      function spin() {
+        if (coins <= 0 || spinBtn.dataset.busy) return;
+        spinBtn.dataset.busy = '1';
+        spinBtn.disabled = true;
+        done.disabled = true;
+        prize.hidden = true;
+        machine.classList.remove('turn');
+        void machine.offsetWidth; // アニメーションをはじめから
+        machine.classList.add('turn');
+        const g = def.spin();
+        coins = g.coins;
+        spins++;
+        const reveal = () => {
+          delete spinBtn.dataset.busy;
+          done.disabled = false;
+          machine.classList.remove('turn');
+          prize.replaceChildren();
+          prize.classList.toggle('rare', !!g.rare);
+          const cv = document.createElement('canvas');
+          cv.width = 64; cv.height = 64;
+          cv.className = 'mg-prize-icon';
+          def.drawIcon(cv, g.id);
+          const tag = el('p', 'mg-prize-tag', g.isNew ? (g.rare ? 'NEW!　★レア' : 'NEW!') : `もう持ってる（${g.count} 個め）`);
+          if (!g.isNew) tag.classList.add('dup');
+          prize.append(cv, tag, el('p', 'mg-prize-name', g.name), el('p', 'mg-prize-desc', g.desc));
+          prize.hidden = false;
+          f.say(`${g.name}が出た。${tag.textContent}`);
+          showCoins();
+          (coins > 0 ? spinBtn : done).focus();
+        };
+        if (reduceMotion) reveal();
+        else { const id = setTimeout(reveal, GACHA_MS); cleanup.push(() => clearTimeout(id)); }
+      }
+    });
+  }
+
+  const GAMES = { seat, radio, gacha };
 
   // 途中でやめる（確認用の場面移動など）。遊んでいたミニゲームは null で解決する
   let cancel = null;
