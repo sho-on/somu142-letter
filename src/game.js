@@ -382,7 +382,7 @@ function updateHud() {
     els.route.textContent = '';
     return;
   }
-  els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}　${game.happi ? '法被' : '私服'}`;
+  els.objective.textContent = `発見 ${game.found.size} / ${CATALOG.length}　${game.happi ? '法被' : '私服'}　コイン ${game.coins}`;
   els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
 
@@ -588,7 +588,10 @@ async function eatAt(o) {
 async function goodsGacha() {
   if (game.free) return;
   if (game.happi) { await say([happiNote('ガチャガチャは回せない')]); return; }
-  if (game.coins <= 0) { await say(['（グッズコインがない。新しい発見をすると、1 枚もらえる）']); return; }
+  if (game.coins <= 0) {
+    await say(['ガチャガチャは、グッズコイン 1 枚で 1 回。', '（今はコインが 0 枚。人に話しかけたり、ステージを見たりして新しい発見をすると、1 枚ずつもらえる）']);
+    return;
+  }
   const v = await choose(`ガチャガチャを回す？（グッズコイン ${game.coins} 枚）`, [
     { label: '回す', value: 'yes', note: `公式グッズ ${GOODS.length} 種類のどれかが出る` },
     { label: 'やめておく', value: 'no' },
