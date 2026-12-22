@@ -41,7 +41,7 @@ export const EVENTS = [
   // ---- 委員のできごと（法被で）
   {
     id: 'iin:kaijo', cat: 'iin', title: '開場の瞬間', area: '屋外', hint: '法被で、開場のころの正門',
-    happi: true, on: { kind: 'object', map: 'outdoor', type: 'gate' }, when: { until: '10:20' },
+    happi: true, on: { kind: 'object', map: 'outdoor', type: 'gate' }, when: { until: '10:40' },
     lines: ['正門が開くと、待っていた人がいっせいに入ってきた。', '「おはようございます！」の声が、あちこちから重なる。', '今日の明大祭が、始まった。'],
   },
   {
@@ -85,7 +85,7 @@ export const EVENTS = [
   // ---- 来場者のできごと（私服で）
   {
     id: 'raijo:hiru', cat: 'raijo', title: 'お昼のピーク', area: '屋外', hint: '私服で、お昼どきに模擬店で買う',
-    happi: false, on: { kind: 'buy' }, when: { from: '12:00', until: '13:00' },
+    happi: false, on: { kind: 'buy' }, when: { from: '11:30', until: '13:30' },
     lines: ['お昼どきの模擬店は、どこも長い列。', 'やっと{food}を受け取ったときには、少し誇らしい気持ちになった。'],
   },
   {
@@ -123,7 +123,7 @@ export const EVENTS = [
   },
   {
     id: 'raijo:tour', cat: 'raijo', title: 'キャンパスツアー', area: '屋外', hint: '私服で、キャンパスツアーの出発の時間（11 時・14 時）',
-    happi: false, on: { kind: 'object', map: 'outdoor', type: 'tent', label: 'キャンパスツアー' }, when: { slots: [['11:00', '11:30'], ['14:00', '14:30']] },
+    happi: false, on: { kind: 'object', map: 'outdoor', type: 'tent', label: 'キャンパスツアー' }, when: { slots: [['11:00', '11:45'], ['14:00', '14:45']] },
     ask: 'ツアーに参加する？', gives: ['map'],
     lines: [
       { who: 'ツアーの係', text: 'ツアー、出発しまーす！' },

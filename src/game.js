@@ -48,14 +48,14 @@ const INDOOR_TILES_PER_VISITOR = 180;
 const AUDIENCE_NOW = 12;
 const AUDIENCE_SOON = 4;
 const AUDIENCE_SOON_MIN = 40;
-// ゲーム内の 1 分にかかる時間（ミリ秒）。10:00〜18:00 がおよそ 16 分
-const MS_PER_MINUTE = 2000;
+// ゲーム内の 1 分にかかる時間（ミリ秒）。10:00〜18:00 がおよそ 10 分（会話や夜の場面を入れて、1 日 10〜15 分で遊べる）
+const MS_PER_MINUTE = 1250;
 // 何分ごとに、観客の入れかえと保存をするか
 const REFRESH_EVERY_MIN = 10;
 // ひみつの場所が光って見える距離（マス）
 const SECRET_GLOW = 3;
 // 演目の始まる何分前に知らせるか・知らせを出しておく時間（ミリ秒）
-const SHOW_NOTICE_MIN = 10;
+const SHOW_NOTICE_MIN = 15;
 const NOTICE_MS = 4000;
 const DAY_COUNT = DAYS.length;
 const START_MIN = toMin(DAY_START);
