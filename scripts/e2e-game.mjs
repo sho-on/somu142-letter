@@ -458,14 +458,14 @@ await page.evaluate(() => window.__game.endDay());
 await wait(100);
 await page.evaluate(() => window.__game.skipDialog());
 await wait(100);
-check((await state()).end && (await page.textContent('#end-title')).includes('3日間'), '3日目の終わりに「3日間、おつかれさまでした」が出る');
-check(!(await page.isVisible('#btn-next')), '最後の日には「次へ」が出ない');
 {
-  const pages = await page.$$eval('#end-album .album-page', (els) => els.map((e) => e.textContent));
-  const words = await page.$$eval('#end-album .album-word', (els) => els.map((e) => e.textContent));
-  check(await page.isVisible('#end-album') && !(await page.isVisible('#end-found')) && pages.length === 3 && pages[0].includes('1日目') && words.length >= 1,
-    `最後の日に、3日間のアルバムが出る（${pages.map((p) => p.slice(0, 24)).join(' | ')} / ${words[0]}）`);
+  const st = await state();
+  check(st.note && !st.end && (await page.textContent('#note-total')).includes('/'), '3日目の終わりには、まず発見ノートが開く');
+  await page.tap('#note-close');
+  await wait(200);
 }
+check((await state()).end && (await page.textContent('#end-title')).includes('3日間'), '発見ノートを閉じると、「3日間、おつかれさまでした」が出る');
+check(!(await page.isVisible('#btn-next')) && await page.isVisible('#btn-end-note') && (await page.textContent('#end-found')).startsWith('3日間の発見'), '最後の日には「次へ」が出ず、3日間の発見の数と「発見ノートをもう一度見る」が出る');
 await shot('14-final');
 await page.tap('#btn-title');
 await wait(300);

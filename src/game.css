@@ -306,15 +306,6 @@ button { font: inherit; color: inherit; }
 .name-warn { margin: 0; font-size: .8rem; font-weight: 700; color: #a4506a; }
 .end-found { margin: 0 0 14px; line-height: 1.7; }
 .end-card { overflow-y: auto; align-items: safe center; }
-.end-album { margin: 0 0 16px; text-align: left; }
-.album-label { margin: 0 0 8px; text-align: center; font-weight: 700; color: var(--purple); letter-spacing: .08em; }
-.album-pages { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.album-page { padding: 10px 12px; border-radius: 12px; background: #fff; border: 2px solid var(--lilac); box-shadow: 0 3px 0 #e4dcef; }
-.album-empty { background: transparent; border-style: dashed; box-shadow: none; color: #636376; }
-.album-day { margin: 0 0 2px; font-size: .8rem; font-weight: 700; color: var(--mint-deep); }
-.album-line { margin: 0; font-size: .9rem; line-height: 1.6; }
-.album-line + .album-line { font-size: .8rem; color: #636376; }
-.album-word { margin: 0 0 6px; font-size: .95rem; line-height: 1.7; text-align: center; }
 .note-bag { grid-template-columns: 1fr; }
 .note-empty { margin: 8px 0; color: #636376; font-size: .86rem; }
 .note-venue { margin: 8px 0 2px; font-size: .78rem; font-weight: 700; color: var(--purple); }
@@ -372,3 +363,4 @@ button { font: inherit; color: inherit; }
 .check-btn { padding: 6px 8px; border: 1.5px solid var(--lilac); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: .78rem; cursor: pointer; }
 .check-btn:focus-visible, .check-open:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
 .check-events { margin: 0; padding-left: 1.2em; line-height: 1.6; }
+#btn-end-note { margin-bottom: 12px; }

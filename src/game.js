@@ -17,7 +17,7 @@ import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
 import { createRenderer } from './game-render.js';
 import { createMinigames } from './game-minigames.js';
-import { buildAlbum, emptyDayLog, outfitStyle } from './game-album.js';
+import { emptyDayLog, outfitStyle } from './game-album.js';
 import { crowdCount, planQueues } from './game-crowd.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,7 @@ const els = {
   dialog: $('dialog'), who: $('who'), line: $('line'),
   floors: $('floors'), floorsTitle: $('floors-title'), floorsList: $('floors-list'), floorsCancel: $('floors-cancel'),
   title: $('title'), btnContinue: $('btn-continue'), btnDay: $('btn-day'), closed: $('closed'), titleButtons: $('title-buttons'),
-  end: $('end'), endAlbum: $('end-album'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
+  end: $('end'), btnEndNote: $('btn-end-note'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
   mg: $('mg'),
   btnNote: $('btn-note'), btnBag: $('btn-bag'), noteTitle: $('note-title'), note: $('note'), noteTotal: $('note-total'), noteTabs: $('note-tabs'), noteList: $('note-list'), noteClose: $('note-close'),
@@ -125,7 +125,7 @@ const game = {
   coins: 0, // グッズコイン（発見 1 つで 1 枚）
   goods: {}, // 集めたグッズ { id: 個数 }
   today: [], // その日に見つけた発見
-  log: {}, // 日ごとの記録（3日間のアルバムに使う）
+  log: {}, // 日ごとの記録（法被・私服の長さ。3日目の終わりのセリフに使う）
   cleared: {}, // 終えた日
   fired: new Set(), // その日に出したステージの知らせ
   map: null,
@@ -145,9 +145,9 @@ const game = {
 };
 
 const dayInfo = () => DAYS.find((d) => d.day === game.day);
-// その日の記録（アルバム用）
+// その日の記録
 const dayLog = () => (game.log[game.day] ??= emptyDayLog());
-// アルバムの「よくいた場所」に使う名前（屋外は数えない）
+// いた場所の名前（記録用。屋外は数えない）
 const logPlace = (map) => (map.outdoor ? null : BUILDING_FLOORS[map.building]?.name ?? map.name);
 const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
 
@@ -532,7 +532,7 @@ function checkNotices() {
 function discover(d) {
   if (!d) return;
   if (game.found.has(d.id)) {
-    // 歩き直した日に、前に見つけたものにまた出会ったら、その日のアルバムには載せる
+    // 歩き直した日に、前に見つけたものにまた出会ったら、その日の記録には載せる
     const l = dayLog();
     if (!l.found.includes(d.id)) { l.found.push(d.id); writeSave(); }
     return;
@@ -1144,7 +1144,7 @@ function tickClock(dt) {
   if (game.minute >= CLOSE_MIN) return;
   const before = Math.floor(game.minute);
   const next = Math.min(CLOSE_MIN, game.minute + dt / MS_PER_MINUTE);
-  // アルバム用に、どの姿で・どこにいたかを数える
+  // 記録用に、どの姿で・どこにいたかを数える
   const l = dayLog(), dm = next - game.minute;
   if (game.happi) l.happi += dm; else l.plain += dm;
   const place = game.map && logPlace(game.map);
@@ -1279,42 +1279,33 @@ async function endDay() {
   els.endFound.textContent = game.today.length
     ? `今日の発見 ${game.today.length} 件（${titles}${game.today.length > 5 ? ' など' : ''}）`
     : '今日は、のんびり歩いた一日。';
-  // 最後の日は、3日間のアルバム
-  els.endAlbum.replaceChildren();
-  els.endAlbum.hidden = !!next;
-  els.endFound.hidden = !next;
-  if (!next) showAlbum();
+  // 最後の日は、3日間で見つけた数を出し、発見ノートを開いて終わる
+  if (!next) els.endFound.textContent = `3日間の発見 ${game.found.size} / ${CATALOG.length} 件`;
+  els.btnEndNote.hidden = !!next;
   els.endAruaru.textContent = text.aruaru;
   els.endNote.textContent = text.endNote ?? `つぎは${next}日目。`;
   els.btnNext.hidden = !next;
   if (next) els.btnNext.textContent = `${next}日目へ`;
   els.btnNext.dataset.day = next ? String(next) : '';
   els.hud.hidden = true;
-  els.end.hidden = false;
   game.busy = true;
+  if (!next) { showFinalNote(); return; }
+  els.end.hidden = false;
   els.end.querySelector('button:not([hidden])').focus({ preventScroll: true });
-  els.end.scrollTop = 0; // アルバムは上から読めるように
+}
+
+// 3日目の終わり: 発見ノートを開く。閉じると終わりの画面
+function showFinalNote() {
+  els.end.hidden = true;
+  noteMode = 'note';
+  els.note.hidden = false;
+  renderNote();
+  els.noteClose.focus({ preventScroll: true });
 }
 
 // 3日間、法被と私服のどちらで長くいたか
 function outfitStyleOfAll() {
   return outfitStyle(DAYS.map((d) => game.log[d.day]));
-}
-
-// 3日間のアルバムを、終わりの画面に並べる
-function showAlbum() {
-  const byId = new Map(CATALOG.map((d) => [d.id, d.title]));
-  const album = buildAlbum({ log: game.log, days: DAYS, bag: game.bag, titleOf: (id) => byId.get(id), itemName });
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const list = el('ol', 'album-pages');
-  for (const p of album.pages) {
-    const li = el('li', p.walked ? 'album-page' : 'album-page album-empty');
-    li.append(el('p', 'album-day', `${p.label}　${p.date}`));
-    for (const t of p.lines) li.append(el('p', 'album-line', t));
-    list.append(li);
-  }
-  els.endAlbum.append(el('p', 'album-label', '3日間のアルバム'), list);
-  for (const w of album.words) els.endAlbum.append(el('p', 'album-word', w));
 }
 
 // ---------------------------------------------------------------- 発見ノート
@@ -1373,6 +1364,12 @@ function openNote(mode = 'note') {
 }
 function closeNote() {
   els.note.hidden = true;
+  // 3日目の終わりに開いた発見ノートなら、閉じると終わりの画面へ
+  if (game.dayOver) {
+    els.end.hidden = false;
+    els.btnTitle.focus({ preventScroll: true });
+    return;
+  }
   game.busy = false;
   (noteMode === 'bag' ? els.btnBag : els.btnNote).focus({ preventScroll: true });
 }
@@ -1508,6 +1505,7 @@ function toTitle() {
   refreshTitle();
 }
 els.btnTitle.addEventListener('click', toTitle);
+els.btnEndNote.addEventListener('click', showFinalNote);
 
 refreshTitle();
 requestAnimationFrame(frame);

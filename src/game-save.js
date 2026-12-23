@@ -1,5 +1,5 @@
 // 保存データの形（ブラウザと Node の両方から使う。DOM に触れない）
-//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id], coins, goods: { [グッズの id]: 個数 }, log: { [日]: アルバム用の記録（game-album.js） } }
+//   { v, day, minute, at: { map, x, y }, found: [発見の id], today: [その日に見つけた id], cleared: { [日]: true }, name, happi, bag: [持ち物の id], coins, goods: { [グッズの id]: 個数 }, log: { [日]: 日ごとの記録（game-album.js） } }
 import { cleanName } from './game-world.js';
 import { normalizeLog } from './game-album.js';
 

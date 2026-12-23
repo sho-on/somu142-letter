@@ -17,7 +17,7 @@ import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../sr
 import { EVENTS, ITEMS, eventOpen, isItem, isFoodTent, START_ITEMS } from '../src/game-events.js';
 import { crowdFactor, crowdCount, queueShape, planQueues } from '../src/game-crowd.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
-import { buildAlbum, outfitStyle, favoritePlace, normalizeLog, emptyDayLog } from '../src/game-album.js';
+import { outfitStyle, normalizeLog, emptyDayLog } from '../src/game-album.js';
 import { DAYS } from '../src/game-timetable.js';
 import { TIMETABLE, toMin } from '../src/game-timetable.js';
 import { FLOOR_PLANS, ROOM_PROJECTS } from '../src/game-floors.js';
@@ -368,19 +368,13 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   pass();
 }
 
-// ---- 3日間のアルバム
+// ---- 日ごとの記録
 {
   const L = (o) => ({ ...emptyDayLog(), ...o });
-  check(outfitStyle([L({ happi: 80, plain: 20 })]) === 'happi' && outfitStyle([L({ happi: 20, plain: 80 })]) === 'plain' && outfitStyle([L({ happi: 50, plain: 50 })]) === 'mix', '法被と私服の長さで、アルバムの一言が変わる');
+  check(outfitStyle([L({ happi: 80, plain: 20 })]) === 'happi' && outfitStyle([L({ happi: 20, plain: 80 })]) === 'plain' && outfitStyle([L({ happi: 50, plain: 50 })]) === 'mix', '法被と私服の長さで、3日目の終わりのセリフが変わる');
   check(outfitStyle([undefined, null]) === 'happi', '記録がないときは法被として扱う');
-  check(favoritePlace(L({ places: { 第一校舎: 30, 食堂: 50 } })) === '食堂' && favoritePlace(L({})) === null && favoritePlace(L({ places: { 食堂: 0.05 } })) === null, 'いちばん長くいた場所（短すぎる場所は出さない）');
-  const log = { 1: L({ found: ['a', 'b', 'c', 'd', 'e'], happi: 100, places: { 第一校舎: 40 } }), 3: L({ found: [], plain: 100, ending: true }) };
-  const al = buildAlbum({ log, days: DAYS, bag: new Set(['photo', 'pamphlet']), titleOf: (id) => id.toUpperCase(), itemName: (id) => ITEMS[id].name });
-  check(al.pages.length === 3 && al.pages[0].lines[0] === 'A、B、C ほか 2 つ' && al.pages[0].lines[1].includes('第一校舎'), `アルバムのページ（${al.pages[0].lines.join(' / ')}）`);
-  check(!al.pages[1].walked && al.pages[2].lines[0] === 'のんびり歩いた一日。', '歩かなかった日・何も見つけなかった日のページ');
-  check(al.style === 'mix' && al.words.some((w) => w.includes('Ending')) && al.words.some((w) => w.includes('フォトブースの写真')) && !al.words.some((w) => w.includes('パンフレット')), 'アルバムの最後の一言（Ending・思い出の品）');
   const nl = normalizeLog({ 1: { found: ['a', 'zzz', 'a'], happi: -3, plain: 'x', places: { 食堂: 5, '': 3, 第一校舎: -1 }, ending: 'yes' }, 2: 'x', 9: {} }, { days: 3, found: new Set(['a']) });
-  check(JSON.stringify(nl) === '{"1":{"found":["a"],"happi":0,"plain":0,"places":{"食堂":5},"ending":false}}', `アルバムの記録の保存が整わない（${JSON.stringify(nl)}）`);
+  check(JSON.stringify(nl) === '{"1":{"found":["a"],"happi":0,"plain":0,"places":{"食堂":5},"ending":false}}', `日ごとの記録の保存が整わない（${JSON.stringify(nl)}）`);
   check(JSON.stringify(normalizeLog(null, { days: 3, found: new Set() })) === '{}', '古い保存データは、記録なしになる');
   pass();
 }
