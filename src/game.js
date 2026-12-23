@@ -50,7 +50,9 @@ const CLEANUP_COUNT = 8;
 // 夕方のひとことに変わる時刻
 const EVENING_MIN = 16 * 60; // 10 月末は日が暮れるのが早い
 // 建物の中の通りすがりの人（上限と、何マスに 1 人か）
-const INDOOR_VISITOR_MAX = 12;
+const INDOOR_VISITOR_MAX = 20;
+// 建物ごとの、ふつうの時間の 1 つの階の人数（ラーニングスクエアがいちばん多い）。今いる階の人だけを動かすので、増やしても重くなりにくい
+const INDOOR_VISITORS = { ls: 10, media: 6, ichi: 6 };
 const INDOOR_TILES_PER_VISITOR = 120;
 // ステージ前の観客の人数（演目中／もうすぐ始まる）と「もうすぐ」の幅（分）
 const AUDIENCE_NOW = 12;
@@ -250,15 +252,17 @@ function spawnNpcs() {
   } else if (map.roomId) {
     // フロアマップから作った階には、通りすがりの人を少しだけ（広さに合わせて）
     seed = 11 + day * 31 + map.floor * 7;
-    const base = Math.min(INDOOR_VISITOR_MAX, Math.floor((map.w * map.h) / INDOOR_TILES_PER_VISITOR));
+    const base = Math.min(INDOOR_VISITOR_MAX, INDOOR_VISITORS[map.building] ?? Math.floor((map.w * map.h) / INDOOR_TILES_PER_VISITOR));
     const count = base ? Math.min(INDOOR_VISITOR_MAX, crowdCount(base, day, game.minute)) : 0;
-    for (let i = 0; i < count; i++) {
+    // 人どうしがとなり合わないように置く。置けなかったら別の所で試し直す
+    for (let i = 0, tries = 0; i < count && tries < count * 6; tries++) {
       const pos = randomWalkable(map);
       const near = (x, y) => Math.abs(x - pos?.[0]) + Math.abs(y - pos?.[1]) <= 1;
       if (!pos || onSecret(pos[0], pos[1]) || list.some((a) => near(a.x, a.y)) || (game.player && near(game.player.x, game.player.y))) continue;
       const a = makeActor(VISITOR_LOOKS[(i + map.floor) % VISITOR_LOOKS.length], pos[0], pos[1], i % 4);
       Object.assign(a, { kind: 'visitor', lines: AMBIENT_LINES[(i + map.floor) % AMBIENT_LINES.length], wanderAt: rand() * 3000, home: pos });
       list.push(a);
+      i++;
     }
   }
   game.npcs = list;

@@ -154,7 +154,7 @@ function buildOutdoor() {
     { type: 'stage', id: 'main', name: 'メインステージ', x: 8, y: 32, w: 2, h: 4, face: 'east' },
     { type: 'stage', id: 'perf', name: 'パフォーマンスエリア', x: 28, y: 34, w: 3, h: 2, face: 'north' },
     { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
-    { type: 'info', name: '総合インフォメーション', x: 43, y: 38, w: 2, h: 3 }, // 西向き（正門からの通路に受付を向ける）
+    { type: 'info', name: '総合インフォメーション', x: 43, y: 38, w: 2, h: 3, nudge: [1, 0] }, // 西向き（正門からの通路に受付を向ける）
     { type: 'planter-round', name: '丸い植え込み', x: 40, y: 30, w: 3, h: 3, msg: ['エントランスエリアの後ろの、丸い植え込み。', '待ち合わせの目印になっている。'] },
     { type: 'gate', name: '第142回明大祭', x: 38, y: 47, w: 7, h: 1, walkable: true }, // 正門は守衛所の西の端まで
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
@@ -213,6 +213,8 @@ function buildOutdoor() {
     const yr = y0 === 29 ? 28 : y0;
     decor.push({ type: 'illum', x: 39, y: y0 }, { type: 'illum', x: tentAt(43, yr) ? 44 : 43, y: yr });
   }
+  // 総合インフォメーションを 1 マス東に寄せて空いた所にも、並木のイルミネーションを 1 本
+  decor.push({ type: 'illum', x: 43, y: 38, nudge: [0, 1] });
   for (const [x, y] of [[37, 29], [45, 28], [9, 36], [20, 36], [31, 26], [16, 26]]) decor.push({ type: 'nobori', x, y });
 
   // テントと重なるちょうちん・のぼりは外す
@@ -307,6 +309,8 @@ function scaleCampus(m) {
     o.x = up(o.x); o.y = up(o.y);
   }
   for (const d of m.decor) { d.x = up(d.x); d.y = up(d.y); }
+  // nudge: 広げたあとに、マス単位で少しずらす（格子の 1 マスより細かく位置を合わせたいとき）
+  for (const o of [...m.objects, ...m.decor]) if (o.nudge) { o.x += o.nudge[0]; o.y += o.nudge[1]; delete o.nudge; }
   for (const p of m.staffSpots) { p[0] = up(p[0]); p[1] = up(p[1]); }
   return { ...m, w: W, h: H, tiles: rows.map((r) => r.join('')), exits };
 }
