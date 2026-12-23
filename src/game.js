@@ -3,9 +3,9 @@
 // やらなければいけないことはなく、キャンパスを歩いて「発見」を集める。
 // 時計は歩いているうちに進み、控室の先輩に声をかけるとその日が終わる。
 import { MAPS, BUILDING_FLOORS, audienceSpots } from './game-maps.js';
-import { arrivalStair, findPath, nearestReachable, pathToAdjacent, walkable } from './game-path.js';
+import { arrivalStair, findPath, nearestReachable, pathToAdjacent, walkable, escortGoal, distToRect } from './game-path.js';
 import {
-  NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, DAY_START, DAY_CLOSE,
+  NPCS, LOOKS, SECRETS, GAMES, ESCORT_PLACES, DAY_TEXT, DAY_START, DAY_CLOSE,
   AMBIENT_LINES, STAFF_LINES, STAFF_PLAIN_LINES, SHOP_LINES, EVENING_LINES, NIGHT_VISITOR_LINES, CLEANUP_LINES, talkFor,
 } from './game-story.js';
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
@@ -132,6 +132,7 @@ const game = {
   layer: null,
   player: null,
   follower: null,
+  escort: null, // 道案内の最中（{ id, place, goal, lost, trail }）
   npcs: [], // 今のマップにいる人（登場人物＋通りすがり）
   items: [], // 近くで光っている、ひみつの場所
   busy: false, // 会話・暗転・メニュー中は歩かない
@@ -164,6 +165,7 @@ function placeName(map) {
 }
 
 function setMap(id, x, y, dir) {
+  if (game.escort && id !== game.map?.id) dropEscort();
   const map = MAPS[id];
   game.map = map;
   if (!layerCache.has(id)) layerCache.set(id, renderMapLayer(map));
@@ -493,7 +495,8 @@ function showClock() {
 
 function updateHud() {
   els.objective.textContent = `${game.happi ? '法被' : '私服'}　コイン ${game.coins}`;
-  els.route.textContent = game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
+  els.route.textContent = game.escort ? `道案内: ${game.escort.place.name}まで（はぐれないように）`
+    : game.minute >= CLOSE_MIN ? '控室の先輩に声をかけると、今日はおしまい' : '';
 }
 
 // 実行委員会のステージ企画が始まる少し前に、画面の上に小さく知らせる（歩くのは止めない）
@@ -591,8 +594,10 @@ async function interactNpc(a) {
 // 寄り道の遊びに誘われる
 async function offerGame(id) {
   const g = GAMES[id];
+  if (g.escort && game.escort) return;
   const yes = await choose(g.ask, [{ label: 'やってみる', value: 'yes' }, { label: 'またこんど', value: 'no' }]);
   if (yes !== 'yes') return;
+  if (g.escort) { await startEscort(id); return; }
   const def = g.def(game.day);
   if (def.rounds) def.rounds = def.rounds.map((r) => ({ ...r, text: fmt(r.text) }));
   game.busy = true;
@@ -605,6 +610,104 @@ async function offerGame(id) {
   if (!r) return; // 途中でやめた（確認用）
   await say(r.win ? g.win : g.lose);
   discover(CATALOG.find((d) => d.id === `asobi:${id}`));
+}
+
+// ---------------------------------------------------------------- 道案内（来場者をうしろに連れて歩く）
+// 来場者は、主人公の歩いた跡をたどって少し遅れて歩く。人ごみの中ではもっと遅くなる。
+// はなれすぎるとはぐれて立ち止まる（頭に「！」）。そばまで戻ると、またついてくる。
+const ESCORT_STEP_MS = 190; // 来場者の 1 マスの速さ（主人公は STEP_MS）
+const ESCORT_CROWD_MS = 120; // まわり 1 マスの人ひとりにつき、遅くなる分
+const ESCORT_LOSE = 8; // これだけ跡が開くとはぐれる
+const ESCORT_FIND = 2; // はぐれた来場者に、これだけ近づくと見つけられる
+const ESCORT_ARRIVE = 2; // 行き先にこれだけ近づくと着いたことになる
+const ESCORT_GIVE_UP_MIN = 90; // ゲームの中のこれだけの時間で着かないと、来場者が自分で行く
+
+function escortPick() {
+  const p = game.player;
+  const far = ESCORT_PLACES.map((pl) => ({ pl, goal: escortGoal(MAPS.outdoor, pl) }))
+    .filter((c) => c.goal && distToRect(p.x, p.y, c.goal.rect) > 12);
+  return far[Math.floor(rand() * far.length)];
+}
+
+async function startEscort(id, choice = escortPick()) {
+  if (!choice) return;
+  const p = game.player;
+  const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => walkable(game.map, x, y)) ?? [p.x, p.y];
+  const f = makeActor(VISITOR_LOOKS[Math.floor(rand() * VISITOR_LOOKS.length)], spot[0], spot[1], p.dir);
+  game.follower = f;
+  await say([{ who: '来場者', text: fmt(choice.pl.ask) }, `（${choice.pl.name}まで、いっしょに歩いて案内しよう。急ぎすぎると、人ごみではぐれてしまう）`]);
+  game.escort = { id, place: choice.pl, goal: choice.goal, lost: 0, trail: [], since: game.minute, f };
+  updateHud();
+}
+
+// 来場者を見失ったまま、別の建物に入った（道案内はそこで終わり）
+function dropEscort() {
+  const e = game.escort;
+  game.escort = null;
+  game.follower = null;
+  showPlace(`来場者とはぐれてしまった……（${e.place.name}へは、自分で向かったみたい）`, 2600);
+  updateHud();
+}
+
+function crowdAround(x, y) {
+  let n = 0;
+  for (const a of game.npcs) if (Math.abs(a.x - x) <= 1 && Math.abs(a.y - y) <= 1) n += 1;
+  return n;
+}
+
+// 毎フレーム: 来場者を歩かせ、はぐれたか・着いたかを見る
+function updateEscort(dt, playerMoved) {
+  const e = game.escort;
+  if (!e) return;
+  const p = game.player, f = e.f;
+  if (playerMoved && p.prev) e.trail.push(p.prev);
+  if (f.lost) {
+    f.frame = 0;
+    if (Math.abs(p.x - f.x) + Math.abs(p.y - f.y) <= ESCORT_FIND) {
+      f.lost = false;
+      e.trail = findPath(game.map, f.x, f.y, p.x, p.y) ?? [];
+      e.trail.pop(); // 主人公のマスには入らない
+      showPlace('来場者「あっ、いた！」', 1200);
+    }
+  } else if (!f.path.length) {
+    // 主人公のすぐうしろまで、跡をたどる
+    while (e.trail.length && e.trail[0][0] === f.x && e.trail[0][1] === f.y) e.trail.shift();
+    if (e.trail.length > ESCORT_LOSE) {
+      f.lost = true;
+      e.lost += 1;
+      e.trail = [];
+      showPlace('来場者とはなれてしまった。もどって、見つけてあげよう', 2000);
+    } else if (e.trail.length) {
+      f.path = [e.trail.shift()];
+    }
+  }
+  if (f.path.length) stepActor(f, dt, ESCORT_STEP_MS + ESCORT_CROWD_MS * crowdAround(f.path[0][0], f.path[0][1]));
+  if (!f.lost && distToRect(p.x, p.y, e.goal.rect) <= ESCORT_ARRIVE && distToRect(f.x, f.y, e.goal.rect) <= ESCORT_ARRIVE + 1) { finishEscort(true); return; }
+  if (game.minute - e.since > ESCORT_GIVE_UP_MIN) finishEscort(false);
+}
+
+async function finishEscort(arrived) {
+  const e = game.escort;
+  if (!e) return;
+  game.escort = null;
+  const g = GAMES[e.id];
+  p_face(e.f);
+  updateHud();
+  if (!arrived) {
+    game.follower = null;
+    await say([{ who: '来場者', text: 'あ、あそこに案内の看板が。ここからは自分で行ってみます。ありがとうございました！' }]);
+  } else {
+    await say(e.lost === 0 ? g.win : g.lose);
+    game.follower = null;
+  }
+  discover(CATALOG.find((d) => d.id === `asobi:${e.id}`));
+}
+// 来場者が主人公のほうを向く
+function p_face(f) {
+  const p = game.player;
+  const dx = p.x - f.x, dy = p.y - f.y;
+  if (dx || dy) f.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? DIR.right : DIR.left) : (dy > 0 ? DIR.down : DIR.up);
+  f.frame = 0;
 }
 
 async function offerEndDay() {
@@ -1037,12 +1140,14 @@ function update(dt) {
   if (game.started) tickClock(dt);
   if (!game.busy) {
     const moved = stepActor(p, dt);
+    updateEscort(dt, moved);
     if (moved) {
       if (onArrive()) return;
       if (!p.path.length) runPending();
     }
   } else {
     p.frame = 0;
+    if (game.follower) game.follower.frame = 0;
   }
   // 通りすがりの人はゆっくり歩き回る
   for (const a of game.npcs) {
@@ -1458,6 +1563,7 @@ if (DEBUG) {
       started: game.started, day: game.day, clock: game.clock, minute: game.minute,
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden && noteMode === 'note', bagOpen: !els.note.hidden && noteMode === 'bag',
+      escort: game.escort && { place: game.escort.place.name, lost: game.escort.lost, followerLost: !!game.escort.f.lost, fx: game.escort.f.x, fy: game.escort.f.y },
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
       log: game.log, happi: game.happi, bag: [...game.bag],
@@ -1468,7 +1574,15 @@ if (DEBUG) {
     }),
     // マス (x, y) の画面上の位置（CSS ピクセル）
     tileToScreen: (x, y) => renderer.tileToScreen(game, x, y),
-    teleport(map, x, y) { setMap(map, x, y); },
+    teleport(map, x, y) {
+      setMap(map, x, y);
+      // 道案内の最中なら、来場者もとなりに連れてくる（確認用）
+      const f = game.escort?.f;
+      if (f) { Object.assign(f, { x: x - 1, y, px: (x - 1) * T, py: y * T, path: [], lost: false }); game.escort.trail = []; }
+    },
+    // 道案内を始める（i: ESCORT_PLACES の番号）
+    startEscort(i = 0) { const pl = ESCORT_PLACES[i]; startEscort('quiz', { pl, goal: escortGoal(MAPS.outdoor, pl) }); },
+    escortGoalOf(i = 0) { return escortGoal(MAPS.outdoor, ESCORT_PLACES[i]); },
     // 屋内のマップの、階段の降り口（確認用）
     spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },
     // 時刻を変える（ステージの知らせは、その時刻の分から出る）

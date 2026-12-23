@@ -10,8 +10,8 @@
 //   - 寄り道の遊びのミニゲームがあり、問題に答えがある
 //   - 客席誘導の並びは、どの段でも全員を座らせられる
 import { MAPS, BUILDING_FLOORS, audienceSpots } from '../src/game-maps.js';
-import { walkable, planRoute } from '../src/game-path.js';
-import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor, AMBIENT_LINES, STAFF_PLAIN_LINES, SHOP_LINES } from '../src/game-story.js';
+import { walkable, planRoute, findPath, escortGoal } from '../src/game-path.js';
+import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, ESCORT_PLACES, talkFor, AMBIENT_LINES, STAFF_PLAIN_LINES, SHOP_LINES } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
 import { EVENTS, ITEMS, eventOpen, isItem, isFoodTent, START_ITEMS } from '../src/game-events.js';
@@ -125,6 +125,7 @@ for (const sc of SECRETS) {
 check(new Set(SECRETS.map((sc) => sc.id)).size === SECRETS.length, 'ひみつの id が重複している');
 for (const [id, g] of Object.entries(GAMES)) {
   for (const d of [1, 2, 3]) {
+    if (g.escort) continue; // 道案内はゲームの中で歩く
     const def = g.def(d);
     check(MINIGAMES.includes(def.game), `遊び ${id} のミニゲーム ${def.game} がない`);
     if (def.game === 'radio') for (const r of def.rounds) check(r.choices?.length >= 2 && r.answer >= 0 && r.answer < r.choices.length, `遊び ${id} の問題の答えがない`);
@@ -133,7 +134,14 @@ for (const [id, g] of Object.entries(GAMES)) {
   check(NPCS.some((n) => n.game === id), `遊び ${id} に誘う人がいない`);
   pass();
 }
-for (const r of [...RADIO_ROUNDS, ...QUIZ_ROUNDS]) { check(r.choices.length === 3 && r.answer >= 0 && r.answer < 3, `問題「${r.text.slice(0, 10)}」の選択肢`); pass(); }
+// 道案内の行き先が屋外にあり、ツアーのテントから歩いて行ける
+for (const pl of ESCORT_PLACES) {
+  const goal = escortGoal(MAPS.outdoor, pl);
+  const tour = NPCS.find((n) => n.game === 'quiz');
+  check(goal && findPath(MAPS.outdoor, tour.x - 1, tour.y, goal.x, goal.y), `道案内の行き先 ${pl.name} がない／行けない`);
+  pass();
+}
+for (const r of RADIO_ROUNDS) { check(r.choices.length === 3 && r.answer >= 0 && r.answer < 3, `問題「${r.text.slice(0, 10)}」の選択肢`); pass(); }
 check(NPCS.some((n) => n.endsDay && n.map === DAY_TEXT[1].start.map), '朝の控室に、1 日を終える人がいない');
 for (const [d, t] of Object.entries(DAY_TEXT)) {
   check(walkable(MAPS[t.start.map], t.start.x, t.start.y), `${d}日目の朝の場所が立てないマス`);

@@ -218,6 +218,21 @@ await wait(300);
 await readDialog();
 check((await state()).found.includes('asobi:seat'), '客席誘導を遊ぶと、遊びが発見ノートに残る');
 
+// 道案内: 来場者がうしろについてきて、行き先まで連れて行くと遊びの発見になる
+{
+  await page.evaluate(() => { window.__game.teleport('outdoor', 65, 83); window.__game.startEscort(0); });
+  await wait(200);
+  await readDialog();
+  const s1 = await state();
+  check(s1.escort?.place === 'メインステージ' && (await page.textContent('#route')).includes('道案内'), '道案内を始めると、来場者がついてきて、行き先が上に出る');
+  const goal = await page.evaluate(() => window.__game.escortGoalOf(0));
+  await page.evaluate(([x, y]) => window.__game.teleport('outdoor', x, y), [goal.x, goal.y]);
+  await wait(400);
+  await readDialog();
+  const s2 = await state();
+  check(!s2.escort && s2.found.includes('asobi:quiz'), '来場者を行き先まで連れて行くと、道案内が発見ノートに残る');
+}
+
 // ひみつの場所: 近くに来ると光り、そのマスに行くと見つかる
 await page.evaluate(() => window.__game.teleport('ichi1', 11, 25));
 await wait(200);

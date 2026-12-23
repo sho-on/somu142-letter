@@ -159,6 +159,13 @@ export function createRenderer(canvas, { hud }) {
       for (const a of scene.npcs) {
         if (a.story) drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2, false);
       }
+      // 道案内の来場者: ついてきている間は頭の上にミント色の印、はぐれたら「！」
+      const f = scene.follower;
+      if (f) {
+        const fx = Math.round(f.px - cx + T / 2), fy = Math.round(f.py - cy - SPRITE_OFFSET_Y) - 2;
+        if (f.lost) drawBubble(ctx, fx, fy, true);
+        else drawFollowMark(ctx, fx, fy, elapsed);
+      }
     }
 
     const tint = skyTint(scene.clock, map.outdoor);
@@ -241,6 +248,17 @@ export function createRenderer(canvas, { hud }) {
   }
 
   // 話しかけられる人の頭上の吹き出し。goal なら白地に紫の「！」、そうでなければ小さな「…」
+  // ついてくる来場者の目印（下向きの小さな三角が、ゆっくり上下する）
+  function drawFollowMark(ctx, sx, sy, elapsed) {
+    const y = sy - 7 + (Math.floor(elapsed / 300) % 2);
+    for (let i = 0; i < 5; i++) {
+      const w = 9 - 2 * i;
+      ctx.fillStyle = '#2f6f5f';
+      ctx.fillRect(sx - 4 + i, y + i, w, 1);
+      if (i > 0 && w > 2) { ctx.fillStyle = '#8fdcc2'; ctx.fillRect(sx - 3 + i, y + i, w - 2, 1); }
+    }
+  }
+
   function drawBubble(ctx, sx, sy, goal) {
     const w = 9, h = goal ? 10 : 6;
     const x = sx - Math.floor(w / 2), y = sy - h - 3;

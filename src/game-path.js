@@ -194,3 +194,28 @@ export function planRoute(maps, from, to, { adjacent = false } = {}) {
   }
   return null;
 }
+
+// 道案内の行き先（game-story.js の ESCORT_PLACES の 1 つ）の、着いたとみなす四角と、そこへ歩いて行くマス
+//   to.door … 建物の入口（屋内のマップ id）。to.type … 置き物（id・label・name のどれかで見分ける）
+export function escortGoal(map, place) {
+  const to = place.to;
+  if (to.door) {
+    const l = map.links.find((k) => k.to?.map === to.door);
+    return l && { x: l.outside.x, y: l.outside.y, rect: { x: l.outside.x, y: l.outside.y, w: 1, h: 1 } };
+  }
+  const o = map.objects.find((k) => k.type === to.type && (!to.id || k.id === to.id) && (!to.label || k.label === to.label) && (!to.name || k.name === to.name));
+  if (!o) return null;
+  const rect = { x: o.x, y: o.y, w: o.w ?? 1, h: o.h ?? 1 };
+  for (let i = -1; i <= rect.w; i++) for (let j = -1; j <= rect.h; j++) {
+    const inside = i >= 0 && j >= 0 && i < rect.w && j < rect.h;
+    if (!inside && walkable(map, rect.x + i, rect.y + j)) return { x: rect.x + i, y: rect.y + j, rect };
+  }
+  return null;
+}
+
+// (x, y) から四角までのマス数（四角の中なら 0）
+export function distToRect(x, y, r) {
+  const dx = Math.max(r.x - x, 0, x - (r.x + r.w - 1));
+  const dy = Math.max(r.y - y, 0, y - (r.y + r.h - 1));
+  return dx + dy;
+}
