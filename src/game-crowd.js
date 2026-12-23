@@ -32,7 +32,7 @@ export const crowdCount = (base, day, minute) => Math.max(1, Math.round(base * c
 export function queueShape(day, minute) {
   const peak = minute >= 11 * 60 + 30 && minute < 13 * 60 + 30;
   const shoulder = (minute >= 11 * 60 && minute < 11 * 60 + 30) || (minute >= 13 * 60 + 30 && minute < 15 * 60);
-  const many = { 1: 5, 2: 8, 3: 6 }[day] ?? 5;
+  const many = { 1: 8, 2: 12, 3: 9 }[day] ?? 8; // キャンパスを広げたぶん多め
   if (peak) return { length: 3, count: many };
   if (shoulder) return { length: 2, count: Math.ceil(many / 2) };
   if (minute >= 15 * 60 && minute < 17 * 60) return { length: 1, count: 2 };

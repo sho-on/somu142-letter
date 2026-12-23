@@ -141,12 +141,12 @@ await wait(500);
 await tapTile(15, 4);
 await wait(500);
 s = await state();
-check(s.map === 'outdoor' && s.x === 10 && s.y === 36, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
+check(s.map === 'outdoor' && s.x === 15 && s.y === 54, `食堂の出口から外に出られる（${s.map} ${s.x},${s.y}）`);
 check(s.minute > 600, `歩いているうちに時計が進む（${s.clock}）`);
 await shot('04-outdoor');
 
 // 法被のままでは、模擬店で買えない。テントを調べるだけでは発見にならない
-check(await talkTo(12, 38), '模擬店のテントを調べられる');
+check(await talkTo(18, 57), '模擬店のテントを調べられる');
 const tentLines = (await readDialog()).join(' ');
 s = await state();
 check(tentLines.includes('法被のままでは') && tentLines.includes('ハンガー') && s.found.length === 1, `法被のままでは模擬店で買えず、着替えの場所を教えてくれる（発見 ${s.found.length} 件のまま）`);
@@ -160,7 +160,7 @@ check((await page.textContent('#place')).includes('もうすぐ「Opening」\n11
 await page.evaluate(() => window.__game.setClock('11:10'));
 s = await state();
 check(s.audience >= 8, `演目中のステージの前に人が集まっている（${s.audience} 人）`);
-check(await talkTo(9, 43), 'ステージを調べられる');
+check(await talkTo(14, 65), 'ステージを調べられる');
 {
   const seen = (await readDialog()).join(' ');
   check(seen.includes('袖') && !seen.includes('客席のうしろ') && !seen.includes('おしまい') && !seen.includes('次は'), '法被で実行委員会の企画を見ると袖に回り、「客席のうしろ」「次は」「おしまい」は出ない');
@@ -191,7 +191,7 @@ check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見る�
 }
 
 // 寄り道の遊び: ステージ担当に話しかけると、客席誘導に誘われる
-check(await talkTo(8, 46), 'ステージ担当に話しかけられる');
+check(await talkTo(12, 69), 'ステージ担当に話しかけられる');
 await readDialog();
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '話したあとに遊びに誘われる');
@@ -256,9 +256,9 @@ check(!s.happi && (await page.textContent('#objective')).includes('私服'), '�
 await shot('09-casual');
 // お昼どきに模擬店で買う → ベンチで食べる
 await page.evaluate(() => window.__game.setClock('12:10'));
-await page.evaluate(() => window.__game.teleport('outdoor', 10, 40));
+await page.evaluate(() => window.__game.teleport('outdoor', 15, 60));
 await wait(200);
-check(await talkTo(12, 38), '私服で模擬店に話しかけられる');
+check(await talkTo(18, 57), '私服で模擬店に話しかけられる');
 await readDialog();
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 await pick('yes');
@@ -275,7 +275,7 @@ await shot('10-bag');
 await page.tap('#note-close');
 await wait(100);
 // ベンチの東に立って、西を向いて調べる（タップだと、近くを歩く人に当たることがある）
-await page.evaluate(() => { window.__game.teleport('outdoor', 12, 40); document.activeElement?.blur(); });
+await page.evaluate(() => { window.__game.teleport('outdoor', 18, 60); document.activeElement?.blur(); });
 await page.keyboard.press('ArrowLeft');
 await wait(200);
 await page.keyboard.press('Enter');
@@ -297,7 +297,7 @@ async function examine(x, y, key) {
   await page.keyboard.press('Enter');
   await wait(150);
 }
-await examine(42, 49, 'ArrowRight');
+await examine(64, 73, 'ArrowRight');
 await readDialog();
 check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
 // 続けて、公式グッズのガチャガチャを回すか聞かれる
@@ -371,7 +371,7 @@ s = await state();
 check(s.day === 2 && s.dialog && s.found.length === found1, `2日目が始まり、発見ノートが続いている（${s.day}日目 ${s.found.length} 件）`);
 await readDialog(); // 朝の会話と、続けて流れる朝の無線
 // 法被で、開場のころに正門のアーチを通ると「開場の瞬間」
-await page.evaluate(() => { window.__game.setClock('10:10'); window.__game.teleport('outdoor', 42, 56); document.activeElement?.blur(); });
+await page.evaluate(() => { window.__game.setClock('10:10'); window.__game.teleport('outdoor', 63, 85); document.activeElement?.blur(); });
 await wait(150);
 await page.keyboard.press('ArrowDown');
 await wait(500);
@@ -463,11 +463,11 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   }
   check(k.x !== start[0] || k.y !== start[1], `矢印キーで 1 マス歩ける（${start} → ${k.x},${k.y}）`);
   // 総合インフォメーションの人の西に立って、東を向いて Enter
-  await kp.evaluate(() => window.__game.teleport('outdoor', 41, 49));
+  await kp.evaluate(() => window.__game.teleport('outdoor', 63, 74));
   await kp.keyboard.press('ArrowRight');
   await kp.waitForTimeout(260);
   k = await ks();
-  check(k.x === 41 && k.y === 49, '人のいるマスには歩いて入らない');
+  check(k.x === 63 && k.y === 74, '人のいるマスには歩いて入らない');
   await kp.keyboard.press('Enter');
   await kp.waitForTimeout(200);
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');

@@ -47,15 +47,15 @@ export const NPCS = [
     },
   },
   {
-    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 42, y: 49, dir: 'left',
+    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 64, y: 74, dir: 'left',
     talk: [{ who: '総合インフォメーション', text: 'どの建物も、上の階まで企画が続いてるよ。' }, { who: '総合インフォメーション', text: 'お昼すぎは、パンフレットの補充が追いつかないんだよね……。' }],
   },
   {
-    id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 8, y: 46, dir: 'right', game: 'seat',
+    id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 12, y: 69, dir: 'right', game: 'seat',
     talk: [{ who: 'ステージ担当', text: 'お疲れさまです！ 開演前は、客席がばたばたするんだよね。' }],
   },
   {
-    id: 'tour_staff', name: 'ツアーの係', look: 'staff3', map: 'outdoor', x: 44, y: 55, dir: 'left', game: 'quiz',
+    id: 'tour_staff', name: 'ツアーの係', look: 'staff3', map: 'outdoor', x: 66, y: 83, dir: 'left', game: 'quiz',
     talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }, { who: 'ツアーの係', text: 'ツアーは 11 時と 14 時に出発します。法被を脱いで、来場者として参加してみては？' }],
   },
   {
@@ -104,11 +104,11 @@ export const SECRETS = [
     text: ['ラウンジの南の窓が、オレンジ色にそまっている。', '下の広場のちょうちんに、ひとつずつ明かりが入っていく。'],
   },
   {
-    id: 'lantern-dusk', title: '夕暮れのちょうちん', map: 'outdoor', x: 27, y: 37, hint: '模擬店の通り・夕方', when: { from: '16:30' },
+    id: 'lantern-dusk', title: '夕暮れのちょうちん', map: 'outdoor', x: 41, y: 56, hint: '模擬店の通り・夕方', when: { from: '16:30' },
     text: ['ちょうちんの明かりが、模擬店の通りにずらりと並ぶ。', '昼とはまるで別の場所みたい。'],
   },
   {
-    id: 'quiet-corner', title: '静かな芝生', map: 'outdoor', x: 58, y: 51, hint: '図書館の横のほう',
+    id: 'quiet-corner', title: '静かな芝生', map: 'outdoor', x: 87, y: 77, hint: '図書館の横のほう',
     text: ['芝生に座ると、ステージの音がかすかに聞こえる。', 'ひと休みするには、ちょうどいい場所。'],
   },
   {
@@ -116,15 +116,15 @@ export const SECRETS = [
     text: ['食堂の奥の席。窓の外を、模擬店の袋を持った人が通っていく。', 'ここだけ、ふだんの大学の空気が残っている。'],
   },
   {
-    id: 'chuyasai-lights', title: '中夜祭の明かり', map: 'outdoor', x: 14, y: 47, hint: '2日目の夕方・メインステージのそば', when: { days: [2], from: '17:10' },
+    id: 'chuyasai-lights', title: '中夜祭の明かり', map: 'outdoor', x: 21, y: 71, hint: '2日目の夕方・メインステージのそば', when: { days: [2], from: '17:10' },
     text: ['ステージの照明が、客席の頭の上で揺れている。', 'ちょうちんの明かりと混ざって、広場がひとつの部屋みたい。'],
   },
   {
-    id: 'last-morning', title: '最終日の朝', map: 'outdoor', x: 30, y: 40, hint: '3日目の朝いちばん・広場', when: { days: [3], until: '10:40' },
+    id: 'last-morning', title: '最終日の朝', map: 'outdoor', x: 45, y: 60, hint: '3日目の朝いちばん・広場', when: { days: [3], until: '10:40' },
     text: ['まだ人の少ない広場に、模擬店の仕込みのいい匂い。', '今日で最後。そう思うと、いつもの景色が少しちがって見える。'],
   },
   {
-    id: 'gate-night', title: '日が暮れた正門', map: 'outdoor', x: 42, y: 55, hint: '一般公開が終わったあと', when: { from: '18:00' },
+    id: 'gate-night', title: '日が暮れた正門', map: 'outdoor', x: 63, y: 83, hint: '一般公開が終わったあと', when: { from: '18:00' },
     text: ['正門の看板に、明かりがともっている。', '最後のお客さんを見送って、今日も一日おしまい。'],
   },
   {

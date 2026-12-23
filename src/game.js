@@ -38,15 +38,15 @@ const CHECK_PANEL = new URLSearchParams(location.search).has('check') || !!docum
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? 0 : ms));
 const DIR = { down: 0, left: 1, right: 2, up: 3 };
-const STEP_MS = 150; // 1 マス歩く時間（主人公）
+const STEP_MS = 130; // 1 マス歩く時間（主人公）。キャンパスを広げたぶん少し速く
 const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
 const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
 const WANDER_MAX_STEPS = 10;
-const VISITOR_COUNT = 32; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
+const VISITOR_COUNT = 96; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
 // 人を足したり減らしたりするのは、主人公からこのマス数より離れた所だけ（目の前で消えないように）
 const CROWD_FAR = 8;
 // 一般公開が終わったあと、模擬店のあたりで片付けをする実行委員の数
-const CLEANUP_COUNT = 5;
+const CLEANUP_COUNT = 8;
 // 夕方のひとことに変わる時刻
 const EVENING_MIN = 16 * 60; // 10 月末は日が暮れるのが早い
 // 建物の中の通りすがりの人（上限と、何マスに 1 人か）
@@ -56,8 +56,8 @@ const INDOOR_TILES_PER_VISITOR = 120;
 const AUDIENCE_NOW = 12;
 const AUDIENCE_SOON = 4;
 const AUDIENCE_SOON_MIN = 40;
-// ゲーム内の 1 分にかかる時間（ミリ秒）。10:00〜18:00 がおよそ 10 分（会話や夜の場面を入れて、1 日 10〜15 分で遊べる）
-const MS_PER_MINUTE = 1250;
+// ゲーム内の 1 分にかかる時間（ミリ秒）。10:00〜18:00 がおよそ 12 分（会話や夜の場面を入れて、1 日 10〜15 分で遊べる）
+const MS_PER_MINUTE = 1500;
 // 何分ごとに、観客の入れかえと保存をするか
 const REFRESH_EVERY_MIN = 10;
 // ひみつの場所が光って見える距離（マス）
@@ -186,11 +186,36 @@ let seed = 7;
 const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
 function randomWalkable(map) {
+  // 屋外は、人の集まる所（模擬店・ステージ・インフォメーション・正門のまわり）に多めに出す
+  const busy = map.outdoor && rand() < BUSY_SHARE ? busyCells(map) : null;
+  if (busy?.length) return busy[Math.floor(rand() * busy.length)];
   for (let k = 0; k < 200; k++) {
     const x = Math.floor(rand() * map.w), y = Math.floor(rand() * map.h);
-    if (walkable(map, x, y) && map.tiles[y][x] !== 'g') return [x, y];
+    if (walkable(map, x, y) && !QUIET_TILES.has(map.tiles[y][x])) return [x, y];
   }
   return null;
+}
+
+const BUSY_SHARE = 0.8; // 人の集まる所に出す割合
+const BUSY_REACH = 4; // 置き物から何マス以内を「人の集まる所」とするか
+const BUSY_TYPES = new Set(['tent', 'stage', 'info', 'gate', 'cafe']);
+const QUIET_TILES = new Set(['g', 'F', 'c']); // 芝・グラウンド・テニスコートには出さない
+const busyCache = new WeakMap();
+function busyCells(map) {
+  if (busyCache.has(map)) return busyCache.get(map);
+  const near = new Uint8Array(map.w * map.h);
+  for (const o of map.objects) {
+    if (!BUSY_TYPES.has(o.type)) continue;
+    for (let y = o.y - BUSY_REACH; y < o.y + (o.h ?? 1) + BUSY_REACH; y++) {
+      for (let x = o.x - BUSY_REACH; x < o.x + (o.w ?? 1) + BUSY_REACH; x++) if (x >= 0 && y >= 0 && x < map.w && y < map.h) near[y * map.w + x] = 1;
+    }
+  }
+  const cells = [];
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    if (near[y * map.w + x] && walkable(map, x, y) && !QUIET_TILES.has(map.tiles[y][x])) cells.push([x, y]);
+  }
+  busyCache.set(map, cells);
+  return cells;
 }
 
 // ひみつの場所のマス（通りすがりの人が上に立って隠さないように）
@@ -1338,8 +1363,8 @@ requestAnimationFrame(frame);
 // 「いま起きるできごと」には、この日・この時刻に起こせて、まだ見つけていないできごとが並ぶ。
 const WARPS = [
   ['控室（食堂 2F）', 'shokudo2', 4, 4], ['本部（食堂 3F）', 'shokudo3', 8, 8], ['食堂 1F', 'shokudo1', 14, 2],
-  ['総合インフォメーション', 'outdoor', 42, 49], ['メインステージ', 'outdoor', 9, 46], ['パフォーマンスエリア', 'outdoor', 29, 47],
-  ['模擬店（和泉のへそ）', 'outdoor', 28, 25], ['正門', 'outdoor', 42, 56], ['第一校舎 1F', 'ichi1', 6, 30],
+  ['総合インフォメーション', 'outdoor', 63, 74], ['メインステージ', 'outdoor', 14, 69], ['パフォーマンスエリア', 'outdoor', 44, 71],
+  ['模擬店（和泉のへそ）', 'outdoor', 42, 38], ['正門', 'outdoor', 63, 84], ['第一校舎 1F', 'ichi1', 6, 30],
   ['ラーニングスクエア 1F', 'ls1', 31, 7], ['メディア棟 1F', 'media1', 31, 8],
 ];
 const CHECK_TIMES = ['10:00', '10:50', '11:30', '12:10', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '18:30'];
@@ -1415,6 +1440,7 @@ if (DEBUG) {
       coins: game.coins, goods: { ...game.goods },
       log: game.log, happi: game.happi, bag: [...game.bag],
       items: game.items.map((s) => s.id), audience: game.npcs.filter((a) => a.kind === 'audience').length, queue: game.npcs.filter((a) => a.kind === 'queue').length, cleanup: game.npcs.filter((a) => a.cleanup).length, visitors: game.npcs.filter((a) => a.kind === 'visitor').length,
+      visitorsNear: game.npcs.filter((a) => a.kind === 'visitor' && Math.abs(a.x - game.player.x) <= 12 && Math.abs(a.y - game.player.y) <= 12).length,
       name: game.name, route: els.route.textContent,
       tapFx: game.tapFx ? { x: game.tapFx.x, y: game.tapFx.y, ok: game.tapFx.ok } : null,
     }),

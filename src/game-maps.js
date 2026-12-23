@@ -242,9 +242,73 @@ function buildOutdoor() {
     { type: 'place-sign', name: 'テニスコート', x: 4, y: 1, walkable: true },
   );
   const tiles = all.map((r) => r.join(''));
-  return finalize({
+  return finalize(scaleCampus({
     id: 'outdoor', name: '和泉キャンパス', outdoor: true, w: W, h: H + NORTH, tiles, buildings, objects, decor, links, staffSpots,
-  });
+  }));
+}
+
+// ---------------------------------------------------------------- キャンパスを広げる
+// 上の座標はキャンパスマップの格子のまま書き、最後に CAMPUS_SCALE 倍に広げる（人が入るように）。
+// 地面・建物・ステージは広げ、テント・ベンチなどの置き物と木・入口は大きさを変えずに位置だけ広げる（あいだに通り道ができる）
+export const CAMPUS_SCALE = 1.5;
+const up = (v) => Math.ceil(v * CAMPUS_SCALE); // 格子のマス v が始まる、広げたあとのマス
+const spanOf = (v, n) => [up(v), up(v + n) - up(v)];
+// 格子のマス v のうち、向き dir（+1 なら大きい側、-1 なら小さい側）の端のマス
+const edge = (v, dir) => (dir > 0 ? up(v + 1) - 1 : up(v));
+const GROWS = new Set(['stage', 'pitch', 'courts']);
+const KEEP_ONE = new Set(['t', 'D']);
+
+function scaleCampus(m) {
+  const W = up(m.w), H = up(m.h);
+  const at = (x, y) => m.tiles[y]?.[x];
+  const ground = (x, y) => {
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const t = at(x + dx, y + dy);
+      if (t && !KEEP_ONE.has(t) && t !== 'B') return t;
+    }
+    return 'p';
+  };
+  const rows = [];
+  for (let j = 0; j < H; j++) {
+    let r = '';
+    for (let i = 0; i < W; i++) {
+      const ox = Math.floor(i / CAMPUS_SCALE), oy = Math.floor(j / CAMPUS_SCALE);
+      let t = at(ox, oy);
+      if (t === 'D') t = 'B'; // 入口は下で 1 マスだけ置き直す
+      else if (KEEP_ONE.has(t) && (i !== up(ox) || j !== up(oy))) t = ground(ox, oy);
+      r += t;
+    }
+    rows.push(r.split(''));
+  }
+  // 建物の入口は、外に出るマスの側の 1 マスだけ
+  const exits = new Map(); // 格子の「出たマス」→ 広げたあとの出たマス（屋内の出口の行き先を合わせるため）
+  for (const l of m.links) {
+    const dx = Math.sign(l.outside.x - l.x), dy = Math.sign(l.outside.y - l.y);
+    const door = { x: edge(l.x, dx), y: edge(l.y, dy) };
+    const out = { x: dx ? edge(l.outside.x, -dx) : door.x, y: dy ? edge(l.outside.y, -dy) : door.y };
+    exits.set(`${l.outside.x},${l.outside.y}`, out);
+    Object.assign(l, door); l.outside = out;
+    rows[door.y][door.x] = 'D';
+  }
+  for (const b of m.buildings) {
+    [b.x, b.w] = spanOf(b.x, b.w); [b.y, b.h] = spanOf(b.y, b.h);
+    if (b.poly) b.poly = b.poly.map(([x, y]) => [x * CAMPUS_SCALE, y * CAMPUS_SCALE]);
+  }
+  for (const o of m.objects) {
+    const w = o.w ?? 1, h = o.h ?? 1;
+    if (GROWS.has(o.type)) { [o.x, o.w] = spanOf(o.x, w); [o.y, o.h] = spanOf(o.y, h); continue; }
+    if (o.type === 'gate') { [o.x, o.w] = spanOf(o.x, w); o.y = up(o.y); continue; } // 正門は通りの幅に合わせる
+    if (w === 1 && h === 1 && at(o.x, o.y) === 'B') {
+      // 建物の壁にある扉は、外に面した側の端に
+      const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dx, dy]) => at(o.x + dx, o.y + dy) !== 'B') ?? [0, 0];
+      o.x = edge(o.x, dx); o.y = edge(o.y, dy);
+      continue;
+    }
+    o.x = up(o.x); o.y = up(o.y);
+  }
+  for (const d of m.decor) { d.x = up(d.x); d.y = up(d.y); }
+  for (const p of m.staffSpots) { p[0] = up(p[0]); p[1] = up(p[1]); }
+  return { ...m, w: W, h: H, tiles: rows.map((r) => r.join('')), exits };
 }
 
 // ---------------------------------------------------------------- 屋内
@@ -339,6 +403,15 @@ export function audienceSpots(stage) {
 }
 
 export const MAPS = Object.fromEntries([buildOutdoor(), SHOKUDO1, SHOKUDO2, SHOKUDO3, ...FLOOR_PLANS.map(indoor)].map((m) => [m.id, m]));
+// 屋内の出口の行き先（格子の座標で書いてある）を、広げたキャンパスの出たマスに合わせる
+for (const m of Object.values(MAPS)) {
+  for (const l of m.outdoor ? [] : m.links) {
+    if (l.to?.map !== 'outdoor') continue;
+    const out = MAPS.outdoor.exits.get(`${l.to.x},${l.to.y}`);
+    if (!out) throw new Error(`${m.id}: 出口の行き先 (${l.to.x},${l.to.y}) が屋外の入口の外ではありません`);
+    l.to = { ...l.to, ...out };
+  }
+}
 
 // 建物の階（まだ作っていない階は「用事がない」と表示する）
 export const BUILDING_FLOORS = {
