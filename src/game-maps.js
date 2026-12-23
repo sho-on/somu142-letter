@@ -250,6 +250,25 @@ function buildOutdoor() {
   }));
 }
 
+// 模擬店のテントを、となりが空いていれば右・下へ広げて、できるだけ 2×2 にそろえる（小さく見えないように）
+const STALL_GROUND = new Set(['p', 'q', 'k']);
+function growStalls(objects, rows, W, H) {
+  const used = new Uint8Array(W * H);
+  const mark = (o, v = 1) => { for (let y = o.y; y < o.y + (o.h ?? 1); y++) for (let x = o.x; x < o.x + (o.w ?? 1); x++) used[y * W + x] = v; };
+  for (const o of objects) if (!o.walkable) mark(o);
+  const free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !used[y * W + x] && STALL_GROUND.has(rows[y][x]);
+  for (const o of objects.filter((t) => t.type === 'tent' && t.no)) {
+    const col = (x) => Array.from({ length: o.h }, (_, j) => free(x, o.y + j)).every(Boolean);
+    const row = (y) => Array.from({ length: o.w }, (_, i) => free(o.x + i, y)).every(Boolean);
+    if (o.w === 1 && col(o.x + 1)) { o.w = 2; mark(o); } else if (o.w === 1 && col(o.x - 1)) { o.x -= 1; o.w = 2; mark(o); }
+    if (o.h === 1 && row(o.y + 1)) { o.h = 2; mark(o); } else if (o.h === 1 && row(o.y - 1)) { o.y -= 1; o.h = 2; mark(o); }
+  }
+  // 細長い縦 1×2 は不自然なので 1×1 に（下の段を残す）
+  for (const o of objects.filter((t) => t.type === 'tent' && t.no && t.w === 1 && t.h === 2)) {
+    mark(o, 0); o.y += 1; o.h = 1; mark(o);
+  }
+}
+
 // ---------------------------------------------------------------- キャンパスを広げる
 // 上の座標はキャンパスマップの格子のまま書き、最後に CAMPUS_SCALE 倍に広げる（人が入るように）。
 // 地面・建物・ステージは広げ、テント・ベンチなどの置き物と木・入口は大きさを変えずに位置だけ広げる（あいだに通り道ができる）
@@ -300,6 +319,8 @@ function scaleCampus(m) {
   for (const o of m.objects) {
     const w = o.w ?? 1, h = o.h ?? 1;
     if (GROWS.has(o.type)) { [o.x, o.w] = spanOf(o.x, w); [o.y, o.h] = spanOf(o.y, h); continue; }
+    // 模擬店のテント（番号つき）は、広げる前の 1 マスぶんいっぱいに大きくする（となりの店とすき間なく並ぶ）
+    if (o.type === 'tent' && o.no) { [o.x, o.w] = spanOf(o.x, w); [o.y, o.h] = spanOf(o.y, h); continue; }
     if (o.type === 'gate') { [o.x, o.w] = spanOf(o.x, w); o.y = up(o.y); continue; } // 正門は通りの幅に合わせる
     if (w === 1 && h === 1 && at(o.x, o.y) === 'B') {
       // 建物の壁にある扉は、外に面した側の端に
@@ -309,9 +330,12 @@ function scaleCampus(m) {
     }
     o.x = up(o.x); o.y = up(o.y);
   }
+  growStalls(m.objects, rows, W, H);
   for (const d of m.decor) { d.x = up(d.x); d.y = up(d.y); }
   // nudge: 広げたあとに、マス単位で少しずらす（格子の 1 マスより細かく位置を合わせたいとき）
   for (const o of [...m.objects, ...m.decor]) if (o.nudge) { o.x += o.nudge[0]; o.y += o.nudge[1]; delete o.nudge; }
+  // 広げたテントの下になったちょうちん・並木は外す
+  m.decor = m.decor.filter((d) => !m.objects.some((o) => o.type === 'tent' && d.x >= o.x && d.x < o.x + o.w && d.y >= o.y && d.y < o.y + o.h));
   for (const p of m.staffSpots) { p[0] = up(p[0]); p[1] = up(p[1]); }
   return { ...m, w: W, h: H, tiles: rows.map((r) => r.join('')), exits };
 }

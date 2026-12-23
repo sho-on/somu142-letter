@@ -140,7 +140,7 @@ export function createRenderer(canvas, { hud }) {
     const items = [];
     for (const o of map.objects) {
       // 一般公開が終わったら、模擬店（1 マスのテント）に布をかけて閉める
-      const closed = map.outdoor && o.type === 'tent' && o.w === 1 && o.no && toMin(scene.clock) >= CLOSE;
+      const closed = map.outdoor && o.type === 'tent' && o.no && toMin(scene.clock) >= CLOSE;
       if (ANIMATED.has(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => { drawObject(ctx, o, cx, cy, elapsed); if (closed) drawClosedTent(ctx, o, cx, cy); } });
     }
     const lit = map.outdoor ? lanternLit(scene.clock) : 0;
@@ -320,8 +320,8 @@ export function createRenderer(canvas, { hud }) {
     if (!pl) return null;
     let best = null, bd = 2.5;
     for (const o of map.objects) {
-      if (o.type !== 'tent' || o.w !== 1) continue;
-      const d = Math.hypot(pl.px / T - o.x, pl.py / T - o.y);
+      if (o.type !== 'tent' || !o.no) continue;
+      const d = Math.hypot(pl.px / T - (o.x + (o.w - 1) / 2), pl.py / T - (o.y + (o.h - 1) / 2));
       if (d < bd) { bd = d; best = o; }
     }
     return best;
@@ -339,7 +339,7 @@ export function createRenderer(canvas, { hud }) {
       const oy = o.y * T - cy;
       switch (o.type) {
         case 'tent': // 並んだ小さいテントは、いちばん近い 1 つだけ札を出す（札だらけにならないように）
-          if (o.w !== 1 || o === nearTent) label(o.label, ox, oy + 4, { size: 4.6 });
+          if (!o.no || o === nearTent) label(o.label, ox, oy + 4, { size: 4.6 });
           break;
         case 'info': label('総合インフォメーション', ox, oy + 4, { bg: '#7b5aa6', fg: '#fff', min: 11 }); break;
         case 'gate': label('第142回明大祭', ox, oy, { bg: '#f3b6c2', size: 6, min: 13, border: '#7b5aa6' }); break;

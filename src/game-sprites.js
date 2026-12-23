@@ -518,9 +518,10 @@ export function drawBuilding(ctx, b, ox = 0, oy = 0) {
 export function drawClosedTent(ctx, o, ox, oy) {
   const x = o.x * T - ox, y = o.y * T - oy;
   const px = (c, i, j, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
-  px('#7d849c', 2, 9, 12, 7); px('#949bb2', 2, 9, 12, 1); px('#6a7088', 7, 10, 1, 6);
+  const W = (o.w ?? 1) * T, H = (o.h ?? 1) * T, top = Math.round(9 * H / T);
+  px('#7d849c', 2, top, W - 4, H - top); px('#949bb2', 2, top, W - 4, 1); px('#6a7088', Math.floor(W / 2) - 1, top + 1, 1, H - top - 1);
   if ((o.no ?? 0) % 3 === 0) { // 段ボール
-    px('#b98a55', 3, 11, 6, 5); px('#d4a46b', 3, 11, 6, 1); px('#8f6a40', 5, 12, 2, 1);
+    px('#b98a55', 3, H - 5, 6, 5); px('#d4a46b', 3, H - 5, 6, 1); px('#8f6a40', 5, H - 4, 2, 1);
   }
 }
 
@@ -531,12 +532,14 @@ export function drawObject(ctx, o, ox, oy, t) {
   switch (o.type) {
     case 'tent': {
       const c = { mint: [COLORS.mint, COLORS.mintDark], pink: [COLORS.pink, COLORS.pinkDark], lilac: [COLORS.lilac, COLORS.lilacDark] }[o.color];
-      if (o.w === 1) { // 1 マスの小さいテント（模擬店がずらりと並ぶところ）
-        px('#8a8a8a', 1, 8, 1, 8); px('#8a8a8a', 14, 8, 1, 8);
-        px('#fffaf0', 2, 10, 12, 6); px('#d8cbb6', 2, 13, 12, 3);
-        for (let i = 0; i < 16; i += 4) { px(c[0], i, 1, 2, 7); px('#ffffff', i + 2, 1, 2, 7); }
-        px(c[1], 0, 7, 16, 2); px(c[1], 0, 1, 16, 1);
-        px('#3b2f2f', 6, 10, 4, 2); px('#f6d2b8', 6, 12, 4, 1);
+      if (o.no) { // 模擬店のテント（1〜2 マス。となりの店とすき間なく並ぶ）
+        const W = o.w * T, H = o.h * T, k = H / T, r = (v) => Math.round(v * k);
+        px('#8a8a8a', 1, r(8), 1, H - r(8)); px('#8a8a8a', W - 2, r(8), 1, H - r(8));
+        px('#fffaf0', 2, r(10), W - 4, H - r(10)); px('#d8cbb6', 2, r(13), W - 4, H - r(13));
+        for (let i = 0; i < W; i += 4) { px(c[0], i, 1, 2, r(7)); px('#ffffff', i + 2, 1, 2, r(7)); }
+        px(c[1], 0, r(7), W, 2); px(c[1], 0, 1, W, 1);
+        const hx = Math.floor(W / 2) - 2;
+        px('#3b2f2f', hx, r(10), 4, 2); px('#f6d2b8', hx, r(10) + 2, 4, 1);
         break;
       }
       px('#8a8a8a', 1, 14, 1, 17); px('#8a8a8a', 30, 14, 1, 17);
