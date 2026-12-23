@@ -276,9 +276,9 @@ await wait(100);
 check(!(await state()).note && !(await state()).busy, '発見ノートを閉じると歩ける');
 
 // 控室のハンガーで法被を脱いで、来場者になる
-await page.evaluate(() => window.__game.teleport('shokudo2', 4, 4));
+await page.evaluate(() => window.__game.teleport('shokudo2', 8, 2));
 await wait(200);
-await talkTo(2, 2);
+await talkTo(11, 1);
 check((await state()).floors && (await page.textContent('#floors-title')).includes('法被を脱いで'), '控室のハンガーを調べると、着替えるか聞かれる');
 await pick('yes');
 await wait(700);

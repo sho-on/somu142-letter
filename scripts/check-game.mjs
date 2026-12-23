@@ -99,7 +99,7 @@ for (const map of Object.values(MAPS).filter((m) => m.building === 'ls')) {
 }
 
 // ---- 登場人物・ひみつの場所・発見ノート
-const START = { map: 'shokudo2', x: 4, y: 6 };
+const START = { map: 'shokudo2', x: 12, y: 2 };
 for (const n of NPCS) {
   const m = MAPS[n.map];
   if (!check(m, `${n.id} のマップ ${n.map} がない`)) continue;

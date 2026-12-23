@@ -60,8 +60,8 @@ const INDOOR_TILES_PER_VISITOR = 120;
 const AUDIENCE_NOW = 12;
 const AUDIENCE_SOON = 4;
 const AUDIENCE_SOON_MIN = 40;
-// ゲーム内の 1 分にかかる時間（ミリ秒）。10:00〜18:00 がおよそ 12 分（会話や夜の場面を入れて、1 日 10〜15 分で遊べる）
-const MS_PER_MINUTE = 1500;
+// ゲーム内の 1 分にかかる時間（ミリ秒）
+const MS_PER_MINUTE = 1000; // 10:00〜18:00 がおよそ 8 分。会話や移動を入れて、1 日 10〜15 分で遊べる
 // 何分ごとに、観客の入れかえと保存をするか
 const REFRESH_EVERY_MIN = 10;
 // ひみつの場所が光って見える距離（マス）
@@ -132,6 +132,7 @@ const game = {
   layer: null,
   player: null,
   follower: null,
+  playedToday: new Set(), // 今日遊んだ寄り道の遊び（GAMES の id）
   gaveToday: new Set(), // 今日、差し入れを聞いた相手（NPCS の id）
   escort: null, // 道案内の最中（{ id, place, goal, lost, trail }）
   npcs: [], // 今のマップにいる人（登場人物＋通りすがり）
@@ -621,6 +622,8 @@ async function offerGift(n) {
 async function offerGame(id) {
   const g = GAMES[id];
   if (g.escort && game.escort) return;
+  // 今日もう遊んだ遊びには、もう誘わない（話すことだけ聞ける）
+  if (game.playedToday.has(id)) return;
   const yes = await choose(g.ask, [{ label: 'やってみる', value: 'yes' }, { label: 'またこんど', value: 'no' }]);
   if (yes !== 'yes') return;
   if (g.escort) { await startEscort(id); return; }
@@ -634,6 +637,7 @@ async function offerGame(id) {
     if (!dialog.isOpen()) game.busy = false;
   }
   if (!r) return; // 途中でやめた（確認用）
+  game.playedToday.add(id);
   await say(r.win ? g.win : g.lose);
   discover(CATALOG.find((d) => d.id === `asobi:${id}`));
 }
@@ -717,6 +721,7 @@ async function finishEscort(arrived) {
   const e = game.escort;
   if (!e) return;
   game.escort = null;
+  game.playedToday.add(e.id);
   const g = GAMES[e.id];
   p_face(e.f);
   updateHud();
@@ -1242,7 +1247,7 @@ async function beginDay(day, { resume = null } = {}) {
   const today = (resume?.today ?? []).map((id) => CATALOG.find((d) => d.id === id)).filter(Boolean);
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
-  Object.assign(game, { dayOver: false, day, today, fired: new Set(), gaveToday: new Set(), started: true, busy: false, map: null, player: null });
+  Object.assign(game, { dayOver: false, day, today, fired: new Set(), gaveToday: new Set(), playedToday: new Set(), started: true, busy: false, map: null, player: null });
   // 朝から始めるときは、その日の時間の記録をつけ直す（見つけたものと Ending は残す）
   if (!resume) game.log[day] = { ...emptyDayLog(), found: game.log[day]?.found ?? [], ending: game.log[day]?.ending ?? false };
   els.title.hidden = true;
@@ -1275,7 +1280,10 @@ async function endDay() {
   game.dayOver = true;
   els.endDay.textContent = `${dayInfo().label}　${dayInfo().date}`;
   els.endTitle.textContent = text.endTitle ?? 'おつかれさまでした';
-  const titles = game.today.slice(0, 5).map((d) => d.title).join('、');
+  // その日の見どころ: 人に話しただけの発見は後ろに回す
+  const order = ['iin', 'raijo', 'himitsu', 'asobi', 'stage', 'hito'];
+  const best = [...game.today].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
+  const titles = best.slice(0, 5).map((d) => d.title).join('、');
   els.endFound.textContent = game.today.length
     ? `今日の発見 ${game.today.length} 件（${titles}${game.today.length > 5 ? ' など' : ''}）`
     : '今日は、のんびり歩いた一日。';

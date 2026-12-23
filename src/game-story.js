@@ -78,7 +78,7 @@ export const NPCS = [
   },
   {
     id: 'tour_staff', name: 'ツアーの係', look: 'staff3', map: 'outdoor', x: 66, y: 83, dir: 'left', game: 'quiz',
-    talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }, { who: 'ツアーの係', text: 'ツアーは 11 時と 14 時に出発します。法被を脱いで、来場者として参加してみては？' }],
+    talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }, { who: 'ツアーの係', text: 'ツアーは 11 時・14 時・16 時に出発します。法被を脱いで、来場者として参加してみては？' }],
   },
   {
     id: 'ls_staff', name: 'LS101 の係', look: 'staff3', map: 'ls1', x: 4, y: 7, dir: 'left',
@@ -227,7 +227,7 @@ export const DAY_START = '10:00';
 export const DAY_CLOSE = '18:00'; // 一般公開の終わり。この時刻で時計が止まる
 export const DAY_TEXT = {
   1: {
-    start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
+    start: { map: 'shokudo2', x: 12, y: 2, dir: 'up' },
     enter: [
       '第142回明大祭、1日目の朝。食堂 2F の控室。',
       { who: '先輩', text: 'お疲れさまです！ {name}、今日は決まった仕事はなし。好きに回って、明大祭を見てきて！' },
@@ -242,7 +242,7 @@ export const DAY_TEXT = {
     aruaru: '無線の「どうぞ」が、ふだんの会話でも出そうになる。',
   },
   2: {
-    start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
+    start: { map: 'shokudo2', x: 12, y: 2, dir: 'up' },
     enter: [
       '2日目の朝。今日は土曜日。',
       { who: '先輩', text: 'おはよう、{name}。昨日の疲れ、残ってない？ ……残ってるよね。わたしも。' },
@@ -255,7 +255,7 @@ export const DAY_TEXT = {
     aruaru: '土曜日は、気づくとパンフレットの地図がしわしわになっている。',
   },
   3: {
-    start: { map: 'shokudo2', x: 4, y: 6, dir: 'up' },
+    start: { map: 'shokudo2', x: 12, y: 2, dir: 'up' },
     enter: [
       '3日目の朝。明大祭、最終日。',
       { who: '先輩', text: 'おはよう、{name}。……最終日だね。' },
