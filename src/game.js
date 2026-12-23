@@ -1453,10 +1453,12 @@ function refreshTitle() {
   const canContinue = s && !(allDone && !s.at);
   els.btnContinue.hidden = !canContinue;
   if (canContinue) els.btnContinue.innerHTML = `つづきから<small>${s.name}　${s.day}日目${s.at ? `　${hhmm(s.minute ?? START_MIN)}` : 'の朝'}　発見 ${s.found.length}</small>`;
-  // 前の日を終えた日は、タイトルから選んで歩き直せる（発見ノートはそのまま）
-  const open = s ? DAYS.map((d) => d.day).filter((d) => d === 1 || s.cleared[d - 1]) : [];
-  els.dayPick.hidden = !(s && Object.keys(s.cleared).length);
-  els.dayPick.replaceChildren(...(els.dayPick.hidden ? [] : open.map((d) => {
+  // 3日間を終えたら、日を選んで歩き直せる（発見ノートはそのまま）。それまでは「つづきから」だけ
+  els.dayPick.hidden = !allDone;
+  const label = document.createElement('p');
+  label.className = 'day-pick-label';
+  label.textContent = '日をえらんで歩き直す（発見ノートはそのまま）';
+  els.dayPick.replaceChildren(...(els.dayPick.hidden ? [] : [label, ...DAYS.map((d) => d.day).map((d) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn btn-ghost';
@@ -1464,7 +1466,7 @@ function refreshTitle() {
     b.textContent = `${d}日目`;
     b.addEventListener('click', () => { loadInto(loadSave()); beginDay(d); });
     return b;
-  })));
+  })]));
 }
 
 // 保存データの名前・発見を、今の状態に入れる

@@ -149,7 +149,8 @@ button { font: inherit; color: inherit; }
 }
 .title-lead { margin: 2px 0 18px; font-size: .95rem; }
 .title-buttons { display: grid; gap: 12px; }
-.day-pick { display: flex; gap: 8px; justify-content: center; }
+.day-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.day-pick-label { flex-basis: 100%; margin: 4px 0 0; font-size: .8rem; font-weight: 700; color: var(--mint-deep); text-align: center; }
 .day-pick .btn { flex: 1; padding-block: 8px; font-size: .9rem; }
 #btn-next { margin-bottom: 10px; }
 .title-note { margin: 18px 0 0; font-size: .82rem; line-height: 1.7; color: #636376; }

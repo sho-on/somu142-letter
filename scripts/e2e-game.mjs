@@ -419,7 +419,7 @@ check(await page.isVisible('#btn-next') && (await page.textContent('#btn-next'))
 await page.tap('#btn-title');
 await wait(300);
 check((await page.textContent('#btn-continue')).includes('2日目の朝'), 'タイトルの「つづきから」が 2日目の朝になる');
-check(await page.isVisible('#day-pick button[data-day="2"]'), 'タイトルで 2日目を選べる');
+check(!(await page.isVisible('#day-pick')), '3日間を終えるまでは、日を選ぶボタンは出ない（「つづきから」だけ）');
 
 // ---- 2日目・3日目: 発見ノートを持ったまま進み、最後の日を終える
 const found1 = (await state()).found.length;
@@ -470,6 +470,7 @@ await shot('14-final');
 await page.tap('#btn-title');
 await wait(300);
 check(!(await page.isVisible('#btn-continue')) && await page.isVisible('#day-pick button[data-day="3"]'), '全部終えたら「つづきから」は消え、好きな日を選べる');
+check((await page.textContent('#day-pick')).includes('歩き直す'), '日を選ぶボタンに「歩き直す」の見出しがある');
 await page.tap('#day-pick button[data-day="2"]');
 await wait(300);
 s = await state();
