@@ -6,8 +6,7 @@
 //
 // 遊ぶときの形（game-story.js の GAMES から作る）
 //   { game: 'seat', level: 1〜3 }                       … 客席誘導
-//   { game: 'radio', rounds: [{ text, choices, answer }], noise?, title? } … 無線の聞き取り（answer は choices の番号）
-//     noise: false なら伏せ字なしの「3 つから選ぶ」道案内（来場者にたずねられて答える）になる
+//   { game: 'radio', rounds: [{ text, choices, answer }], title? } … 無線の聞き取り（answer は choices の番号）
 //   { game: 'gacha', coins, spin, drawIcon }                 … 公式グッズのガチャガチャ（game-goods.js）
 
 export const MINIGAMES = ['seat', 'radio'];
@@ -255,49 +254,44 @@ export function createMinigames(root, { reduceMotion = false } = {}) {
   }
 
   // ------------------------------------------------ 無線の聞き取り
-  async function radio({ rounds, title = '無線の聞き取り', noise = true }) {
-    await intro(title, noise
-      ? ['雑音まじりの無線を聞いて、どこへ行けばいいか選ぼう。', `「もう一度聞く」で、聞こえる文字が増える（${RADIO_REPLAYS} 回まで）。`, `${rounds.length} 問のうち ${needed(rounds.length)} 問正解でクリア。`]
-      : ['来場者に行きたい場所をたずねられたら、案内する場所を選ぼう。パンフレットの地図を思い出して。', `${rounds.length} 人のうち ${needed(rounds.length)} 人を案内できたらクリア。`]);
+  async function radio({ rounds, title = '無線の聞き取り' }) {
+    await intro(title, ['雑音まじりの無線を聞いて、どこへ行けばいいか選ぼう。', `「もう一度聞く」で、聞こえる文字が増える（${RADIO_REPLAYS} 回まで）。`, `${rounds.length} 問のうち ${needed(rounds.length)} 問正解でクリア。`]);
     let score = 0;
     for (const [i, r] of rounds.entries()) {
-      const ok = await radioRound(title, r, i, rounds.length, noise);
+      const ok = await radioRound(title, r, i, rounds.length);
       if (ok) score += 1;
     }
     const win = score >= needed(rounds.length);
-    await result(title, noise ? `${rounds.length} 問のうち ${score} 問正解。` : `${rounds.length} 人のうち ${score} 人を案内できた。`, win);
+    await result(title, `${rounds.length} 問のうち ${score} 問正解。`, win);
     return { win, score, total: rounds.length };
   }
   function needed(n) { return Math.ceil((n * 2) / 3); }
 
-  function radioRound(title, round, i, n, noise) {
+  function radioRound(title, round, i, n) {
     return new Promise((resolve) => {
       const f = frame({ title });
-      f.status.textContent = noise ? `${i + 1} / ${n} 問め` : `${i + 1} / ${n} 人め`;
-      const { chars, hidden } = maskText(round.text, noise ? RADIO_MASK : 0);
-      const msg = el('p', noise ? 'mg-radio' : 'mg-radio clear');
-      if (!noise) msg.dataset.who = '来場者';
+      f.status.textContent = `${i + 1} / ${n} 問め`;
+      const { chars, hidden } = maskText(round.text, RADIO_MASK);
+      const msg = el('p', 'mg-radio');
       const choices = el('div', 'mg-choices');
       let replays = RADIO_REPLAYS;
-      const replay = noise ? button('mg-replay', '', () => {
+      const replay = button('mg-replay', '', () => {
         if (replays <= 0) return;
         replays -= 1;
         const masked = hidden.map((h, k) => (h ? k : -1)).filter((k) => k >= 0);
         for (const k of masked.slice(0, Math.ceil(masked.length / 2))) hidden[k] = false;
         paint();
         f.say(`もう一度: ${shown()}`);
-      }) : null;
+      });
       const shown = () => chars.map((ch, k) => (hidden[k] ? '＊' : ch)).join('');
       function paint() {
         msg.textContent = shown();
-        if (replay) {
-          replay.textContent = `もう一度聞く（あと ${replays} 回）`;
-          replay.disabled = replays <= 0;
-        }
+        replay.textContent = `もう一度聞く（あと ${replays} 回）`;
+        replay.disabled = replays <= 0;
       }
       const btns = round.choices.map((c, k) => button('mg-choice', c, () => pick(k)));
       choices.append(...btns);
-      f.body.append(msg, ...(replay ? [replay] : []), choices);
+      f.body.append(msg, replay, choices);
       paint();
       f.say(shown());
       btns[0].focus();

@@ -229,9 +229,6 @@ button { font: inherit; color: inherit; }
   word-break: normal; /* 長い 1 文が丸ごと次の行に送られないように */
 }
 .mg-radio::before { content: "📻 "; }
-.mg-radio.clear { background: #fff; border-color: var(--lilac); }
-.mg-radio.clear::before { content: "💬 " attr(data-who) "「"; }
-.mg-radio.clear::after { content: "」"; }
 .mg-replay {
   margin: 0 0 12px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
   border: 2px solid var(--mint-deep); background: #fff; color: var(--mint-deep); font-weight: 700;

@@ -540,7 +540,7 @@ function checkSounds() {
   const id = now && `sound:ls101:${now.start}`;
   if (!now || game.fired.has(id)) return;
   game.fired.add(id);
-  showPlace(`ラーニングスクエアのほうから、${now.title}の音が聞こえてくる。\n（LS101 でやっているみたい）`, NOTICE_MS);
+  showPlace(`ラーニングスクエアのほうから、拍手が聞こえてくる。\n（LS101 で「${now.title}」をやっているみたい）`, NOTICE_MS);
 }
 
 // ---------------------------------------------------------------- 発見
@@ -597,7 +597,7 @@ async function interactNpc(a) {
     await tryEvents({ kind: 'npc', npc: n.id });
     await offerGift(n);
     if (n.game && game.happi) await offerGame(n.game);
-    else if (n.game) await say([{ who: n.name, text: '今は休憩中？ 遊ぶなら、法被を着てからね。' }]);
+    else if (n.game) await say([{ who: n.name, text: '今は休憩中？ 手伝ってくれるなら、法被を着てからね。' }]);
     if (n.endsDay) await offerEndDay();
     return;
   }
@@ -673,7 +673,7 @@ const ESCORT_GIVE_UP_MIN = 120; // ゲームの中のこれだけの時間で着
 function escortPick() {
   const p = game.player;
   const far = ESCORT_PLACES.map((pl) => ({ pl, goal: escortGoal(MAPS, pl) }))
-    .filter((c) => c.goal && (c.goal.map !== 'outdoor' || distToRect(p.x, p.y, c.goal.rect) > 12));
+    .filter((c) => c.goal && (!c.pl.days || c.pl.days.includes(game.day)) && (c.goal.map !== 'outdoor' || distToRect(p.x, p.y, c.goal.rect) > 12));
   return far[Math.floor(rand() * far.length)];
 }
 
