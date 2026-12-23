@@ -13,7 +13,7 @@
 //   stair  … 階段（S）。lift … エレベーター（V）。どちらも乗ると階を選べる。同じ id どうしがつながる
 //   exit   … 外への出口（E）。esc … エスカレーターの乗り口（Z）。乗るとすぐ 1 つ上（下）の階へ行く
 //   flight … 1 階分だけの階段（J）。はしごのように縦に通っていない階段。乗ると 1 つ上（下）の階へ行く
-// meta に mirror: true を付けると、書いた間取りを最後に東西反転する（パンフレットの図の東西が逆の建物）。flipNS: true は南北の反転。
+// meta に noSigns: true を付けると、その階の教室の扉には札を出さない。mirror: true を付けると、書いた間取りを最後に東西反転する（パンフレットの図の東西が逆の建物）。flipNS: true は南北の反転。
 // 最後に、建物の外（_）のうち中に接しているマスを、自動で外壁（#）にする。
 
 // 教室ごとの企画（第142回明大祭の公式サイトの企画一覧とパンフレットから）。建物ごとに、教室番号を鍵にする。
@@ -154,7 +154,7 @@ function plan(meta, build) {
         g[door[1]][door[0]] = 'd';
         const wc = label === 'お手洗い' ? { toilet } : {};
         // 企画のない教室（空き教室・講義室）は札を出さず、ただの扉にする
-        const sign = !UNSIGNED.has(label);
+        const sign = !meta.noSigns && !UNSIGNED.has(label); // noSigns の階は、どの教室も札を出さない
         doors.push({ x: door[0], y: door[1], label, room: key, sign, ...wc, msg: [msg ?? ROOM_MSG[label] ?? `${label}。`] });
       }
     },
@@ -220,7 +220,8 @@ function ichiAnnex(p, label) {
   p.room(30, 29, 2, 3, [30, 31]);
 }
 
-const ICHI1 = plan({ id: 'ichi1', name: '第一校舎 1F', building: 'ichi', floor: 1, w: ICHI_W, h: ICHI_H }, (p) => {
+// 1F の教室には札を出さない（調べると、何の部屋かは文で出る）
+const ICHI1 = plan({ id: 'ichi1', name: '第一校舎 1F', building: 'ichi', floor: 1, w: ICHI_W, h: ICHI_H, noSigns: true }, (p) => {
   p.floor(1, 1, 21, 24);                  // 北の広いホールと北東のホール（L 字）
   p.floor(1, 25, 24, 11);                 // 南の広がり
   p.floor(9, 17, 6, 11, 'A');             // 吹き抜けの底

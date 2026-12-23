@@ -69,7 +69,7 @@ function buildOutdoor() {
   rect(0, 17, 3, 1, 'p'); // 西門（部室センターの C棟と A棟のあいだ）
   rect(5, 32, 3, 8, 'n'); // メインステージの裏
   rect(19, 44, 19, 4, 'n'); // メディア棟の南
-  rect(0, 47, 41, 1, 'n');
+  rect(0, 47, 38, 1, 'n'); // 南のふち（守衛所の下からは正門）
   rect(55, 19, 4, 8, 'n'); // 東の工事エリア
   rect(60, 28, 2, 9, 'n');
   // 体育館から構内へ下りる細い通路
@@ -156,7 +156,7 @@ function buildOutdoor() {
     { type: 'stage', id: 'entrance', name: 'エントランスエリア', x: 40, y: 33, w: 3, h: 2, face: 'south' },
     { type: 'info', name: '総合インフォメーション', x: 43, y: 38, w: 2, h: 3 }, // 西向き（正門からの通路に受付を向ける）
     { type: 'planter-round', name: '丸い植え込み', x: 40, y: 30, w: 3, h: 3, msg: ['エントランスエリアの後ろの、丸い植え込み。', '待ち合わせの目印になっている。'] },
-    { type: 'gate', name: '第142回明大祭', x: 41, y: 47, w: 4, h: 1, walkable: true },
+    { type: 'gate', name: '第142回明大祭', x: 38, y: 47, w: 7, h: 1, walkable: true }, // 正門は守衛所の西の端まで
     { type: 'place-sign', name: '北門', x: 31, y: 12, walkable: true },
     { type: 'place-sign', name: '西門', x: 1, y: 17, walkable: true },
     { type: 'place-sign', name: '和泉のへそ', x: 27, y: 19, walkable: true },

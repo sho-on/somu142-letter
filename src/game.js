@@ -169,6 +169,7 @@ function setMap(id, x, y, dir) {
   game.player = p;
   spawnNpcs();
   updateSecrets();
+  if (game.clock) showClock();
 }
 
 // 通りすがりの人
@@ -474,8 +475,14 @@ els.floorsCancel.addEventListener('click', cancelFloors);
 function setMinute(min) {
   game.minute = min;
   game.clock = hhmm(min);
+  showClock();
+}
+
+// いちばん上の行: 日付・時刻と、今いる建物と階（何階にいるかがわかるように）
+function showClock() {
   const d = dayInfo();
-  els.clock.textContent = `${d.label}　${d.date}　${game.clock}`;
+  const here = game.map ? `　${placeName(game.map)}` : '';
+  els.clock.textContent = `${d.label}　${d.date}　${game.clock}${here}`;
 }
 
 function updateHud() {
@@ -1454,6 +1461,8 @@ if (DEBUG) {
     endDay() { endDay(); },
     // 法被で来場者に道を聞かれる（確認用）
     abortMinigame: () => minigames.abort(),
+    // テスト用: (x, y) のまわり r マスにいる通りすがりの人・行列をどかす（人が多い時間でも、決まった物に話しかけられるように）
+    clearNear(x, y, r = 1) { game.npcs = game.npcs.filter((a) => a.story || Math.abs(a.x - x) > r || Math.abs(a.y - y) > r); },
     skipDialog() { while (dialog.isOpen()) { dialog.advance(); dialog.advance(); } },
   };
 }

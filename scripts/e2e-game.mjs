@@ -256,9 +256,14 @@ check(!s.happi && (await page.textContent('#objective')).includes('私服'), '�
 await shot('09-casual');
 // お昼どきに模擬店で買う → ベンチで食べる
 await page.evaluate(() => window.__game.setClock('12:10'));
-await page.evaluate(() => window.__game.teleport('outdoor', 15, 60));
+// お昼は行列や人が多いので、テントの南のまわりを空けてから、南に立って北を向いて調べる
+await page.evaluate(() => { window.__game.teleport('outdoor', 18, 58); window.__game.clearNear(18, 57, 2); document.activeElement?.blur(); });
 await wait(200);
-check(await talkTo(18, 57), '私服で模擬店に話しかけられる');
+await page.keyboard.press('ArrowUp');
+await wait(200);
+await page.keyboard.press('Enter');
+await wait(200);
+check((await state()).dialog, '私服で模擬店に話しかけられる');
 await readDialog();
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 await pick('yes');
