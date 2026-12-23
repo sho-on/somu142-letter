@@ -575,7 +575,8 @@ async function interactNpc(a) {
   p.dir = a.x < p.x ? DIR.left : a.x > p.x ? DIR.right : a.y < p.y ? DIR.up : DIR.down;
   if (a.story) {
     const n = a.story;
-    await say(talkFor(n, game.day));
+    // 今日もう遊んだ遊びの係は、誘う代わりにお礼を言う
+    await say(n.game && game.playedToday.has(n.game) ? GAMES[n.game].after : talkFor(n, game.day));
     discover(CATALOG.find((d) => d.id === `hito:${n.id}`));
     await tryEvents({ kind: 'npc', npc: n.id });
     await offerGift(n);

@@ -131,7 +131,7 @@ for (const [id, g] of Object.entries(GAMES)) {
     check(MINIGAMES.includes(def.game), `遊び ${id} のミニゲーム ${def.game} がない`);
     if (def.game === 'radio') for (const r of def.rounds) check(r.choices?.length >= 2 && r.answer >= 0 && r.answer < r.choices.length, `遊び ${id} の問題の答えがない`);
   }
-  check(g.win?.length && g.lose?.length && g.ask && g.title, `遊び ${id} のセリフが足りない`);
+  check(g.win?.length && g.lose?.length && g.after?.length && g.ask && g.title, `遊び ${id} のセリフが足りない`);
   check(NPCS.some((n) => n.game === id), `遊び ${id} に誘う人がいない`);
   pass();
 }

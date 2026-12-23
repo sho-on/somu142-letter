@@ -92,8 +92,8 @@ export const EVENTS = [
     lines: ['お昼どきの模擬店は、どこも長い列。', 'やっと{food}を受け取ったときには、少し誇らしい気持ちになった。'],
   },
   {
-    id: 'raijo:oyatsu', cat: 'raijo', title: '3時のおやつ', area: '屋外', hint: '私服で、3時ごろに模擬店で買う',
-    happi: false, on: { kind: 'buy' }, when: { from: '14:45', until: '16:00' },
+    id: 'raijo:oyatsu', cat: 'raijo', title: '3時のおやつ', area: '屋外', hint: '私服で、午後のおやつどきに模擬店で買う',
+    happi: false, on: { kind: 'buy' }, when: { from: '14:15', until: '16:00' },
     lines: ['午後3時。模擬店の列が、少しだけ短くなった。', '{food}を受け取って、ひと息ついた。'],
   },
   {
