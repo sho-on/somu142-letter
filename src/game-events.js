@@ -89,7 +89,7 @@ export const EVENTS = [
   {
     id: 'raijo:asaichi', cat: 'raijo', title: '朝いちばんの模擬店', area: '屋外', hint: '私服で、午前中に模擬店で買う',
     happi: false, on: { kind: 'buy' }, when: { until: '11:30' },
-    lines: ['まだ列の短い模擬店。', '鉄板の上で、できたての{food}が湯気をたてている。'],
+    lines: ['まだ列の短い模擬店。', 'お店の人が、できたての{food}を手わたしてくれた。'],
   },
   {
     id: 'raijo:hiru', cat: 'raijo', title: 'お昼のピーク', area: '屋外', hint: '私服で、お昼どきに模擬店で買う',
@@ -99,7 +99,7 @@ export const EVENTS = [
   {
     id: 'raijo:oyatsu', cat: 'raijo', title: '3時のおやつ', area: '屋外', hint: '私服で、午後のおやつどきに模擬店で買う',
     happi: false, on: { kind: 'buy' }, when: { from: '14:15', until: '16:00' },
-    lines: ['午後3時。模擬店の列が、少しだけ短くなった。', '{food}を受け取って、ひと息ついた。'],
+    lines: ['午後のおやつどき。模擬店の列が、少しだけ短くなった。', '{food}を受け取って、ひと息ついた。'],
   },
   {
     id: 'raijo:amai', cat: 'raijo', title: '甘いものでひと息', area: '屋外', hint: '私服で、甘いものを買う',

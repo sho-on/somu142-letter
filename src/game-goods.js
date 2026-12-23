@@ -16,7 +16,7 @@ export const GOODS = [
   { id: 'band3', name: 'ラバーバンド（ラベンダー）', desc: 'ラベンダー色に、月と星のラバーバンド。' },
   { id: 'file1', name: 'クリアファイル（表紙ver.）', desc: 'パンフレットの表紙の絵。ミント色。' },
   { id: 'file2', name: 'クリアファイル（華鳴ver.）', desc: 'ピンクのダイヤの模様。' },
-  { id: 'file3', name: 'クリアファイル（玼燿ver.）', desc: '紫に、きらきらの星。' },
+  { id: 'file3', name: 'クリアファイル（葩耀ver.）', desc: '紫に、きらきらの星。' },
   { id: 'tattoo', name: 'タトゥーシール', desc: 'ハートや星の、小さなシールがいっぱい。' },
 ];
 export const GOODS_IDS = new Set(GOODS.map((g) => g.id));
