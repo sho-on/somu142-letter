@@ -75,7 +75,7 @@ export const NPCS = [
   },
   {
     id: 'ls_upper', name: 'LS 4F の委員', look: 'staff', map: 'ls4', x: 21, y: 9, dir: 'down',
-    talk: [{ who: 'LS 4F の委員', text: 'ここから上のエスカレーター、片方しか動いてないの。いい運動になるよ。' }],
+    talk: [{ who: 'LS 4F の委員', text: '4F まで来ると、下のにぎやかさが少し遠くなるね。上の階の企画も、ゆっくり見ていって。' }],
   },
   {
     id: 'ichi_upper', name: '第一校舎 4F の委員', look: 'staff4', map: 'ichi4', x: 16, y: 32, dir: 'up',

@@ -407,10 +407,11 @@ const MEDIA6 = plan(media(6), (p) => {
 // 1F は西に六角形の大教室 LS101（屋内ステージ）、東にセンターアゴラ。入口は北。
 const LS_W = 37, LS_H = 13, LS_TOP = 6;
 
-// お手洗いは東西に横長。扉は省くと南西の角。wc: null ならお手洗いを置かない（1F は別の場所にある）
-function lsEast(p, { wc = [31, 1, 5, 2], wcDoor, lift = [32, 7] } = {}) {
+// お手洗いは、2F から上はどの階も 4F と同じ東の壁ぎわに細長く（エレベーターのすぐ北）。扉は省くと南西の角。wc: null ならお手洗いを置かない（1F は別の場所にある）
+// エレベーターは 4 基。東の壁ぎわに縦に 2 基、1 マスあけて 2 基（どの階も同じ位置。同じ id どうしがつながる）
+function lsEast(p, { wc = [35, 4, 1, 2], wcDoor = wc ? [wc[0], wc[1]] : null, lift = [35, 6] } = {}) {
   if (wc) p.room(wc[0], wc[1], wc[2], wc[3], wcDoor ?? [wc[0], wc[1] + wc[3] - 1], 'お手洗い');
-  p.lift('ev', lift[0], lift[1], [lift[0] - 1, lift[1]]);
+  ['ev', 'ev2', 'ev3', 'ev4'].forEach((id, i) => { const y = lift[1] + i + (i >= 2 ? 1 : 0); p.lift(id, lift[0], y, [lift[0] - 1, y]); });
 }
 
 const LS1 = plan({ id: 'ls1', name: 'ラーニングスクエア 1F', building: 'ls', floor: 1, w: LS_W, h: 16 }, (p) => {
@@ -485,7 +486,7 @@ const LS4 = plan({ id: 'ls4', name: 'ラーニングスクエア 4F', building: 
   p.floor(24, 4, 8, 6, 'A');                                   // 4F アゴラ
   p.floor(26, 11, 3, 1, 'Y');                                  // 南の帯は 3F へ下るだけ
   p.esc('down', 29, 11, [30, 11]);
-  lsEast(p, { wc: [32, 10, 4, 2], wcDoor: [32, 10] });         // 北は LS408 なので、南東の角に横長
+  lsEast(p);                                                   // 東の壁ぎわに細長く。LS408 のすぐ南、その南にエレベーター 4 基
   p.prop({ type: 'note', x: 24, y: 4, label: '4F アゴラ', msg: ['4F のアゴラ。'] });
 });
 
@@ -507,7 +508,7 @@ function lsUpper(p, floor, north) {
   p.room(10, 6, 7, 6, [13, 6], { room: `LS${floor}01`, empty: '講義室' });
   lsNorthEscalator(p, floor);                                      // 4F の真上
   p.floor(26, 6, 4, 3, 'O');
-  lsEast(p, { wc: [31, 2, 5, 2] });
+  lsEast(p);
 }
 
 const LS5 = plan({ id: 'ls5', name: 'ラーニングスクエア 5F', building: 'ls', floor: 5, w: LS_W, h: LS_H }, (p) => {
