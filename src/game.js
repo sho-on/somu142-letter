@@ -775,15 +775,16 @@ async function interactObject(o) {
   if (o.type === 'stage') {
     const { now, next } = stageStatus(game.day, o.id, game.minute);
     const lines = [`${o.name}。`];
-    // 法被で袖に回るときは、客席から見ていたとは書かない
-    const toSode = eventsFor(eventCtx(), target)[0]?.id === 'iin:sode';
+    // 実行委員は法被のままステージを見ない（袖からも見ない）。見るのは私服で、来場者として
+    const watch = now && !game.happi;
     if (now) lines.push(`今は「${now.title}」の時間（${now.start}〜${now.end}）。`);
-    if (now && !toSode) lines.push('客席のうしろから、しばらく見ていた。');
-    if (now?.title === 'Ending') { lines.push('スクリーンに、3日間の写真が次々と映る。'); dayLog().ending = true; }
-    if (now) { /* 演目中は、見ていたところで終わる */ } else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
+    if (watch) lines.push('客席のうしろから、しばらく見ていた。');
+    else if (now) lines.push(happiNote('ステージは見られない'));
+    if (watch && now.title === 'Ending') { lines.push('スクリーンに、Ending スライドショーが流れる。'); dayLog().ending = true; }
+    if (now) { /* 演目中は、ここで終わる */ } else if (next) lines.push(`次は ${next.start} から「${next.title}」。`);
     else lines.push('今日のステージはおしまい。');
     await say(lines);
-    if (now) discover(showDiscovery(now));
+    if (watch) discover(showDiscovery(now));
     await tryEvents(target);
     return;
   }
@@ -919,7 +920,7 @@ async function afterPurchase() {
 function eventCtx(extra) {
   return {
     day: game.day, minute: game.minute, happi: game.happi, items: game.bag, found: game.found,
-    staffShowNow: !!stageStatus(game.day, 'main', game.minute).now?.staff, ...extra,
+    ...extra,
   };
 }
 async function tryEvents(target, extra = {}) {
@@ -1644,6 +1645,8 @@ if (DEBUG) {
     // 時刻を変える（ステージの知らせは、その時刻の分から出る）
     setClock(t) { setMinute(toMin(t)); updateHud(); updateSecrets(); refreshAudience(); checkNotices(); },
     endDay() { endDay(); },
+    // 法被を着る・脱ぐ（確認用）
+    setHappi(on) { setHappi(!!on); updateHud(); },
     // 法被で来場者に道を聞かれる（確認用）
     abortMinigame: () => minigames.abort(),
     // テスト用: (x, y) のまわり r マスにいる通りすがりの人・行列をどかす（人が多い時間でも、決まった物に話しかけられるように）

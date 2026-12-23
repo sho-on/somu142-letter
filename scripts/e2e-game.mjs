@@ -163,11 +163,18 @@ check(s.audience >= 8, `演目中のステージの前に人が集まってい�
 check(await talkTo(14, 65), 'ステージを調べられる');
 {
   const seen = (await readDialog()).join(' ');
-  check(seen.includes('袖') && !seen.includes('客席のうしろ') && !seen.includes('おしまい') && !seen.includes('次は'), '法被で実行委員会の企画を見ると袖に回り、「客席のうしろ」「次は」「おしまい」は出ない');
+  s = await state();
+  check(seen.includes('ステージは見られない') && !seen.includes('客席のうしろ') && !seen.includes('袖') && !s.found.includes('stage:Opening'), '法被のままでは、ステージは見られない（袖からも見ない）');
+}
+await page.evaluate(() => { window.__game.setHappi(false); document.activeElement?.blur(); });
+check(await talkTo(14, 65), '私服でステージを調べられる');
+{
+  const seen = (await readDialog()).join(' ');
+  check(seen.includes('客席のうしろ') && !seen.includes('おしまい') && !seen.includes('次は'), '私服で演目中のステージを見ると客席のうしろから見て、「次は」「おしまい」は出ない');
 }
 s = await state();
-check(s.found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
-check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見ると、「ステージの袖から」が発見ノートに残る');
+check(s.found.includes('stage:Opening'), '私服で演目中のステージを見ると、演目が発見ノートに残る');
+await page.evaluate(() => window.__game.setHappi(true));
 // LS101 で演目をしている間に LS の入口の近くを通ると、音が聞こえる（11:00〜11:20 のバンドライブ）
 {
   const back = await state();

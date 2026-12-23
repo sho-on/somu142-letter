@@ -48,11 +48,6 @@ export const EVENTS = [
     lines: ['正門が開くと、待っていた人がいっせいに入ってきた。', '「おはようございます！」の声が、あちこちから重なる。', '今日の明大祭が、始まった。'],
   },
   {
-    id: 'iin:sode', cat: 'iin', title: 'ステージの袖から', area: '屋外', hint: '法被で、実行委員会の企画の時間にメインステージ',
-    happi: true, on: { kind: 'object', map: 'outdoor', type: 'stage', label: 'メインステージ' }, staffShow: true,
-    lines: ['法被のまま、ステージの袖に回らせてもらった。', '客席の全部の顔が、こっちを向いている。', '照明の熱と、出番を待つ人の深呼吸。'],
-  },
-  {
     id: 'iin:moushiokuri', cat: 'iin', title: '朝の申し送り', area: '食堂', hint: '法被で、朝の本部',
     happi: true, on: { kind: 'object', map: 'shokudo3', type: 'note', label: '本部' }, when: { until: '11:15' },
     lines: ['本部のホワイトボードの前で、朝の申し送り。', '「今日も、けがなく楽しく！」', 'みんなの声がそろって、少し背すじがのびた。'],
@@ -187,7 +182,7 @@ export function eventOpen(ev, { day, minute }) {
 }
 
 // 今の状態で、target（調べた物・話した人・買った・食べた）に当てはまる、まだのできごと
-//   ctx: { day, minute, happi, items: Set, found: Set, staffShowNow: boolean, food?: 名前 }
+//   ctx: { day, minute, happi, items: Set, found: Set, food?: 名前 }
 //   target: { kind, map?, type?, label?, npc? }
 export function eventsFor(ctx, target) {
   return EVENTS.filter((ev) => {
@@ -200,7 +195,6 @@ export function eventsFor(ctx, target) {
     if (on.npc && on.npc !== target.npc) return false;
     if (ev.happi === true && !ctx.happi) return false;
     if (ev.happi === false && ctx.happi) return false;
-    if (ev.staffShow && !ctx.staffShowNow) return false;
     if (ev.food && !(ctx.food && ev.food(ctx.food))) return false;
     if ((ev.needs ?? []).some((it) => !ctx.items.has(it))) return false;
     return eventOpen(ev, ctx);
