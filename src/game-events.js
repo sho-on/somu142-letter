@@ -15,7 +15,9 @@ import { TIMETABLE, toMin } from './game-timetable.js';
 // ---------------------------------------------------------------- 持ち物
 // 食べ物は「food:たこ焼き」の形で、ひとつだけ持てる
 export const ITEMS = {
-  pamphlet: { name: 'パンフレット', desc: '総合インフォメーションでもらった。今日のステージの時間が書いてある。' },
+  pamphlet: { name: 'パンフレット', desc: '明大祭のパンフレット。キャンパスの地図と、今日のステージの時間が書いてある。' },
+  manual: { name: 'マニュアル', desc: '実行委員のマニュアル。持ち場の動き方や、困ったときの連絡先が書いてある。' },
+  phone: { name: 'スマホ', desc: '時計がわりにも、連絡にも。電池の残りが少し気になる。' },
   photo: { name: 'フォトブースの写真', desc: '明大祭の飾りの前で撮ってもらった 1 枚。' },
   ticket: { name: '抽選券', desc: '3日目の大抽選会で使える。' },
   prize: { name: '大抽選会の景品', desc: '小さな手ぬぐい。明大祭の色をしている。' },
@@ -28,6 +30,8 @@ export const isFood = (id) => typeof id === 'string' && id.startsWith(FOOD_PREFI
 export const itemName = (id) => (isFood(id) ? id.slice(FOOD_PREFIX.length) : ITEMS[id]?.name ?? id);
 export const itemDesc = (id) => (isFood(id) ? '模擬店で買った。どこかに座って食べたい。' : ITEMS[id]?.desc ?? '');
 export const isItem = (id) => isFood(id) || Object.hasOwn(ITEMS, id);
+// はじめから持っている物（パンフレット・マニュアル・スマホ）
+export const START_ITEMS = ['pamphlet', 'manual', 'phone'];
 
 // 甘いもの（「甘いものでひと息」のできごとに使う）
 const SWEETS = new Set(['チュロス', 'クッキー', 'ワッフル', '今川焼き', 'ベビーカステラ', 'チョコバナナ', 'クロッフル', 'フルーツポンチ', 'タピオカ', 'ポップコーン', 'さつまいも']);
@@ -56,8 +60,8 @@ export const EVENTS = [
   {
     id: 'iin:info', cat: 'iin', title: 'インフォのお手伝い', area: '屋外', hint: '法被で、お昼すぎの総合インフォメーション',
     happi: true, on: { kind: 'object', map: 'outdoor', type: 'info' }, when: { from: '12:00', until: '14:00' },
-    ask: 'パンフレットの補充、手伝う？', gives: ['pamphlet'],
-    lines: [{ who: 'インフォの委員', text: '助かる！ この箱のぶん、机に並べてくれる？' }, 'パンフレットを並べるそばから、来場者が手に取っていく。', { who: 'インフォの委員', text: 'ありがとう！ 1 部持っていって。' }],
+    ask: 'パンフレットの補充、手伝う？',
+    lines: [{ who: 'インフォの委員', text: '助かる！ この箱のぶん、机に並べてくれる？' }, 'パンフレットを並べるそばから、来場者が手に取っていく。', { who: 'インフォの委員', text: 'ありがとう！ 机がいっぱいになった。' }],
   },
   {
     id: 'iin:sashiire', cat: 'iin', title: '中夜祭のあとの差し入れ', area: '食堂', hint: '法被で、2日目の夜の控室',

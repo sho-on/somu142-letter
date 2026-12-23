@@ -14,7 +14,7 @@ import { walkable, planRoute } from '../src/game-path.js';
 import { NPCS, LOOKS, SECRETS, GAMES, DAY_TEXT, RADIO_ROUNDS, QUIZ_ROUNDS, talkFor, AMBIENT_LINES, STAFF_PLAIN_LINES, SHOP_LINES } from '../src/game-story.js';
 import { CATEGORIES, buildCatalog, secretOpen, cleanName } from '../src/game-world.js';
 import { GOODS, GOODS_IDS, drawGoods, goodsComplete, drawGoodsIcon } from '../src/game-goods.js';
-import { EVENTS, ITEMS, eventOpen, isItem, isFoodTent } from '../src/game-events.js';
+import { EVENTS, ITEMS, eventOpen, isItem, isFoodTent, START_ITEMS } from '../src/game-events.js';
 import { crowdFactor, crowdCount, queueShape, planQueues } from '../src/game-crowd.js';
 import { SAVE_V, normalizeSave } from '../src/game-save.js';
 import { buildAlbum, outfitStyle, favoritePlace, normalizeLog, emptyDayLog } from '../src/game-album.js';
@@ -156,7 +156,7 @@ for (const [d, t] of Object.entries(DAY_TEXT)) {
 // ---- できごと・持ち物
 {
   const objects = Object.values(MAPS).flatMap((m) => m.objects.map((o) => ({ map: m.id, ...o })));
-  const given = new Set(['pamphlet', ...EVENTS.flatMap((e) => e.gives ?? [])]); // パンフレットはインフォでもらえる
+  const given = new Set([...START_ITEMS, ...EVENTS.flatMap((e) => e.gives ?? [])]); // パンフレット・マニュアル・スマホははじめから持っている
   for (const ev of EVENTS) {
     check(CATEGORIES.some((c) => c.id === ev.cat) && ev.title && ev.hint && ev.area, `できごと ${ev.id} の種類・名前・手がかり`);
     const on = ev.on;

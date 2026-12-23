@@ -304,7 +304,10 @@ async function examine(x, y, key) {
 }
 await examine(65, 72, 'ArrowRight');
 await readDialog();
-check((await state()).bag.includes('pamphlet'), '総合インフォメーションでパンフレットがもらえる');
+{
+  const { bag } = await state();
+  check(['pamphlet', 'manual', 'phone'].every((id) => bag.includes(id)), `はじめからパンフレット・マニュアル・スマホを持っている（${bag}）`);
+}
 // 続けて、公式グッズのガチャガチャを回すか聞かれる
 await pick('yes');
 await page.waitForSelector('#mg:not([hidden]) .mg-gacha', { timeout: 3000 });

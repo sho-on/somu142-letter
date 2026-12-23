@@ -11,7 +11,7 @@ import {
 import { DAYS, VENUES, TIMETABLE, stageStatus, toMin } from './game-timetable.js';
 import { CATEGORIES, buildCatalog, showDiscovery, secretOpen, cleanName } from './game-world.js';
 import { GOODS, GOODS_IDS, COIN_PER_FIND, GOODS_DISCOVERY, goodsOf, drawGoods, drawGoodsIcon, goodsCount, goodsComplete } from './game-goods.js';
-import { EVENTS, FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventOpen, eventsFor, isFoodTent, isKikakuRoom } from './game-events.js';
+import { EVENTS, FOOD_PREFIX, isFood, isItem, itemName, itemDesc, eventOpen, eventsFor, isFoodTent, isKikakuRoom, START_ITEMS } from './game-events.js';
 import { T, renderMapLayer } from './game-sprites.js';
 import { createDialog } from './game-dialog.js';
 import { SAVE_V, normalizeSave } from './game-save.js';
@@ -120,7 +120,7 @@ const game = {
   name: '',
   found: new Set(), // 見つけた発見の id
   happi: true, // 法被を着ている（委員）か、脱いでいる（来場者）か
-  bag: new Set(), // 持ち物（ITEMS の id と、food:食べ物の名前）
+  bag: new Set(START_ITEMS), // 持ち物（ITEMS の id と、food:食べ物の名前）。はじめからパンフレット・マニュアル・スマホを持っている
   toldHanger: false, // 法被を脱げる場所を、もう教えたか
   coins: 0, // グッズコイン（発見 1 つで 1 枚）
   goods: {}, // 集めたグッズ { id: 個数 }
@@ -644,7 +644,6 @@ async function interactObject(o) {
   }
   if (o.type === 'info') {
     await say(['総合インフォメーションのテント。', 'パンフレットや地図のとなりに、公式グッズの売り場とガチャガチャがある。']);
-    if (!game.bag.has('pamphlet')) { gain('pamphlet'); await say(['（持ち物に「パンフレット」が増えた。今日のステージの時間が書いてある）']); }
     await goodsGacha();
     return;
   }
@@ -1332,7 +1331,7 @@ function refreshTitle() {
 
 // 保存データの名前・発見を、今の状態に入れる
 function loadInto(s) {
-  Object.assign(game, { log: s.log ?? {}, name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set(s.bag), toldHanger: s.found.length > 0, coins: s.coins, goods: { ...s.goods } });
+  Object.assign(game, { log: s.log ?? {}, name: s.name, found: new Set(s.found), cleared: { ...s.cleared }, bag: new Set([...START_ITEMS, ...s.bag]), toldHanger: s.found.length > 0, coins: s.coins, goods: { ...s.goods } });
 }
 
 function openNameForm() {
@@ -1351,7 +1350,7 @@ els.nameBox.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = cleanName(els.nameInput.value);
   if (!name) { els.nameInput.focus(); return; }
-  Object.assign(game, { name, log: {}, found: new Set(), cleared: {}, bag: new Set(), toldHanger: false, coins: 0, goods: {} });
+  Object.assign(game, { name, log: {}, found: new Set(), cleared: {}, bag: new Set(START_ITEMS), toldHanger: false, coins: 0, goods: {} });
   beginDay(1);
 });
 els.nameCancel.addEventListener('click', () => { els.nameForm.hidden = true; els.title.hidden = false; els.btnDay.focus(); });
