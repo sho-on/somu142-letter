@@ -11,6 +11,7 @@
 //         T 机 / C カウンター / b ベンチ / W ホワイトボード / X 段ボール / K 棚 / P 鉢植え
 
 import { FLOOR_PLANS } from './game-floors.js';
+import { NPCS, SECRETS } from './game-story.js';
 
 const SOLID = new Set(['h', 'n', 'f', 't', 'B', '#', 'R', 'U', 'd', 'T', 'C', 'b', 'W', 'X', 'K', 'P', 'O', 'G', 'Y', '_']);
 const TRIGGER = new Set(['D', 'S', 'V', 'E', 'Z', 'J']);
@@ -250,22 +251,59 @@ function buildOutdoor() {
   }));
 }
 
-// 模擬店のテントを、となりが空いていれば右・下へ広げて、できるだけ 2×2 にそろえる（小さく見えないように）
-const STALL_GROUND = new Set(['p', 'q', 'k']);
+// 模擬店のテントは、どれも同じ 2×2 にそろえる。パンフレットの位置に入らなければ、近くの空いている所へ少しずらす
+const STALL = 2;
+const STALL_GROUND = new Set(['p', 'q', 'k', 'g']); // 第一校舎の東の店のように、芝の上に並ぶ所もある
+const STALL_REACH = 3; // 何マスまでずらしてよいか
 function growStalls(objects, rows, W, H) {
   const used = new Uint8Array(W * H);
-  const mark = (o, v = 1) => { for (let y = o.y; y < o.y + (o.h ?? 1); y++) for (let x = o.x; x < o.x + (o.w ?? 1); x++) used[y * W + x] = v; };
-  for (const o of objects) if (!o.walkable) mark(o);
-  const free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !used[y * W + x] && STALL_GROUND.has(rows[y][x]);
-  for (const o of objects.filter((t) => t.type === 'tent' && t.no)) {
-    const col = (x) => Array.from({ length: o.h }, (_, j) => free(x, o.y + j)).every(Boolean);
-    const row = (y) => Array.from({ length: o.w }, (_, i) => free(o.x + i, y)).every(Boolean);
-    if (o.w === 1 && col(o.x + 1)) { o.w = 2; mark(o); } else if (o.w === 1 && col(o.x - 1)) { o.x -= 1; o.w = 2; mark(o); }
-    if (o.h === 1 && row(o.y + 1)) { o.h = 2; mark(o); } else if (o.h === 1 && row(o.y - 1)) { o.y -= 1; o.h = 2; mark(o); }
-  }
-  // 細長い縦 1×2 は不自然なので 1×1 に（下の段を残す）
-  for (const o of objects.filter((t) => t.type === 'tent' && t.no && t.w === 1 && t.h === 2)) {
-    mark(o, 0); o.y += 1; o.h = 1; mark(o);
+  const mark = (o) => { for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) used[y * W + x] = 1; };
+  const stalls = objects.filter((t) => t.type === 'tent' && t.no);
+  for (const o of objects) if (!o.walkable && !stalls.includes(o)) mark({ w: 1, h: 1, ...o });
+  // 登場人物とひみつの場所のマスには置かない
+  for (const p of [...NPCS, ...SECRETS]) if (p.map === 'outdoor') used[p.y * W + p.x] = 1;
+  // 置いても、正門から行ける所が減らない（通路を切らない）か
+  const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !used[y * W + x] && !SOLID.has(rows[y][x]);
+  const gate = objects.find((o) => o.type === 'gate');
+  const reachable = () => {
+    const seen = new Uint8Array(W * H), q = [[gate.x, gate.y]];
+    seen[gate.y * W + gate.x] = 1;
+    let n = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (!open(nx, ny) || seen[ny * W + nx]) continue;
+        seen[ny * W + nx] = 1; n++; q.push([nx, ny]);
+      }
+    }
+    return n;
+  };
+  let reach = reachable();
+  const fits = (x, y) => {
+    for (let j = 0; j < STALL; j++) for (let i = 0; i < STALL; i++) {
+      const cx = x + i, cy = y + j;
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H || used[cy * W + cx] || !STALL_GROUND.has(rows[cy][cx])) return false;
+    }
+    return true;
+  };
+  const offsets = [];
+  for (let dy = -STALL_REACH; dy <= STALL_REACH; dy++) for (let dx = -STALL_REACH; dx <= STALL_REACH; dx++) offsets.push([dx, dy]);
+  offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  for (const o of stalls) {
+    const at = offsets.map(([dx, dy]) => [o.x + dx, o.y + dy]).find(([x, y]) => {
+      if (!fits(x, y)) return false;
+      const cut = { x, y, w: STALL, h: STALL };
+      const before = [];
+      for (let j = 0; j < STALL; j++) for (let i = 0; i < STALL; i++) before.push(open(x + i, y + j));
+      mark(cut);
+      const n = reachable();
+      if (n === reach - before.filter(Boolean).length) { reach = n; return true; }
+      for (let j = 0; j < STALL; j++) for (let i = 0; i < STALL; i++) used[(y + j) * W + x + i] = 0;
+      return false;
+    });
+    if (!at) throw new Error(`模擬店 ${o.no} 番の 2×2 のテントを置ける所がありません`);
+    [o.x, o.y] = at; o.w = STALL; o.h = STALL;
   }
 }
 

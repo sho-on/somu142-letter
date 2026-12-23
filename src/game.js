@@ -322,7 +322,7 @@ function spawnQueues(map, others) {
   const free = (x, y) => !taken.has(`${x},${y}`) && !onSecret(x, y) && !keep.some(([kx, ky]) => Math.abs(kx - x) + Math.abs(ky - y) <= 1)
     && !map.trigger[y * map.w + x];
   const out = [];
-  for (const q of planQueues(FOOD_TENTS, { day: game.day, minute: game.minute, walkable: (x, y) => walkable(map, x, y), free })) {
+  for (const q of planQueues(FOOD_TENTS, { day: game.day, minute: game.minute, walkable: (x, y) => walkable(map, x, y), free, bounds: { w: map.w, h: map.h } })) {
     q.cells.forEach((c, k) => {
       const a = makeActor(VISITOR_LOOKS[(c.x * 5 + c.y * 3 + k) % VISITOR_LOOKS.length], c.x, c.y, DIR[c.dir]);
       const label = q.tent.label;

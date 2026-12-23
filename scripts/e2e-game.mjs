@@ -257,7 +257,7 @@ await shot('09-casual');
 // お昼どきに模擬店で買う → ベンチで食べる
 await page.evaluate(() => window.__game.setClock('12:10'));
 // お昼は行列や人が多いので、テントの南のまわりを空けてから、南に立って北を向いて調べる
-await page.evaluate(() => { window.__game.teleport('outdoor', 18, 58); window.__game.clearNear(18, 57, 2); document.activeElement?.blur(); });
+await page.evaluate(() => { window.__game.teleport('outdoor', 18, 59); window.__game.clearNear(18, 58, 2); document.activeElement?.blur(); });
 await wait(200);
 await page.keyboard.press('ArrowUp');
 await wait(200);
@@ -270,12 +270,13 @@ await pick('yes');
 await wait(150);
 await readDialog();
 s = await state();
-check(s.bag.includes('food:ソーダ') && s.found.includes('raijo:hiru'), `私服なら模擬店で買え、お昼どきは「お昼のピーク」になる（${s.bag}）`);
+const bought = s.bag.find((id) => id.startsWith('food:'))?.slice(5);
+check(bought && s.found.includes('raijo:hiru'), `私服なら模擬店で買え、お昼どきは「お昼のピーク」になる（${s.bag}）`);
 await page.tap('#btn-note');
 await wait(150);
 await page.tap('.note-tab[data-cat="bag"]');
 await wait(100);
-check((await page.textContent('#note-list')).includes('ソーダ'), '発見ノートの「持ち物」に、買った物が並ぶ');
+check(!!bought && (await page.textContent('#note-list')).includes(bought), '発見ノートの「持ち物」に、買った物が並ぶ');
 await shot('10-bag');
 await page.tap('#note-close');
 await wait(100);

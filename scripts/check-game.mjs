@@ -320,7 +320,8 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   const tents = map.objects.filter(isFoodTent);
   const W = (x, y) => walkable(map, x, y);
   const reach = (block) => {
-    const start = [42, 56];
+    const gate = map.objects.find((o) => o.type === 'gate');
+    const start = [gate.x, gate.y]; // 正門から
     const seen = new Set([start.join(',')]);
     const q = [start];
     while (q.length) {
@@ -337,14 +338,20 @@ for (const o of MAPS.outdoor.objects.filter((o) => o.type === 'stage')) {
   let peakMin = Infinity, worst = '';
   for (const d of [1, 2, 3]) {
     for (let t = m(10); t < m(18); t += 10) {
-      const qs = planQueues(tents, { day: d, minute: t, walkable: W });
+      const qs = planQueues(tents, { day: d, minute: t, walkable: W, bounds: { w: map.w, h: map.h } });
       if (queueShape(d, t).length === 3) peakMin = Math.min(peakMin, qs.length);
       const block = new Set(qs.flatMap((q) => q.cells.map((c) => `${c.x},${c.y}`)));
       const got = reach(block);
       const lost = [...all].filter((k) => !block.has(k) && !got.has(k));
       if (lost.length) worst = `${d}日目 ${t} 分: ${lost.length} マス`;
       // 行列の人が並ぶ店は、行列のほかのマスからも買える
-      for (const q of qs) check([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => W(q.tent.x + dx, q.tent.y + dy) && !block.has(`${q.tent.x + dx},${q.tent.y + dy}`)), `${q.tent.label} の行列で、店の前がふさがる`);
+      const around = (o) => {
+        const c = [];
+        for (let i = 0; i < o.w; i++) c.push([o.x + i, o.y - 1], [o.x + i, o.y + o.h]);
+        for (let j = 0; j < o.h; j++) c.push([o.x - 1, o.y + j], [o.x + o.w, o.y + j]);
+        return c;
+      };
+      for (const q of qs) check(around(q.tent).some(([x, y]) => W(x, y) && !block.has(`${x},${y}`)), `${q.tent.label} の行列で、店の前がふさがる`);
     }
   }
   check(!worst, `行列で、たどり着けない場所ができる（${worst}）`);

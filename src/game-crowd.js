@@ -39,11 +39,10 @@ export function queueShape(day, minute) {
   return { length: 0, count: 0 };
 }
 
-const DIRS = [[0, 1, 'up'], [0, -1, 'down'], [1, 0, 'left'], [-1, 0, 'right']]; // 店から見た向きと、並ぶ人が向く向き
-
 // 行列を並べる。walkable(x, y) … 立てるマス／free(x, y) … ほかの人やひみつの場所と重ならないか
-//   行列でふさいでも、まわりの道が近くでつながったままの所にだけ並べる（通路を切らない）。店の前のほかのマスからも買えるように、1 マスは空ける
-export function planQueues(tents, { day, minute, walkable, free = () => true }) {
+//   行列でふさいでも、道がつながったままの所にだけ並べる（通路を切らない。bounds があれば全体で、なければ近くで確かめる）。
+//   店の前のほかのマスからも買えるように、1 マスは空ける。テントは 1 マスでも 2×2 でもよい
+export function planQueues(tents, { day, minute, walkable, free = () => true, bounds = null }) {
   const { length, count } = queueShape(day, minute);
   if (!length) return [];
   // 30 分ごとに、行列のできる店が入れかわる（同じ時刻なら毎回同じ）
@@ -55,18 +54,19 @@ export function planQueues(tents, { day, minute, walkable, free = () => true }) 
   const reserved = new Set(); // 行列のできた店の、買いに来るためのマス（ほかの行列で埋めない）
   const out = [];
   const near = (x, y) => [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([a, b]) => used.has(`${a},${b}`));
+  const connected = bounds ? globalCheck(walkable, bounds) : staysConnected;
   for (const t of order) {
     if (out.length >= count) break;
-    for (const [dx, dy, face] of DIRS) {
+    const sides = tentSides(t);
+    for (const { x: sx, y: sy, dx, dy, face } of sides) {
       const cells = [];
-      for (let k = 1; k <= length; k++) cells.push({ x: t.x + dx * k, y: t.y + dy * k, dir: face });
+      for (let k = 0; k < length; k++) cells.push({ x: sx + dx * k, y: sy + dy * k, dir: face });
       const ok = cells.every(({ x, y }) => walkable(x, y) && free(x, y) && !near(x, y) && !reserved.has(`${x},${y}`));
       if (!ok) continue;
-      // 行列のまわりのマスどうしが、行列をよけて近くでつながっているか（通路を切らない）
-      if (!staysConnected(cells, used, walkable)) continue;
-      // 店の前に、行列のほかにもう 1 マス、買いに来られるマスがあるか
-      const front = DIRS.filter(([ox, oy]) => !(ox === dx && oy === dy)).map(([ox, oy]) => `${t.x + ox},${t.y + oy}`)
-        .find((k) => { const [x, y] = k.split(',').map(Number); return walkable(x, y) && !used.has(k); });
+      if (!connected(cells, used, walkable)) continue;
+      // 店のまわりに、行列のほかにもう 1 マス、買いに来られるマスがあるか
+      const front = sides.map((c) => `${c.x},${c.y}`)
+        .find((k) => { const [x, y] = k.split(',').map(Number); return k !== `${sx},${sy}` && walkable(x, y) && !used.has(k); });
       if (!front) continue;
       reserved.add(front);
       for (const c of cells) used.add(`${c.x},${c.y}`);
@@ -77,21 +77,57 @@ export function planQueues(tents, { day, minute, walkable, free = () => true }) 
   return out;
 }
 
+// テントのまわりのマス（行列の先頭になれる所）と、そこから離れていく向き・並ぶ人が向く向き
+function tentSides(t) {
+  const w = t.w ?? 1, h = t.h ?? 1, out = [];
+  for (let i = 0; i < w; i++) {
+    out.push({ x: t.x + i, y: t.y + h, dx: 0, dy: 1, face: 'up' });
+    out.push({ x: t.x + i, y: t.y - 1, dx: 0, dy: -1, face: 'down' });
+  }
+  for (let j = 0; j < h; j++) {
+    out.push({ x: t.x + w, y: t.y + j, dx: 1, dy: 0, face: 'left' });
+    out.push({ x: t.x - 1, y: t.y + j, dx: -1, dy: 0, face: 'right' });
+  }
+  return out;
+}
+
+// 行列でふさいでも、行列のまわりのマスどうしが（どれだけ遠回りでも）つながったままか
+function globalCheck(walkable, { w, h }) {
+  return (cells, used, walk = walkable) => {
+    const block = new Set([...used, ...cells.map((c) => `${c.x},${c.y}`)]);
+    const ok = (x, y) => x >= 0 && y >= 0 && x < w && y < h && walk(x, y) && !block.has(`${x},${y}`);
+    const around = [];
+    for (const c of cells) for (const [dx, dy] of STEP) if (ok(c.x + dx, c.y + dy)) around.push(`${c.x + dx},${c.y + dy}`);
+    if (!around.length) return true;
+    const seen = new Set([around[0]]);
+    const q = [around[0].split(',').map(Number)];
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of STEP) {
+        const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (seen.has(k) || !ok(nx, ny)) continue;
+        seen.add(k); q.push([nx, ny]);
+      }
+    }
+    return around.every((k) => seen.has(k));
+  };
+}
+const STEP = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
 // 行列のマスをふさいでも、そのまわりのマスが、近く（REACH_BOX マス以内）でつながったままか
 const REACH_BOX = 6;
 function staysConnected(cells, used, walkable) {
   const block = new Set([...used, ...cells.map((c) => `${c.x},${c.y}`)]);
   const ok = (x, y) => walkable(x, y) && !block.has(`${x},${y}`);
-  const step = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const around = [];
-  for (const c of cells) for (const [dx, dy] of step) if (ok(c.x + dx, c.y + dy)) around.push(`${c.x + dx},${c.y + dy}`);
+  for (const c of cells) for (const [dx, dy] of STEP) if (ok(c.x + dx, c.y + dy)) around.push(`${c.x + dx},${c.y + dy}`);
   if (!around.length) return true;
   const [cx, cy] = [cells[0].x, cells[0].y];
   const seen = new Set([around[0]]);
   const q = [around[0].split(',').map(Number)];
   while (q.length) {
     const [x, y] = q.pop();
-    for (const [dx, dy] of step) {
+    for (const [dx, dy] of STEP) {
       const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
       if (seen.has(k) || Math.abs(nx - cx) > REACH_BOX || Math.abs(ny - cy) > REACH_BOX || !ok(nx, ny)) continue;
       seen.add(k); q.push([nx, ny]);
