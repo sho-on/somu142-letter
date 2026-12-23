@@ -42,7 +42,7 @@ const STEP_MS = 150; // 1 マス歩く時間（主人公）
 const WANDER_STEP_MS = 320; // 通りすがりの人が 1 マス歩く時間
 const WANDER_MAX_NODES = 200; // 通りすがりの人の経路探索で調べるマスの上限
 const WANDER_MAX_STEPS = 10;
-const VISITOR_COUNT = 16; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
+const VISITOR_COUNT = 22; // ふつうの時間の、屋外を歩く人の数（朝・お昼・夜で増減する。game-crowd.js）
 // 人を足したり減らしたりするのは、主人公からこのマス数より離れた所だけ（目の前で消えないように）
 const CROWD_FAR = 8;
 // 一般公開が終わったあと、模擬店のあたりで片付けをする実行委員の数
@@ -50,7 +50,7 @@ const CLEANUP_COUNT = 5;
 // 夕方のひとことに変わる時刻
 const EVENING_MIN = 16 * 60 + 30;
 // 建物の中の通りすがりの人（上限と、何マスに 1 人か）
-const INDOOR_VISITOR_MAX = 6;
+const INDOOR_VISITOR_MAX = 8;
 const INDOOR_TILES_PER_VISITOR = 180;
 // ステージ前の観客の人数（演目中／もうすぐ始まる）と「もうすぐ」の幅（分）
 const AUDIENCE_NOW = 12;
@@ -177,7 +177,7 @@ const VISITOR_LOOKS = [
   { hair: '#5a4636', skin: '#f2cdb0', top: '#9cc7d8', bottom: '#4b4b5a', longHair: true },
   { hair: '#222228', skin: '#e9bd9b', top: '#f3b6c2', bottom: '#2f4f6f' },
   { hair: '#8a6a4a', skin: '#f8d8c0', top: '#ffffff', bottom: '#6b7f4a', longHair: true },
-  { hair: '#2b2626', skin: '#f2c9a8', top: '#a7d6a0', bottom: '#3b3b44' },
+  { hair: '#2b2626', skin: '#f2c9a8', top: '#e3735e', bottom: '#3b3b44' }, // 芝生と同じ色にならないように
   { hair: '#c9b8a6', skin: '#f6d2b8', top: '#e8a87c', bottom: '#56566a' },
   { hair: '#4a3a2e', skin: '#f8d8c0', top: '#ffe08a', bottom: '#5a7fb0', kid: true },
 ];

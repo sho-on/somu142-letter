@@ -105,6 +105,12 @@ export function createRenderer(canvas, { hud }) {
   const lanternLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - LIT_FROM) / (LIT_FULL - LIT_FROM)));
   const CLOSE = 18 * 60; // 一般公開の終わり。模擬店を閉める
   const LIT_R = 22; // 明かりの広がり（ドット）
+  // 並木のイルミネーション（17:00 から灯りはじめ、17:45 にいちばん明るい）
+  const ILLUM_FROM = 17 * 60, ILLUM_FULL = 17 * 60 + 45;
+  const illumLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - ILLUM_FROM) / (ILLUM_FULL - ILLUM_FROM)));
+  // ステージの照明（夕方からは暗くならないように、空の色の上に明るく重ねる）
+  const STAGE_FROM = 16 * 60 + 30, STAGE_FULL = 17 * 60 + 15;
+  const stageLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - STAGE_FROM) / (STAGE_FULL - STAGE_FROM)));
 
   // 屋外はそのまま、屋内は窓ごしの光として弱めて重ねる
   function skyTint(clock, outdoor) {
@@ -137,7 +143,8 @@ export function createRenderer(canvas, { hud }) {
       if (ANIMATED.has(o.type)) items.push({ y: o.y + (o.h ?? 1) - 1, draw: () => { drawObject(ctx, o, cx, cy, elapsed); if (closed) drawClosedTent(ctx, o, cx, cy); } });
     }
     const lit = map.outdoor ? lanternLit(scene.clock) : 0;
-    for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed, lit) });
+    const ilit = map.outdoor ? illumLit(scene.clock) : 0;
+    for (const d of map.decor) items.push({ y: d.y - 0.5, draw: () => drawDecor(ctx, d, cx, cy, elapsed, d.type === 'illum' ? ilit : lit) });
     for (const it of scene.items ?? []) items.push({ y: it.y - 0.5, draw: () => drawSparkle(ctx, it, cx, cy, elapsed) });
     const actors = [...scene.npcs, ...(scene.hidePlayer ? [] : [scene.player]), ...(scene.follower ? [scene.follower] : [])];
     for (const a of actors) {
@@ -155,21 +162,46 @@ export function createRenderer(canvas, { hud }) {
 
     const tint = skyTint(scene.clock, map.outdoor);
     if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, view.W, view.H); }
-    // 夕暮れの中で、ちょうちんがぽっと明るく見える（空の色の上に重ねる）
-    if (lit > 0) {
+    // 夕暮れの中で、ちょうちん・イルミネーション・ステージの照明が明るく見える（空の色の上に重ねる）
+    if (map.outdoor && (lit > 0 || ilit > 0)) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const d of map.decor) {
-        if (d.type !== 'lantern') continue;
+        const k = d.type === 'lantern' ? lit : d.type === 'illum' ? ilit : 0;
+        if (!k) continue;
         const gx = d.x * T - cx + 8, gy = d.y * T - cy + 5;
         if (gx < -LIT_R || gy < -LIT_R || gx > view.W + LIT_R || gy > view.H + LIT_R) continue;
         const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, LIT_R);
-        g.addColorStop(0, `rgba(255, 190, 110, ${(0.42 * lit).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255, 150, 80, 0)');
+        if (d.type === 'lantern') { g.addColorStop(0, `rgba(255, 190, 110, ${(0.42 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255, 150, 80, 0)'); }
+        else { g.addColorStop(0, `rgba(255, 240, 190, ${(0.38 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255, 230, 170, 0)'); }
         ctx.fillStyle = g;
         ctx.fillRect(gx - LIT_R, gy - LIT_R, LIT_R * 2, LIT_R * 2);
       }
       ctx.restore();
+    }
+    const slit = map.outdoor ? stageLit(scene.clock) : 0;
+    if (slit > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const o of map.objects) {
+        if (o.type !== 'stage' || !stageStatus(day, o.id, toMin(scene.clock)).now) continue;
+        const sx = o.x * T - cx, sy = o.y * T - cy, w = o.w * T, h = o.h * T;
+        const r = Math.max(w, h) * 1.1;
+        const g = ctx.createRadialGradient(sx + w / 2, sy + h / 2, 2, sx + w / 2, sy + h / 2, r);
+        g.addColorStop(0, `rgba(255, 236, 200, ${(0.5 * slit).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 220, 180, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(sx + w / 2 - r, sy + h / 2 - r, r * 2, r * 2);
+      }
+      ctx.restore();
+      // 照明の電球は、暗さに負けないように上から描き直す
+      const on = Math.floor(elapsed / 400) % 2;
+      for (const o of map.objects) {
+        if (o.type !== 'stage' || !stageStatus(day, o.id, toMin(scene.clock)).now) continue;
+        const sx = o.x * T - cx, sy = o.y * T - cy, w = o.w * T;
+        ctx.fillStyle = on ? '#fff3c4' : '#ffc7d2';
+        for (let i = 6; i < w - 4; i += 10) ctx.fillRect(sx + i, sy + 4, 3, 3);
+      }
     }
 
     out.drawImage(buf, 0, 0, view.W * view.scale, view.H * view.scale);

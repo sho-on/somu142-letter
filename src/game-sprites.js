@@ -645,6 +645,14 @@ export function drawDecor(ctx, d, ox, oy, t, lit = 0) {
     const sway = Math.round(Math.sin(t / 600 + d.x) * 1);
     px('#6b5a4a', 0, 1, T, 1);
     px(lit > 0.5 ? '#ff8a5c' : '#e8665a', 6 + sway, 2, 5, 6); px(lit > 0.5 ? '#ffe9a8' : '#ffb4a0', 7 + sway, 3, 2, 3); px('#3b3b44', 7 + sway, 8, 3, 1);
+  } else if (d.type === 'illum') {
+    // 並木（細い幹と丸い葉）に巻いた電球。灯ると白と金の粒が光る
+    px('#6b5a4a', 7, 9, 2, 7);
+    px('#4f8a5b', 3, 1, 10, 8); px('#5f9e6a', 4, 2, 8, 5); px('#3f7349', 3, 8, 10, 1);
+    if (lit > 0.3) {
+      const tw = Math.floor(t / 450 + d.y) % 2;
+      for (const [i, j, k] of [[4, 3, 0], [7, 2, 1], [10, 4, 0], [5, 6, 1], [9, 7, 0], [11, 6, 1], [6, 8, 0]]) px(k === tw ? '#fff6c8' : '#ffd98a', i, j);
+    }
   } else if (d.type === 'nobori') {
     px('#8a8a8a', 4, -10, 1, 26);
     const wave = Math.round(Math.sin(t / 500 + d.y) * 1);

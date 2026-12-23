@@ -127,7 +127,7 @@ function buildOutdoor() {
     { id: 'library', name: '和泉図書館', x: 47, y: 33, w: 11, h: 4, poly: libPoly, color: 'library' },
     { id: 'media', name: 'メディア棟', x: 21, y: 37, w: 17, h: 7, color: 'media' },
     { id: 'ls', name: '和泉ラーニングスクエア', x: 2, y: 40, w: 17, h: 7, color: 'ls' },
-    { id: 'guard', name: '守衛所', x: 38, y: 46, w: 3, h: 2, color: 'gray' },
+    { id: 'guard', name: '守衛所', x: 38, y: 46, w: 2, h: 1, color: 'gray' },
   ];
   for (const b of buildings) {
     if (b.poly) band(45, 59, libTop, libBottom, 'B');
@@ -197,7 +197,6 @@ function buildOutdoor() {
     { type: 'bench', name: '第二学生会館前のベンチ', x: 16, y: 18, walkable: false, msg: ['第二学生会館の前のベンチ。', 'ここでひと息ついている人が多い。'] },
     { type: 'bench', name: 'メインステージ横のベンチ', x: 11, y: 30, walkable: false, msg: ['メインステージのそばのベンチ。', 'ステージの音がよく聞こえる。'] },
     { type: 'bench', name: '図書館横の休憩所', x: 55, y: 44, walkable: false, msg: ['図書館の横の芝生の休憩所。', 'ここは少し静か。'] },
-    { type: 'vending', name: '明大マート横の自販機', x: 15, y: 25, walkable: false, msg: ['自動販売機でお茶を買った。', '歩き回る日は、こまめな水分補給がいちばん。'] },
     { type: 'vending', name: '第一校舎前の自販機', x: 44, y: 29, walkable: false, msg: ['自動販売機。', '売り切れのランプが増えてきている……。'] },
     { type: 'trash', x: 38, y: 27, walkable: false, msg: ['第一校舎前のごみステーション。', '分別の案内が、ちゃんと守られている。'] },
     { type: 'trash', x: 37, y: 44, walkable: false, msg: ['メディア棟の横のごみステーション。', '正門から入ってきた人がよく使う。'] },
@@ -205,10 +204,10 @@ function buildOutdoor() {
     { type: 'trash', x: 53, y: 44, walkable: false, msg: ['図書館の休憩所のごみステーション。'] },
     { type: 'trash', x: 16, y: 24, walkable: false, msg: ['明大マートの横のごみステーション。', '容器がいっぱいになったら回収を呼ぼう。'] },
   );
-  // ちょうちん・のぼり（通れる飾り）
+  // ちょうちん・並木のイルミネーション・のぼり（通れる飾り）。正門からエントランスエリアまでの通りは、ちょうちんではなく並木のイルミネーション（夜に灯る）
   const decor = [];
   for (let x = 12; x <= 30; x += 2) decor.push({ type: 'lantern', x, y: 26 });
-  for (const y of [29, 32, 35, 41, 44]) decor.push({ type: 'lantern', x: 38, y }, { type: 'lantern', x: 44, y: y === 29 ? 28 : y });
+  for (const y of [29, 32, 35, 41, 44]) decor.push({ type: 'illum', x: 38, y }, { type: 'illum', x: 44, y: y === 29 ? 28 : y });
   for (const [x, y] of [[37, 29], [45, 28], [9, 36], [20, 36], [31, 26], [16, 26]]) decor.push({ type: 'nobori', x, y });
 
   // テントと重なるちょうちん・のぼりは外す
