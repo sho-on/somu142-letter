@@ -76,13 +76,14 @@ export function createRenderer(canvas, { hud }) {
 
   // 時刻で空の色を補間する。昼は色なし → 午後に暖色 → 夕焼け → 紫の夕暮れ → 夜の紺
   const SKY_KEYS = [
+    // 10 月末の東京は 16:50 ごろに日が沈む
     [12 * 60, [255, 200, 120, 0]],
     [13 * 60, [255, 200, 120, .05]],
-    [15 * 60, [255, 170, 90, .12]],
-    [16 * 60 + 30, [255, 150, 70, .2]],
-    [17 * 60, [240, 110, 70, .3]],
-    [17 * 60 + 30, [130, 70, 140, .36]],
-    [18 * 60, [30, 34, 100, .45]],
+    [14 * 60 + 30, [255, 170, 90, .12]],
+    [15 * 60 + 45, [255, 150, 70, .2]],
+    [16 * 60 + 20, [240, 110, 70, .3]],
+    [16 * 60 + 50, [130, 70, 140, .36]],
+    [17 * 60 + 20, [30, 34, 100, .45]],
   ];
   function skyColor(clock) {
     const m = toMin(clock);
@@ -100,16 +101,16 @@ export function createRenderer(canvas, { hud }) {
     }
     return c[3] > 0.005 ? c : null;
   }
-  // ちょうちんの明かり（16:30 から灯りはじめ、17:45 にいちばん明るい）
-  const LIT_FROM = 16 * 60 + 30, LIT_FULL = 17 * 60 + 45;
+  // ちょうちんの明かり（16:00 から灯りはじめ、17:00 にいちばん明るい）
+  const LIT_FROM = 16 * 60, LIT_FULL = 17 * 60;
   const lanternLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - LIT_FROM) / (LIT_FULL - LIT_FROM)));
   const CLOSE = 18 * 60; // 一般公開の終わり。模擬店を閉める
   const LIT_R = 22; // 明かりの広がり（ドット）
-  // 並木のイルミネーション（17:00 から灯りはじめ、17:45 にいちばん明るい）
-  const ILLUM_FROM = 17 * 60, ILLUM_FULL = 17 * 60 + 45;
+  // 並木のイルミネーション（16:30 から灯りはじめ、17:00 にいちばん明るい）
+  const ILLUM_FROM = 16 * 60 + 30, ILLUM_FULL = 17 * 60;
   const illumLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - ILLUM_FROM) / (ILLUM_FULL - ILLUM_FROM)));
   // ステージの照明（夕方からは暗くならないように、空の色の上に明るく重ねる）
-  const STAGE_FROM = 16 * 60 + 30, STAGE_FULL = 17 * 60 + 15;
+  const STAGE_FROM = 16 * 60, STAGE_FULL = 16 * 60 + 45;
   const stageLit = (clock) => Math.max(0, Math.min(1, (toMin(clock) - STAGE_FROM) / (STAGE_FULL - STAGE_FROM)));
 
   // 屋外はそのまま、屋内は窓ごしの光として弱めて重ねる
