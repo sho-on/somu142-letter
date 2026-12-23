@@ -29,7 +29,7 @@ const els = {
   end: $('end'), endAlbum: $('end-album'), endDay: $('end-day'), endFound: $('end-found'), endAruaru: $('end-aruaru'), endTitle: $('end-title'), endNote: $('end-note'),
   btnNext: $('btn-next'), btnTitle: $('btn-title'), dayPick: $('day-pick'), fade: $('fade'),
   mg: $('mg'),
-  btnNote: $('btn-note'), note: $('note'), noteTotal: $('note-total'), noteTabs: $('note-tabs'), noteList: $('note-list'), noteClose: $('note-close'),
+  btnNote: $('btn-note'), btnBag: $('btn-bag'), noteTitle: $('note-title'), note: $('note'), noteTotal: $('note-total'), noteTabs: $('note-tabs'), noteList: $('note-list'), noteClose: $('note-close'),
   nameForm: $('name-form'), nameBox: $('name-box'), nameInput: $('name-input'), namePreview: $('name-preview'), nameWarn: $('name-warn'), nameCancel: $('name-cancel'),
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -1188,7 +1188,8 @@ function showAlbum() {
 
 // ---------------------------------------------------------------- 発見ノート
 let noteCat = CATEGORIES[0].id;
-const BAG_TAB = { id: 'bag', name: '持ち物' };
+// 持ち物は発見ノートとは別の画面（同じ枠を使い、タイトルとタブを切りかえる）
+let noteMode = 'note';
 
 // 持ち物の一覧。パンフレットを持っていれば、今日のステージの時間も載せる
 function bagNodes() {
@@ -1229,23 +1230,32 @@ function bagNodes() {
   }
   return nodes;
 }
-function openNote() {
+function openNote(mode = 'note') {
   if (game.busy || !game.started) return;
   game.busy = true;
   game.player.path = [];
+  noteMode = mode;
   els.note.hidden = false;
   renderNote();
-  els.noteTabs.querySelector('[aria-selected="true"]')?.focus();
+  if (mode === 'bag') els.noteClose.focus();
+  else els.noteTabs.querySelector('[aria-selected="true"]')?.focus();
 }
 function closeNote() {
   els.note.hidden = true;
   game.busy = false;
-  els.btnNote.focus({ preventScroll: true });
+  (noteMode === 'bag' ? els.btnBag : els.btnNote).focus({ preventScroll: true });
 }
 function renderNote() {
+  const bag = noteMode === 'bag';
+  els.noteTitle.textContent = bag ? '持ち物' : '発見ノート';
+  els.noteTotal.hidden = bag;
+  els.noteTabs.hidden = bag;
+  els.noteList.setAttribute('role', bag ? 'region' : 'tabpanel');
+  els.noteList.setAttribute('aria-label', bag ? '持ち物' : '');
+  if (bag) { els.noteList.replaceChildren(...bagNodes()); return; }
   els.noteTotal.textContent = `${game.found.size} / ${CATALOG.length}`;
-  els.noteTabs.replaceChildren(...[...CATEGORIES, BAG_TAB].map((c) => {
-    const list = c === BAG_TAB ? null : CATALOG.filter((d) => d.cat === c.id);
+  els.noteTabs.replaceChildren(...CATEGORIES.map((c) => {
+    const list = CATALOG.filter((d) => d.cat === c.id);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'note-tab';
@@ -1254,12 +1264,11 @@ function renderNote() {
     b.dataset.cat = c.id;
     b.textContent = c.name;
     const s = document.createElement('small');
-    s.textContent = list ? `${list.filter((d) => game.found.has(d.id)).length}/${list.length}` : String(game.bag.size + goodsCount(game.goods));
+    s.textContent = `${list.filter((d) => game.found.has(d.id)).length}/${list.length}`;
     b.append(s);
     b.addEventListener('click', () => { noteCat = c.id; renderNote(); els.noteTabs.querySelector(`[data-cat="${c.id}"]`)?.focus(); });
     return b;
   }));
-  if (noteCat === BAG_TAB.id) { els.noteList.replaceChildren(...bagNodes()); return; }
   // 場所ごとにまとめて、見つけた物は名前、まだの物は「？？？」（手がかりがあれば添える）
   const groups = new Map();
   for (const d of CATALOG.filter((dd) => dd.cat === noteCat)) {
@@ -1287,7 +1296,8 @@ function renderNote() {
   }
   els.noteList.replaceChildren(...nodes);
 }
-els.btnNote.addEventListener('click', openNote);
+els.btnNote.addEventListener('click', () => openNote('note'));
+els.btnBag.addEventListener('click', () => openNote('bag'));
 els.noteClose.addEventListener('click', closeNote);
 els.noteTabs.addEventListener('keydown', (e) => {
   const tabs = [...els.noteTabs.querySelectorAll('button')];
@@ -1448,7 +1458,7 @@ if (DEBUG) {
     state: () => ({
       started: game.started, day: game.day, clock: game.clock, minute: game.minute,
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
-      dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden,
+      dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden && noteMode === 'note', bagOpen: !els.note.hidden && noteMode === 'bag',
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
       log: game.log, happi: game.happi, bag: [...game.bag],

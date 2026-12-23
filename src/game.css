@@ -258,6 +258,8 @@ button { font: inherit; color: inherit; }
   color: var(--ink); background: var(--pink); border: 2px solid #fff;
 }
 .note-btn:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.bag-btn { background: var(--mint); }
+.bag-btn:focus-visible { outline-color: var(--mint); }
 .note {
   position: fixed; inset: 0; z-index: 20;
   display: flex; align-items: center; justify-content: center;
