@@ -202,6 +202,7 @@ check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見る�
 
 // 寄り道の遊び: ステージ担当に話しかけると、客席誘導に誘われる
 check(await talkTo(12, 69), 'ステージ担当に話しかけられる');
+check((await state()).talked.includes('stage_staff'), '話しかけた登場人物は、その日はもう吹き出しが出ない');
 await readDialog();
 await page.waitForSelector('#floors:not([hidden])', { timeout: 3000 });
 check(true, '話したあとに遊びに誘われる');

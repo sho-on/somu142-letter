@@ -1,7 +1,8 @@
 // 画面の描画（ゲームの状態を読むだけで、変えない）
 //
 // scene に必要なもの:
-//   map, layer（マップの動かない層）, npcs, items（ひみつの場所の光）, player, follower, hidePlayer, busy, clock
+//   map, layer（マップの動かない層）, npcs, items（ひみつの場所の光）, player, follower, hidePlayer, busy, clock,
+//   talkedToday（今日もう話した登場人物の id。吹き出しを出さない）
 // opts: { day（何日目）, elapsed（経過ミリ秒。ゆれ・点滅に使う） }
 import { T, personSprite, drawObject, drawDecor, drawClosedTent } from './game-sprites.js';
 import { stageStatus, toMin } from './game-timetable.js';
@@ -157,7 +158,7 @@ export function createRenderer(canvas, { hud }) {
     // 話せる登場人物の頭の上に「…」
     if (!scene.busy) {
       for (const a of scene.npcs) {
-        if (a.story) drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2, false);
+        if (a.story && !scene.talkedToday?.has(a.story.id)) drawBubble(ctx, Math.round(a.px - cx + T / 2), Math.round(a.py - cy - SPRITE_OFFSET_Y) - 2, false);
       }
       // 道案内の来場者: ついてきている間は頭の上にミント色の印、はぐれたら「！」
       const f = scene.follower;

@@ -132,6 +132,7 @@ const game = {
   layer: null,
   player: null,
   follower: null,
+  talkedToday: new Set(), // 今日もう話した登場人物（NPCS の id）。頭の上の吹き出しを消す
   playedToday: new Set(), // 今日遊んだ寄り道の遊び（GAMES の id）
   gaveToday: new Set(), // 今日、差し入れを聞いた相手（NPCS の id）
   escort: null, // 道案内の最中（{ id, place, goal, lost, trail }）
@@ -589,6 +590,7 @@ async function interactNpc(a) {
   p.dir = a.x < p.x ? DIR.left : a.x > p.x ? DIR.right : a.y < p.y ? DIR.up : DIR.down;
   if (a.story) {
     const n = a.story;
+    game.talkedToday.add(n.id);
     // 今日もう遊んだ遊びの係は、誘う代わりにお礼を言う
     await say(n.game && game.playedToday.has(n.game) ? GAMES[n.game].after : talkFor(n, game.day));
     discover(CATALOG.find((d) => d.id === `hito:${n.id}`));
@@ -1263,7 +1265,7 @@ async function beginDay(day, { resume = null } = {}) {
   const today = (resume?.today ?? []).map((id) => CATALOG.find((d) => d.id === id)).filter(Boolean);
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
-  Object.assign(game, { dayOver: false, day, today, fired: new Set(), gaveToday: new Set(), playedToday: new Set(), started: true, busy: false, map: null, player: null });
+  Object.assign(game, { dayOver: false, day, today, fired: new Set(), gaveToday: new Set(), playedToday: new Set(), talkedToday: new Set(), started: true, busy: false, map: null, player: null });
   // 朝から始めるときは、その日の時間の記録をつけ直す（見つけたものと Ending は残す）
   if (!resume) game.log[day] = { ...emptyDayLog(), found: game.log[day]?.found ?? [], ending: game.log[day]?.ending ?? false };
   els.title.hidden = true;
@@ -1614,6 +1616,7 @@ if (DEBUG) {
       started: game.started, day: game.day, clock: game.clock, minute: game.minute,
       map: game.map?.id, x: game.player?.x, y: game.player?.y, busy: game.busy, moving: !!game.player?.path.length,
       dialog: dialog.isOpen(), floors: !els.floors.hidden, end: !els.end.hidden, note: !els.note.hidden && noteMode === 'note', bagOpen: !els.note.hidden && noteMode === 'bag',
+      talked: [...game.talkedToday],
       escort: game.escort && { place: game.escort.place.name, lost: game.escort.lost, followerLost: !!game.escort.f.lost, fx: game.escort.f.x, fy: game.escort.f.y },
       minigame: minigames.isOpen(), found: [...game.found], today: game.today.length, catalog: CATALOG.length,
       coins: game.coins, goods: { ...game.goods },
