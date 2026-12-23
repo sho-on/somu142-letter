@@ -19,6 +19,7 @@ export const CATEGORIES = [
   { id: 'hito', name: '人' },
   { id: 'himitsu', name: 'ひみつ' },
   { id: 'asobi', name: '遊び' },
+  { id: 'sashiire', name: '差し入れ' },
 ];
 
 const areaOf = (map) => (map.outdoor ? '屋外' : BUILDING_FLOORS[map.building]?.name ?? map.name);
@@ -41,6 +42,7 @@ export function buildCatalog(maps, { npcs, secrets, games }) {
   for (const n of npcs) add({ id: `hito:${n.id}`, cat: 'hito', title: n.name, area: areaOf(maps[n.map]) });
   for (const s of secrets) add({ id: `himitsu:${s.id}`, cat: 'himitsu', title: s.title, area: areaOf(maps[s.map]), hint: s.hint });
   for (const g of games) add({ id: `asobi:${g.id}`, cat: 'asobi', title: g.title, area: g.area, hint: '法被で、係の人に話しかける' });
+  for (const n of npcs.filter((x) => x.thanks)) add({ id: `sashiire:${n.id}`, cat: 'sashiire', title: `${n.name}に差し入れ`, area: areaOf(maps[n.map]), hint: '食べ物やお菓子を持って、話しかける' });
   add(GOODS_DISCOVERY);
   return [...list.values()];
 }

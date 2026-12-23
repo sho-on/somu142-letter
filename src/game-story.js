@@ -24,9 +24,11 @@ export const LOOKS = {
 // 話しかけられる人（いつも同じ場所にいる）
 //   game    … 話したあとに誘ってくる寄り道の遊び（GAMES の id）
 //   endsDay … 話したあとに「今日はあがる？」と聞いてくる
+//   thanks  … 食べ物やお菓子を渡したときのお礼（{item} は渡した物の名前）
 export const NPCS = [
   {
     id: 'senpai', name: '先輩', look: 'staff2', map: 'shokudo2', x: 8, y: 4, dir: 'down', endsDay: true,
+    thanks: '{item}？ ありがとう、ちょうど小腹がすいてたんだ。後輩にもらうと、なんかうれしいね。',
     talk: {
       0: [{ who: '先輩', text: 'おかえり！ 何か面白いもの、見つかった？' }, { who: '先輩', text: '法被のままだと、模擬店も企画も楽しめないからね。ハンガーで着替えていってもいいよ。' }],
       3: [{ who: '先輩', text: 'おかえり。最終日、ちゃんと楽しめてる？' }],
@@ -34,6 +36,7 @@ export const NPCS = [
   },
   {
     id: 'honbu', name: '本部の人', look: 'staff', map: 'shokudo3', x: 8, y: 6, dir: 'up',
+    thanks: '助かる……！ 本部、なかなか外に出られないんだよね。{item}、あとでいただきます。',
     talk: {
       0: [{ who: '本部', text: 'お疲れさまです！ 朝はここで申し送りをしてるよ。' }, { who: '本部', text: '実行委員会の企画のときは、ステージの袖から見られるかも。法被を着ていればね。' }],
       3: [{ who: '本部', text: '最終日だね。Ending、いい場所で見られるといいね。' }],
@@ -41,6 +44,7 @@ export const NPCS = [
   },
   {
     id: 'douki', name: '同期', look: 'staff4', map: 'shokudo2', x: 11, y: 7, dir: 'left', game: 'radio',
+    thanks: '{item}！ やった、ありがとう。次はこっちが何か買ってくるね。',
     talk: {
       0: [{ who: '同期', text: 'お疲れ！ ねえ、無線の聞き取りの練習しない？ 雑音まじりのやつ。' }],
       2: [{ who: '同期', text: '昨日、寝る前に「どうぞ」って言っちゃった。……練習、もう一回やる？' }, { who: '同期', text: '中夜祭のあと、控室に差し入れが届くんだって。楽しみ！' }],
@@ -48,18 +52,22 @@ export const NPCS = [
   },
   {
     id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 65, y: 75, dir: 'left',
+    thanks: 'えっ、いいんですか？ ずっと立ちっぱなしだったので、うれしいです。',
     talk: [{ who: '総合インフォメーション', text: 'どの建物も、上の階まで企画が続いてるよ。' }, { who: '総合インフォメーション', text: 'お昼すぎは、パンフレットの補充が追いつかないんだよね……。' }],
   },
   {
     id: 'stage_staff', name: 'ステージ担当', look: 'staff', map: 'outdoor', x: 12, y: 69, dir: 'right', game: 'seat',
+    thanks: '{item}だ！ 転換の合間に食べるね。ありがとう！',
     talk: [{ who: 'ステージ担当', text: 'お疲れさまです！ 開演前は、客席がばたばたするんだよね。' }],
   },
   {
     id: 'tour_staff', name: 'ツアーの係', look: 'staff3', map: 'outdoor', x: 66, y: 83, dir: 'left', game: 'quiz',
+    thanks: 'ありがとうございます！ 次のツアーの前に、元気が出ます。',
     talk: [{ who: 'ツアーの係', text: '和泉キャンパス、ぐるっと回ると意外と広いんですよ。' }, { who: 'ツアーの係', text: 'ツアーは 11 時と 14 時に出発します。法被を脱いで、来場者として参加してみては？' }],
   },
   {
     id: 'ls_staff', name: 'LS101 の係', look: 'staff3', map: 'ls1', x: 4, y: 7, dir: 'left',
+    thanks: 'わあ、ありがとう。LS101 の裏で、こっそりいただくね。',
     talk: {
       0: [{ who: 'LS101 の係', text: 'ここ、屋内のステージなんです。照明が落ちると、雰囲気ががらっと変わりますよ。' }],
       2: [{ who: 'LS101 の係', text: '今日は Meijic Station があるんです！ 開演前から、もうどきどき。' }],
@@ -67,22 +75,27 @@ export const NPCS = [
   },
   {
     id: 'nurse', name: '診療所の人', look: 'nurse', map: 'ichi2', x: 25, y: 32, dir: 'up',
+    thanks: 'ありがとう。でも、あなたもちゃんと食べて、水も飲んでね。',
     talk: [{ who: '診療所の人', text: 'こまめに水分とってね。歩き回る日は、思ったより疲れるから。' }],
   },
   {
     id: 'media_staff', name: 'メディア棟の委員', look: 'staff2', map: 'media5', x: 29, y: 6, dir: 'up',
+    thanks: '5F まで持ってきてくれたの？ ありがとう！',
     talk: [{ who: 'メディア棟の委員', text: '5F まで来た人だけが見られる景色があるんだよ。夕方、ラウンジの窓をのぞいてみて。' }, { who: 'メディア棟の委員', text: 'この階の能楽体験、すり足がむずかしいんだって。' }],
   },
   {
     id: 'ls_upper', name: 'LS 4F の委員', look: 'staff', map: 'ls4', x: 21, y: 9, dir: 'down',
+    thanks: '4F までありがとう！ ちょうど休憩しようと思ってたところ。',
     talk: [{ who: 'LS 4F の委員', text: '4F まで来ると、下のにぎやかさが少し遠くなるね。上の階の企画も、ゆっくり見ていって。' }],
   },
   {
     id: 'ichi_upper', name: '第一校舎 4F の委員', look: 'staff4', map: 'ichi4', x: 16, y: 32, dir: 'up',
+    thanks: 'わざわざ 4F まで？ ありがとう。ひと息つけるよ。',
     talk: [{ who: '第一校舎 4F の委員', text: '4F まで上がってくる人、意外と少ないんだよね。ここの企画、穴場だよ。' }, { who: '第一校舎 4F の委員', text: '寄席は午後がいちばん盛り上がるよ。似顔絵も人気。' }],
   },
   {
     id: 'regular', name: '常連の来場者', look: 'guest2', map: 'ls2', x: 25, y: 9, dir: 'up',
+    thanks: '来場者がもらっちゃっていいんですか？ ……じゃあ、遠慮なく。毎年来てよかったな。',
     talk: [{ who: '来場者', text: '毎年来てるんです。吹き抜けの上から見る飾り、きれいですよね。' }, { who: '来場者', text: '企画ガチャ、回しました？ 抽選券が入ってることがあるんですよ。' }],
   },
 ];

@@ -132,6 +132,7 @@ const game = {
   layer: null,
   player: null,
   follower: null,
+  gaveToday: new Set(), // 今日、差し入れを聞いた相手（NPCS の id）
   escort: null, // 道案内の最中（{ id, place, goal, lost, trail }）
   npcs: [], // 今のマップにいる人（登場人物＋通りすがり）
   items: [], // 近くで光っている、ひみつの場所
@@ -576,6 +577,7 @@ async function interactNpc(a) {
     await say(talkFor(n, game.day));
     discover(CATALOG.find((d) => d.id === `hito:${n.id}`));
     await tryEvents({ kind: 'npc', npc: n.id });
+    await offerGift(n);
     if (n.game && game.happi) await offerGame(n.game);
     else if (n.game) await say([{ who: n.name, text: '今は休憩中？ 遊ぶなら、法被を着てからね。' }]);
     if (n.endsDay) await offerEndDay();
@@ -596,6 +598,21 @@ async function interactNpc(a) {
   else if (a.kind === 'visitor' && game.map.outdoor && game.minute >= EVENING_MIN) lines = EVENING_LINES[k % EVENING_LINES.length];
   if (a.kind === 'staff' && !a.cleanup && !game.happi) lines = STAFF_PLAIN_LINES[Math.max(0, STAFF_LINES.indexOf(a.lines)) % STAFF_PLAIN_LINES.length];
   await say(lines.map((t) => (t.startsWith('（') ? t : { who, text: t })));
+}
+
+// 食べ物やお菓子を持っていれば、話した相手に渡せる（1 日に 1 人 1 回だけ聞く）
+const GIFTABLE = (id) => isFood(id) || id === 'snack';
+async function offerGift(n) {
+  const item = [...game.bag].find(GIFTABLE);
+  if (!item || !n.thanks || game.gaveToday.has(n.id)) return;
+  const name = itemName(item);
+  const v = await choose(`${name}を、${n.name}に渡す？`, [{ label: '渡す', value: 'give' }, { label: '自分でとっておく', value: 'keep' }]);
+  game.gaveToday.add(n.id);
+  if (v !== 'give') return;
+  game.bag.delete(item);
+  await say([`（${name}を渡した）`, { who: n.name, text: n.thanks.replaceAll('{item}', name) }]);
+  discover(CATALOG.find((d) => d.id === `sashiire:${n.id}`));
+  writeSave();
 }
 
 // 寄り道の遊びに誘われる
@@ -1223,7 +1240,7 @@ async function beginDay(day, { resume = null } = {}) {
   const today = (resume?.today ?? []).map((id) => CATALOG.find((d) => d.id === id)).filter(Boolean);
   // 朝は控室で法被を着て始まる。続きからなら、保存したときの姿で
   game.happi = resume ? resume.happi !== false : true;
-  Object.assign(game, { dayOver: false, day, today, fired: new Set(), started: true, busy: false, map: null, player: null });
+  Object.assign(game, { dayOver: false, day, today, fired: new Set(), gaveToday: new Set(), started: true, busy: false, map: null, player: null });
   // 朝から始めるときは、その日の時間の記録をつけ直す（見つけたものと Ending は残す）
   if (!resume) game.log[day] = { ...emptyDayLog(), found: game.log[day]?.found ?? [], ending: game.log[day]?.ending ?? false };
   els.title.hidden = true;
@@ -1590,6 +1607,8 @@ if (DEBUG) {
     },
     // 道案内を始める（i: ESCORT_PLACES の番号）
     startEscort(i = 0) { const pl = ESCORT_PLACES[i]; startEscort('quiz', { pl, goal: escortGoal(MAPS, pl) }); },
+    // 持ち物を足す（確認用）
+    gain(id) { gain(id); },
     escortGoalOf(i = 0) { return escortGoal(MAPS, ESCORT_PLACES[i]); },
     // 屋内のマップの、階段の降り口（確認用）
     spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },

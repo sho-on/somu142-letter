@@ -108,6 +108,7 @@ for (const n of NPCS) {
   check(planRoute(MAPS, START, n, { adjacent: true }), `控室から ${n.id} のところへ行けない`);
   for (const d of [1, 2, 3]) check(talkFor(n, d)?.length, `${n.id} の ${d}日目のセリフがない`);
   if (n.game) check(GAMES[n.game], `${n.id} の遊び ${n.game} がない`);
+  check(typeof n.thanks === 'string' && n.thanks.length > 0, `${n.id} に差し入れのお礼がない`);
   pass();
 }
 check(new Set(NPCS.map((n) => n.id)).size === NPCS.length, '登場人物の id が重複している');

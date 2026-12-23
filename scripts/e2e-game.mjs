@@ -323,6 +323,20 @@ await readDialog();
 s = await state();
 check(!s.bag.some((id) => id.startsWith('food:')) && s.found.includes('raijo:bench'), '買った物をベンチで食べると「ベンチでひと休み」になる');
 
+// 差し入れ: 食べ物を持って登場人物に話しかけると、渡すか聞かれ、渡すとお礼と発見になる
+await page.evaluate(() => { window.__game.gain('food:クレープ'); window.__game.teleport('outdoor', 64, 75); window.__game.clearNear(64, 75, 1); document.activeElement?.blur(); });
+await page.keyboard.press('ArrowRight');
+await wait(200);
+await page.keyboard.press('Enter');
+await wait(150);
+await readDialog();
+check((await state()).floors && (await page.textContent('#floors-title')).includes('クレープを、総合インフォメーションの人に渡す'), '食べ物を持って話しかけると、渡すか聞かれる');
+await pick('give');
+await wait(150);
+const thanks = (await readDialog()).join('');
+s = await state();
+check(!s.bag.includes('food:クレープ') && s.found.includes('sashiire:info') && thanks.includes('立ちっぱなし'), `渡すとお礼を言われ、「差し入れ」の発見になる`);
+
 // 私服で総合インフォメーションへ: パンフレットをもらい、公式グッズのガチャガチャを回す
 const coinsBefore = (await state()).coins;
 check(coinsBefore === (await state()).found.length, `発見 1 つごとにグッズコインが 1 枚（${coinsBefore} 枚）`);
