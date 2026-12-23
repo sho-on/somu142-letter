@@ -168,6 +168,16 @@ check(await talkTo(14, 65), 'ステージを調べられる');
 s = await state();
 check(s.found.includes('stage:Opening'), '演目中のステージを調べると、演目が発見ノートに残る');
 check(s.found.includes('iin:sode'), '法被で実行委員会の企画を見ると、「ステージの袖から」が発見ノートに残る');
+// LS101 で演目をしている間に LS の入口の近くを通ると、音が聞こえる（11:00〜11:20 のバンドライブ）
+{
+  const back = await state();
+  await page.evaluate(() => { window.__game.teleport('outdoor', 24, 71); document.activeElement?.blur(); });
+  await wait(1500);
+  check((await page.textContent('#place')).includes('LS101'), 'LS101 の演目中に LS の入口の近くを通ると、音が聞こえる');
+  await page.evaluate(([x, y]) => window.__game.teleport('outdoor', x, y), [back.x, back.y]);
+  await page.evaluate(() => window.__game.setClock('11:10'));
+  await wait(200);
+}
 
 // 時間で人の数が変わり、お昼は模擬店に行列ができる
 {

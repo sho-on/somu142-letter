@@ -528,6 +528,20 @@ function checkNotices() {
   }
 }
 
+// 屋内のステージ（LS101）で演目をしている間、建物の入口の近くを通ると音が聞こえる（演目ごとに 1 回）
+const SOUND_REACH = 10; // 入口からこのマス数以内
+const LS_DOOR = MAPS.outdoor.links.find((l) => l.to?.map === 'ls1')?.outside;
+function checkSounds() {
+  if (!game.started || !game.map?.outdoor || !LS_DOOR) return;
+  const p = game.player;
+  if (Math.abs(p.x - LS_DOOR.x) + Math.abs(p.y - LS_DOOR.y) > SOUND_REACH) return;
+  const { now } = stageStatus(game.day, 'ls101', game.minute);
+  const id = now && `sound:ls101:${now.start}`;
+  if (!now || game.fired.has(id)) return;
+  game.fired.add(id);
+  showPlace(`ラーニングスクエアのほうから、${now.title}の音が聞こえてくる。\n（LS101 でやっているみたい）`, NOTICE_MS);
+}
+
 // ---------------------------------------------------------------- 発見
 // 見つけたら記録して、ひとこと知らせる
 function discover(d) {
@@ -1162,6 +1176,7 @@ function tickClock(dt) {
   updateSecrets();
   if (Math.floor(next) % REFRESH_EVERY_MIN === 0) { refreshAudience(); writeSave(); }
   checkNotices();
+  checkSounds();
 }
 
 let lastTime = performance.now();

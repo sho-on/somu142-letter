@@ -58,8 +58,8 @@ export const EVENTS = [
     lines: ['本部のホワイトボードの前で、朝の申し送り。', '「今日も、けがなく楽しく！」', 'みんなの声がそろって、少し背すじがのびた。'],
   },
   {
-    id: 'iin:info', cat: 'iin', title: 'インフォのお手伝い', area: '屋外', hint: '法被で、お昼すぎの総合インフォメーション',
-    happi: true, on: { kind: 'object', map: 'outdoor', type: 'info' }, when: { from: '12:00', until: '14:00' },
+    id: 'iin:info', cat: 'iin', title: 'インフォのお手伝い', area: '屋外', hint: '法被で、お昼前後の総合インフォメーション',
+    happi: true, on: { kind: 'object', map: 'outdoor', type: 'info' }, when: { from: '11:30', until: '14:00' },
     ask: 'パンフレットの補充、手伝う？',
     lines: [{ who: 'インフォの委員', text: '助かる！ この箱のぶん、机に並べてくれる？' }, 'パンフレットを並べるそばから、来場者が手に取っていく。', { who: 'インフォの委員', text: 'ありがとう！ 机がいっぱいになった。' }],
   },
@@ -86,6 +86,11 @@ export const EVENTS = [
   },
 
   // ---- 来場者のできごと（私服で）
+  {
+    id: 'raijo:asaichi', cat: 'raijo', title: '朝いちばんの模擬店', area: '屋外', hint: '私服で、午前中に模擬店で買う',
+    happi: false, on: { kind: 'buy' }, when: { until: '11:30' },
+    lines: ['まだ列の短い模擬店。', '鉄板の上で、できたての{food}が湯気をたてている。'],
+  },
   {
     id: 'raijo:hiru', cat: 'raijo', title: 'お昼のピーク', area: '屋外', hint: '私服で、お昼どきに模擬店で買う',
     happi: false, on: { kind: 'buy' }, when: { from: '11:30', until: '13:30' },
