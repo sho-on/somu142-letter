@@ -47,7 +47,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 65, y: 74, dir: 'left',
+    id: 'info', name: '総合インフォメーションの人', look: 'staff3', map: 'outdoor', x: 65, y: 75, dir: 'left',
     talk: [{ who: '総合インフォメーション', text: 'どの建物も、上の階まで企画が続いてるよ。' }, { who: '総合インフォメーション', text: 'お昼すぎは、パンフレットの補充が追いつかないんだよね……。' }],
   },
   {

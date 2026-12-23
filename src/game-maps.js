@@ -214,7 +214,8 @@ function buildOutdoor() {
     decor.push({ type: 'illum', x: 39, y: y0 }, { type: 'illum', x: tentAt(43, yr) ? 44 : 43, y: yr });
   }
   // 総合インフォメーションを 1 マス東に寄せて空いた所にも、並木のイルミネーションを 1 本
-  decor.push({ type: 'illum', x: 43, y: 38, nudge: [0, 1] });
+  // 通りの西側にも同じ高さに 1 本（左右対称に）
+  decor.push({ type: 'illum', x: 43, y: 38, nudge: [0, 1] }, { type: 'illum', x: 39, y: 38, nudge: [0, 1] });
   for (const [x, y] of [[37, 29], [45, 28], [9, 36], [20, 36], [31, 26], [16, 26]]) decor.push({ type: 'nobori', x, y });
 
   // テントと重なるちょうちん・のぼりは外す

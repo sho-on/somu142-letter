@@ -468,11 +468,11 @@ check(await page.isVisible('.rotate'), '横向きでは「縦にしてくださ�
   }
   check(k.x !== start[0] || k.y !== start[1], `矢印キーで 1 マス歩ける（${start} → ${k.x},${k.y}）`);
   // 総合インフォメーションの人の西に立って、東を向いて Enter
-  await kp.evaluate(() => window.__game.teleport('outdoor', 64, 74));
+  await kp.evaluate(() => window.__game.teleport('outdoor', 64, 75));
   await kp.keyboard.press('ArrowRight');
   await kp.waitForTimeout(260);
   k = await ks();
-  check(k.x === 64 && k.y === 74, '人のいるマスには歩いて入らない');
+  check(k.x === 64 && k.y === 75, '人のいるマスには歩いて入らない');
   await kp.keyboard.press('Enter');
   await kp.waitForTimeout(200);
   check((await ks()).dialog, 'Enter で目の前の人に話しかけられる');

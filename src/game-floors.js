@@ -269,8 +269,7 @@ const ICHI2 = plan({ id: 'ichi2', name: '第一校舎 2F', building: 'ichi', flo
 });
 
 const ICHI3 = plan({ id: 'ichi3', name: '第一校舎 3F', building: 'ichi', floor: 3, w: ICHI_W, h: ICHI_H }, (p) => {
-  ichiCore(p, { top: 11 });
-  p.floor(1, 11, 21, 2);                  // 北の廊下
+  ichiCore(p, { top: 13 });               // 教室の北には廊下を置かない
   p.room(1, 13, 6, 8, [6, 16], { room: '314' });
   p.room(1, 21, 6, 4, [6, 22], { room: '313' });
   p.room(1, 25, 6, 4, [6, 26], { room: '312' });
