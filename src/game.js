@@ -600,11 +600,13 @@ async function interactNpc(a) {
   await say(lines.map((t) => (t.startsWith('（') ? t : { who, text: t })));
 }
 
-// 食べ物やお菓子を持っていれば、話した相手に渡せる（1 日に 1 人 1 回だけ聞く）
+// 食べ物やお菓子を持っていれば、話した相手に渡せる（1 日に 1 人 1 回だけ聞く）。
+// 食べ物を渡せるのは食堂 2F の控室だけ（委員が飲食してよい場所）
 const GIFTABLE = (id) => isFood(id) || id === 'snack';
+const GIFT_MAP = 'shokudo2';
 async function offerGift(n) {
   const item = [...game.bag].find(GIFTABLE);
-  if (!item || !n.thanks || game.gaveToday.has(n.id)) return;
+  if (!item || !n.thanks || game.map.id !== GIFT_MAP || game.gaveToday.has(n.id)) return;
   const name = itemName(item);
   const v = await choose(`${name}を、${n.name}に渡す？`, [{ label: '渡す', value: 'give' }, { label: '自分でとっておく', value: 'keep' }]);
   game.gaveToday.add(n.id);
