@@ -628,12 +628,12 @@ const ESCORT_LOSE = 8; // これだけ跡が開くとはぐれる
 const ESCORT_FIND = 2; // はぐれた来場者に、これだけ近づくと見つけられる
 const ESCORT_ARRIVE = 2; // 行き先にこれだけ近づくと着いたことになる
 const ESCORT_CARRY = 3; // 建物の出入り・階の移動で、来場者がこれだけの跡の中にいればついてこられる
-const ESCORT_GIVE_UP_MIN = 90; // ゲームの中のこれだけの時間で着かないと、来場者が自分で行く
+const ESCORT_GIVE_UP_MIN = 120; // ゲームの中のこれだけの時間で着かないと、来場者が自分で行く
 
 function escortPick() {
   const p = game.player;
-  const far = ESCORT_PLACES.map((pl) => ({ pl, goal: escortGoal(MAPS.outdoor, pl) }))
-    .filter((c) => c.goal && (c.goal.map || distToRect(p.x, p.y, c.goal.rect) > 12));
+  const far = ESCORT_PLACES.map((pl) => ({ pl, goal: escortGoal(MAPS, pl) }))
+    .filter((c) => c.goal && (c.goal.map !== 'outdoor' || distToRect(p.x, p.y, c.goal.rect) > 12));
   return far[Math.floor(rand() * far.length)];
 }
 
@@ -690,8 +690,7 @@ function updateEscort(dt, playerMoved) {
     }
   }
   if (f.path.length) stepActor(f, dt, ESCORT_STEP_MS + ESCORT_CROWD_MS * crowdAround(f.path[0][0], f.path[0][1]));
-  if (!f.lost && e.goal.map && game.map.id === e.goal.map) { finishEscort(true); return; }
-  if (!f.lost && e.goal.rect && game.map.id === 'outdoor' && distToRect(p.x, p.y, e.goal.rect) <= ESCORT_ARRIVE && distToRect(f.x, f.y, e.goal.rect) <= ESCORT_ARRIVE + 1) { finishEscort(true); return; }
+  if (!f.lost && game.map.id === e.goal.map && distToRect(p.x, p.y, e.goal.rect) <= ESCORT_ARRIVE && distToRect(f.x, f.y, e.goal.rect) <= ESCORT_ARRIVE + 1) { finishEscort(true); return; }
   if (game.minute - e.since > ESCORT_GIVE_UP_MIN) finishEscort(false);
 }
 
@@ -1590,8 +1589,8 @@ if (DEBUG) {
       if (f) { Object.assign(f, { x: x - 1, y, px: (x - 1) * T, py: y * T, path: [], lost: false }); game.escort.trail = []; }
     },
     // 道案内を始める（i: ESCORT_PLACES の番号）
-    startEscort(i = 0) { const pl = ESCORT_PLACES[i]; startEscort('quiz', { pl, goal: escortGoal(MAPS.outdoor, pl) }); },
-    escortGoalOf(i = 0) { return escortGoal(MAPS.outdoor, ESCORT_PLACES[i]); },
+    startEscort(i = 0) { const pl = ESCORT_PLACES[i]; startEscort('quiz', { pl, goal: escortGoal(MAPS, pl) }); },
+    escortGoalOf(i = 0) { return escortGoal(MAPS, ESCORT_PLACES[i]); },
     // 屋内のマップの、階段の降り口（確認用）
     spawnOf: (id) => { const p = MAPS[id].stairs[0].spawn; return [p.x, p.y]; },
     // 時刻を変える（ステージの知らせは、その時刻の分から出る）

@@ -136,9 +136,9 @@ for (const [id, g] of Object.entries(GAMES)) {
 }
 // 道案内の行き先が屋外にあり、ツアーのテントから歩いて行ける
 for (const pl of ESCORT_PLACES) {
-  const goal = escortGoal(MAPS.outdoor, pl);
+  const goal = escortGoal(MAPS, pl);
   const tour = NPCS.find((n) => n.game === 'quiz');
-  check(goal && (goal.map ? MAPS[goal.map] && !MAPS[goal.map].outdoor : findPath(MAPS.outdoor, tour.x - 1, tour.y, goal.x, goal.y)), `道案内の行き先 ${pl.name} がない／行けない`);
+  check(goal && (goal.map !== 'outdoor' || findPath(MAPS.outdoor, tour.x - 1, tour.y, goal.x, goal.y)), `道案内の行き先 ${pl.name} がない／行けない`);
   pass();
 }
 for (const r of RADIO_ROUNDS) { check(r.choices.length === 3 && r.answer >= 0 && r.answer < 3, `問題「${r.text.slice(0, 10)}」の選択肢`); pass(); }

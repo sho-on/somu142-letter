@@ -239,10 +239,14 @@ check((await state()).found.includes('asobi:seat'), '客席誘導を遊ぶと、
   await page.evaluate(() => window.__game.teleport('ls1', 15, 4));
   await wait(200);
   const s4 = await state();
-  await page.evaluate(() => window.__game.teleport('ls3', 10, 3));
+  await page.evaluate(() => window.__game.teleport('ls3', 30, 7));
+  await wait(400);
+  const s5 = await state();
+  const room = await page.evaluate(() => window.__game.escortGoalOf(0));
+  await page.evaluate(([x, y]) => window.__game.teleport('ls3', x, y), [room.x, room.y]);
   await wait(400);
   await readDialog();
-  check(s3.escort?.place === 'ラーニングスクエア 3F' && s4.escort && !(await state()).escort, `建物の階への道案内: 1F でもついてきて、3F に着くと終わる`);
+  check(s3.escort?.place === 'ラーニングスクエア 3F の模型展示' && s4.escort && s5.escort && !(await state()).escort, `建物の中の教室への道案内: 1F でもついてきて、3F に着いただけでは終わらず、教室の前で終わる`);
 }
 
 // ひみつの場所: 近くに来ると光り、そのマスに行くと見つかる
