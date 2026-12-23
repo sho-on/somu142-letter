@@ -199,6 +199,7 @@ export function planRoute(maps, from, to, { adjacent = false } = {}) {
 //   to.door … 建物の入口（屋内のマップ id）。to.type … 置き物（id・label・name のどれかで見分ける）
 export function escortGoal(map, place) {
   const to = place.to;
+  if (to.map) return { map: to.map }; // 建物の階（その階に着けばよい）
   if (to.door) {
     const l = map.links.find((k) => k.to?.map === to.door);
     return l && { x: l.outside.x, y: l.outside.y, rect: { x: l.outside.x, y: l.outside.y, w: 1, h: 1 } };

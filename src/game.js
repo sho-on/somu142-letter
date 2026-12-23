@@ -165,7 +165,9 @@ function placeName(map) {
 }
 
 function setMap(id, x, y, dir) {
-  if (game.escort && id !== game.map?.id) dropEscort();
+  // 道案内の最中: 来場者がそばにいれば、建物の出入りや階の移動にもいっしょについてくる
+  const e = game.escort, carry = e && id !== game.map?.id && !e.f.lost && e.trail.length <= ESCORT_CARRY;
+  if (e && id !== game.map?.id && !carry) dropEscort();
   const map = MAPS[id];
   game.map = map;
   if (!layerCache.has(id)) layerCache.set(id, renderMapLayer(map));
@@ -174,6 +176,11 @@ function setMap(id, x, y, dir) {
   Object.assign(p, { x, y, px: x * T, py: y * T, path: [], dir: dir ?? p.dir, look: game.happi ? LOOKS.player : LOOKS.playerCasual });
   game.player = p;
   spawnNpcs();
+  if (carry) {
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => [x + dx, y + dy]).find(([sx, sy]) => walkable(map, sx, sy)) ?? [x, y];
+    Object.assign(e.f, { x: spot[0], y: spot[1], px: spot[0] * T, py: spot[1] * T, path: [] });
+    e.trail = [];
+  }
   updateSecrets();
   if (game.clock) showClock();
 }
@@ -620,12 +627,13 @@ const ESCORT_CROWD_MS = 120; // まわり 1 マスの人ひとりにつき、遅
 const ESCORT_LOSE = 8; // これだけ跡が開くとはぐれる
 const ESCORT_FIND = 2; // はぐれた来場者に、これだけ近づくと見つけられる
 const ESCORT_ARRIVE = 2; // 行き先にこれだけ近づくと着いたことになる
+const ESCORT_CARRY = 3; // 建物の出入り・階の移動で、来場者がこれだけの跡の中にいればついてこられる
 const ESCORT_GIVE_UP_MIN = 90; // ゲームの中のこれだけの時間で着かないと、来場者が自分で行く
 
 function escortPick() {
   const p = game.player;
   const far = ESCORT_PLACES.map((pl) => ({ pl, goal: escortGoal(MAPS.outdoor, pl) }))
-    .filter((c) => c.goal && distToRect(p.x, p.y, c.goal.rect) > 12);
+    .filter((c) => c.goal && (c.goal.map || distToRect(p.x, p.y, c.goal.rect) > 12));
   return far[Math.floor(rand() * far.length)];
 }
 
@@ -645,7 +653,7 @@ function dropEscort() {
   const e = game.escort;
   game.escort = null;
   game.follower = null;
-  showPlace(`来場者とはぐれてしまった……（${e.place.name}へは、自分で向かったみたい）`, 2600);
+  showPlace(`来場者がついてこられなかった……（${e.place.name}へは、自分で向かったみたい）`, 2600);
   updateHud();
 }
 
@@ -682,7 +690,8 @@ function updateEscort(dt, playerMoved) {
     }
   }
   if (f.path.length) stepActor(f, dt, ESCORT_STEP_MS + ESCORT_CROWD_MS * crowdAround(f.path[0][0], f.path[0][1]));
-  if (!f.lost && distToRect(p.x, p.y, e.goal.rect) <= ESCORT_ARRIVE && distToRect(f.x, f.y, e.goal.rect) <= ESCORT_ARRIVE + 1) { finishEscort(true); return; }
+  if (!f.lost && e.goal.map && game.map.id === e.goal.map) { finishEscort(true); return; }
+  if (!f.lost && e.goal.rect && game.map.id === 'outdoor' && distToRect(p.x, p.y, e.goal.rect) <= ESCORT_ARRIVE && distToRect(f.x, f.y, e.goal.rect) <= ESCORT_ARRIVE + 1) { finishEscort(true); return; }
   if (game.minute - e.since > ESCORT_GIVE_UP_MIN) finishEscort(false);
 }
 
