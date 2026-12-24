@@ -83,7 +83,10 @@ async function talkTo(x, y) {
 // ---- 手紙のページからゲームへ
 await page.goto(url);
 await wait(500);
-check(await page.isVisible('.game-link'), 'トップにゲームへのリンクがある');
+// ゲームだけのサイト（npm run build:game）では、トップがゲームそのもので、手紙のページへのリンクはない
+const gameOnly = (await page.$('#view')) !== null;
+if (gameOnly) check(!(await page.$('.back-link')), 'ゲームだけのサイト: トップでゲームが開き、「手紙のページへ」のリンクはない');
+else check(await page.isVisible('.game-link'), 'トップにゲームへのリンクがある');
 await page.goto(new URL('game.html?debug=1', url).href);
 await page.evaluate(() => localStorage.clear());
 await page.reload();

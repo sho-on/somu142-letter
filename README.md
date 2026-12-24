@@ -23,6 +23,17 @@ node scripts/e2e.mjs http://localhost:8142/ shots input   # スマホ相当で�
 npm run deploy                             # ビルド→本番公開（テスト素材なら npm run deploy:sample）
 ```
 
+### ゲームだけで公開する（手紙なし）
+
+```sh
+npm run build:game            # dist/ に、ゲームだけのサイトを作る（トップ / と game.html でゲームが開く）
+npm run deploy:game:preview   # プレビュー（本番ではない URL）に出す
+npm run deploy:game           # 本番に出す
+```
+
+- 手紙のページ（index.html・app.js・style.css）と暗号化した手紙は入れない。`input/` もいらない
+- ゲームの「手紙のページへ」のリンクは消す。公開終了日は `build.mjs` の `GAME_CLOSE_DATE`（2027-01-31）
+
 - ビルドのたびに salt が変わり、データのファイル名も変わる
 - パスワードが8文字未満・重複のときはビルドが止まる
 - ビルド後、パスワード・宛名の平文が含まれていないかを確認し、見つかったらビルドを失敗させる（公開もされない）
