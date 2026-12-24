@@ -157,7 +157,6 @@ button { font: inherit; color: inherit; }
 .title-note .keys { display: none; }
 @media (hover: hover) and (pointer: fine) { .title-note .keys { display: inline; } }
 .closed { margin: 16px 0 0; font-weight: 700; }
-.back-link { display: inline-block; margin-top: 12px; font-size: .85rem; color: var(--mint-deep); padding: 6px; }
 
 .end-day { margin: 0; color: var(--mint-deep); font-weight: 700; }
 .end-box h2 { margin: 4px 0 16px; color: var(--purple); }

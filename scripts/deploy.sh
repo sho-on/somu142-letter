@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# 使い方: scripts/deploy.sh [入力フォルダ=input]   （--game-only なら手紙なしで、ゲームだけ）
-# ビルド（平文チェックつき）→ Vercel 本番へ公開。ビルドが失敗したら公開しない。
+# 使い方: scripts/deploy.sh          … ビルド → Vercel 本番へ公開
+#         PREVIEW=1 scripts/deploy.sh … プレビュー（本番ではない URL）に出す
+# ビルドが失敗したら公開しない。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-INPUT="${1:-input}"
-node build.mjs "$INPUT" dist
-# プレビュー（本番ではない URL）に出すときは PREVIEW=1
+node build.mjs dist
 PROD="--prod"; [ "${PREVIEW:-}" = 1 ] && PROD=""
 
 mkdir -p dist/.vercel

@@ -5,23 +5,17 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs input dist",
-    "build:sample": "node build.mjs input.sample dist",
-    "build:game": "node build.mjs --game-only dist",
-    "e2e": "node scripts/e2e.mjs",
-    "deploy": "scripts/deploy.sh input",
-    "deploy:sample": "scripts/deploy.sh input.sample",
-    "deploy:game": "scripts/deploy.sh --game-only",
-    "deploy:game:preview": "PREVIEW=1 scripts/deploy.sh --game-only",
+    "build": "node build.mjs dist",
+    "build:game": "node build.mjs dist",
+    "deploy": "scripts/deploy.sh",
+    "deploy:game": "scripts/deploy.sh",
+    "deploy:game:preview": "PREVIEW=1 scripts/deploy.sh",
     "check:game": "node scripts/check-game.mjs",
     "e2e:game": "node scripts/e2e-game.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
-    "sharp": "^0.33.5"
-  },
   "devDependencies": {
     "vercel": "^50.1.6"
   },

@@ -1,6 +1,6 @@
 // ゲームをスマホ相当のブラウザで実際にタップして遊び、1 日を過ごして次の日へ進めるか確かめる。
 // 使い方: node scripts/e2e-game.mjs <URL> <スクショ保存先>
-//   URL は手紙サイトのトップ（例: http://localhost:8142/）
+//   URL はサイトのトップ（例: http://localhost:8142/）
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { mkdir } from 'node:fs/promises';
@@ -80,13 +80,10 @@ async function talkTo(x, y) {
   return (await state()).dialog;
 }
 
-// ---- 手紙のページからゲームへ
+// ---- トップでゲームが開く
 await page.goto(url);
 await wait(500);
-// ゲームだけのサイト（npm run build:game）では、トップがゲームそのもので、手紙のページへのリンクはない
-const gameOnly = (await page.$('#view')) !== null;
-if (gameOnly) check(!(await page.$('.back-link')), 'ゲームだけのサイト: トップでゲームが開き、「手紙のページへ」のリンクはない');
-else check(await page.isVisible('.game-link'), 'トップにゲームへのリンクがある');
+check((await page.$('#view')) !== null, 'トップ（/）でゲームが開く');
 await page.goto(new URL('game.html?debug=1', url).href);
 await page.evaluate(() => localStorage.clear());
 await page.reload();

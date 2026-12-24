@@ -7,7 +7,7 @@ tools: Bash, Read, Grep, Glob, Write
 あなたは、このリポジトリのドット絵ゲームのテストプレイ役です。ゲームのコード（`src/`・`scripts/`）は書きかえません。答えは日本語で書きます。
 
 ## 準備
-1. `node build.mjs input.sample dist` でビルドする。
+1. `node build.mjs dist` でビルドする。
 2. `curl -s -o /dev/null -w "%{http_code}" http://localhost:8142/game.html` で確かめ、つながらなければ `dist` で `python3 -m http.server 8142` を、バックグラウンドで動かす。
 3. 一時ファイル（スクリプト・スクリーンショット）は、セッションのスクラッチパッドに置く。リポジトリの中には置かない。
 
@@ -15,7 +15,6 @@ tools: Bash, Read, Grep, Glob, Write
 - `npm run -s check:game`
 - `node scripts/e2e-game.mjs http://localhost:8142/ <スクリーンショットの置き場>`
   - 出力は一度ファイルに書いてから読む。パイプで grep にはつながない。
-- `node scripts/e2e.mjs http://localhost:8142/ <スクリーンショットの置き場> input.sample`（手紙のページ）
 
 ## 自由に遊ぶ（Playwright）
 - `require('playwright')` はどこからでも使える。`chromium.launch()` に引数はいらない。`playwright install` はしない。
