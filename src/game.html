@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja" data-close="{{CLOSE_DATE_ISO}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light only">
+  <meta name="theme-color" content="#2f2a3a">
+  <title>第142回明大祭｜和泉キャンパスの3日間</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <canvas id="view" aria-label="和泉キャンパスのゲーム画面"></canvas>
+
+  <!-- 画面上部: 目的と時刻 -->
+  <div class="hud" id="hud" hidden aria-live="polite">
+    <p class="clock" id="clock"></p>
+    <div class="hud-row">
+      <p class="objective" id="objective"></p>
+      <button type="button" class="note-btn bag-btn" id="btn-bag" aria-haspopup="dialog">持ち物</button>
+      <button type="button" class="note-btn" id="btn-note" aria-haspopup="dialog">発見ノート</button>
+    </div>
+    <p class="route" id="route"></p>
+  </div>
+  <p class="place" id="place" aria-live="polite"></p>
+
+  <!-- 会話 -->
+  <button type="button" class="dialog" id="dialog" hidden aria-describedby="dialog-help">
+    <span class="who" id="who" aria-hidden="true"></span>
+    <span class="line" id="line" aria-hidden="true"></span>
+    <span class="next" aria-hidden="true">▼</span>
+  </button>
+  <!-- 読み上げ用（1 文字ずつの表示は読み上げず、1 行ずつまとめて伝える） -->
+  <p class="visually-hidden" id="dialog-live" aria-live="polite"></p>
+  <p class="visually-hidden" id="dialog-help">タップ、または Enter キーで次へ</p>
+
+  <!-- 階段 -->
+  <div class="floors" id="floors" hidden role="dialog" aria-label="行き先の階">
+    <p class="floors-title" id="floors-title"></p>
+    <div class="floors-list" id="floors-list"></div>
+    <button type="button" class="floors-cancel" id="floors-cancel">やめる</button>
+  </div>
+
+  <!-- ミニゲーム（中身は game-minigames.js が作る） -->
+  <div class="mg" id="mg" hidden role="dialog" aria-modal="true" aria-labelledby="mg-title"></div>
+
+  <!-- 発見ノート -->
+  <div class="note" id="note" hidden role="dialog" aria-modal="true" aria-labelledby="note-title">
+    <div class="note-box">
+      <p class="note-title" id="note-title">発見ノート</p>
+      <p class="note-total" id="note-total"></p>
+      <div class="note-tabs" id="note-tabs" role="tablist" aria-label="発見の種類"></div>
+      <div class="note-list" id="note-list" role="tabpanel"></div>
+      <button type="button" class="btn" id="note-close">とじる</button>
+    </div>
+  </div>
+
+  <!-- はじめるときの名前 -->
+  <section class="title-screen" id="name-form" hidden>
+    <form class="title-box name-box" id="name-box">
+      <h2>名前を決めよう</h2>
+      <p class="name-lead">先輩から「<span id="name-preview">〇〇</span>」と名前で呼ばれます。</p>
+      <label class="name-label" for="name-input">名前（8 文字まで）</label>
+      <input class="name-input" id="name-input" type="text" maxlength="8" autocomplete="off" enterkeyhint="done" required>
+      <p class="name-note">名前はこの端末の中にだけ残り、どこにも送られません。</p>
+      <p class="name-warn" id="name-warn" hidden>前の記録は消えて、1日目からになります。</p>
+      <button type="submit" class="btn" id="name-ok">はじめる</button>
+      <button type="button" class="btn btn-ghost" id="name-cancel">もどる</button>
+    </form>
+  </section>
+
+  <!-- タイトル -->
+  <section class="title-screen" id="title">
+    <div class="title-box">
+      <h1>第142回明大祭</h1>
+      <p class="title-lead">和泉キャンパスの3日間</p>
+      <div class="title-buttons" id="title-buttons">
+        <button type="button" class="btn" id="btn-continue" hidden>つづきから</button>
+        <button type="button" class="btn" id="btn-day">はじめから<small>名前を決めて、1日目から</small></button>
+        <div class="day-pick" id="day-pick" hidden></div>
+      </div>
+      <p class="title-note">紫の法被を着た実行委員になって、<wbr>明大祭の3日間を<wbr>のんびり歩こう。<wbr>その時・その場所の<wbr>できごとに出会うと、<wbr>発見ノートに残ります。<br>行きたい場所を<wbr>タップすると<wbr>歩きます。<br><span class="keys">キーボードなら<wbr>矢印キーで<wbr>歩いて、<wbr>Enter で<wbr>話しかけます。</span></p>
+      <p class="closed" id="closed" hidden>公開期間は<wbr>終了しました。<br>遊んでくださって、<wbr>ありがとうございました。</p>
+      <a class="back-link" href="./">手紙のページへ</a>
+    </div>
+  </section>
+
+  <!-- 章の終わり -->
+  <section class="end-card" id="end" hidden>
+    <div class="end-box">
+      <p class="end-day" id="end-day"></p>
+      <h2 id="end-title">おつかれさまでした</h2>
+      <p class="end-found" id="end-found"></p>
+      <p class="end-aruaru-label">明大祭あるある</p>
+      <p class="end-aruaru" id="end-aruaru"></p>
+      <p class="end-note" id="end-note"></p>
+      <button type="button" class="btn" id="btn-next" hidden></button>
+      <button type="button" class="btn" id="btn-end-note" hidden>発見ノートをもう一度見る</button>
+      <button type="button" class="btn btn-ghost" id="btn-title">タイトルへ</button>
+    </div>
+  </section>
+
+  <div class="fade" id="fade"></div>
+  <p class="rotate">スマホを縦にして<wbr>遊んでください</p>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 // 使い方: node build.mjs [入力フォルダ=input] [出力フォルダ=dist]
+//        node build.mjs --game-only [出力フォルダ=dist]   … 手紙なしで、ゲームだけのサイトを作る
 //
 // 入力フォルダ（Git にもデプロイにも含めない）:
 //   config.json  … 公開終了日・手紙ごとの宛名/パスワード/画像
@@ -11,8 +12,13 @@ import { webcrypto as crypto } from 'node:crypto';
 import { readFile, writeFile, mkdir, rm, readdir, cp } from 'node:fs/promises';
 import path from 'node:path';
 
-const IN = path.resolve(process.argv[2] ?? 'input');
+const GAME_ONLY = process.argv[2] === '--game-only';
+const IN = path.resolve(GAME_ONLY ? 'input' : process.argv[2] ?? 'input');
 const OUT = path.resolve(process.argv[3] ?? 'dist');
+// ゲームだけで出すときの公開終了日（README の「閉じるとき」と同じ日）
+const GAME_CLOSE_DATE = '2027-01-31';
+// ゲームだけのサイトに入れない、手紙のページのファイル
+const LETTER_FILES = new Set(['index.html', 'app.js', 'style.css']);
 const SRC = path.resolve('src');
 
 // ブラウザ側 (src/app.js) と必ず同じ値・同じ手順にすること
@@ -48,7 +54,40 @@ function formatCloseDate(iso) {
   return `${m}月${d}日`;
 }
 
+// 手紙なしで、ゲームだけのサイトを書き出す。トップ（/）と game.html のどちらでもゲームが開く
+async function buildGameOnly() {
+  const srcFiles = await readdir(SRC);
+  const images = srcFiles.filter((f) => /\.(png|jpe?g|gif|webp|svg|pdf|heic)$/i.test(f));
+  if (images.length) throw new Error(`src に画像ファイルがあります（公開されてしまうので置かないでください）: ${images.join(', ')}`);
+  await rm(OUT, { recursive: true, force: true });
+  await mkdir(OUT, { recursive: true });
+  for (const f of srcFiles) {
+    if (LETTER_FILES.has(f)) continue;
+    if (f !== 'game.html') { await cp(path.join(SRC, f), path.join(OUT, f), { recursive: true }); continue; }
+    let html = (await readFile(path.join(SRC, f), 'utf8')).split('{{CLOSE_DATE_ISO}}').join(GAME_CLOSE_DATE);
+    const link = /\s*<a class="back-link" href="\.\/">[^<]*<\/a>/;
+    if (!link.test(html)) throw new Error('game.html に「手紙のページへ」のリンクが見つかりません');
+    html = html.replace(link, '');
+    if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error(`${f} に置換されていないプレースホルダがあります`);
+    await writeFile(path.join(OUT, 'game.html'), html);
+    await writeFile(path.join(OUT, 'index.html'), html);
+  }
+  await writeSiteFiles();
+  console.log(`完了（ゲームだけ・公開終了 ${GAME_CLOSE_DATE}）: ${OUT}`);
+}
+
+async function writeSiteFiles() {
+  await writeFile(path.join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+  await writeFile(path.join(OUT, 'vercel.json'), JSON.stringify({
+    headers: [
+      { source: '/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/data/(.*)', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+    ],
+  }, null, 2));
+}
+
 async function main() {
+  if (GAME_ONLY) return buildGameOnly();
   const config = JSON.parse(await readFile(path.join(IN, 'config.json'), 'utf8'));
 
   // ---- 入力チェック ----
@@ -91,25 +130,29 @@ async function main() {
   }
 
   // ---- ページ本体 ----
-  let html = await readFile(path.join(SRC, 'index.html'), 'utf8');
+  // src/*.html はプレースホルダを置き換えて書き出す。それ以外のファイルはそのままコピー。
+  // 参考にした地図・パンフレットなどの画像を誤って公開しないよう、src に画像があれば止める。
+  const srcFiles = await readdir(SRC);
+  const images = srcFiles.filter((f) => /\.(png|jpe?g|gif|webp|svg|pdf|heic)$/i.test(f));
+  if (images.length) throw new Error(`src に画像ファイルがあります（公開されてしまうので置かないでください）: ${images.join(', ')}`);
   const replacements = {
     '{{CLOSE_DATE}}': formatCloseDate(config.closeDate),
+    '{{CLOSE_DATE_ISO}}': config.closeDate,
     '{{SITE_CONFIG}}': JSON.stringify({ salt: hex(salt), iterations: ITERATIONS, closeDate: config.closeDate }),
   };
-  for (const [k, v] of Object.entries(replacements)) html = html.split(k).join(v);
-  if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error('index.html に置換されていないプレースホルダがあります');
-  await writeFile(path.join(OUT, 'index.html'), html);
-
-  for (const f of await readdir(SRC)) {
-    if (f !== 'index.html') await cp(path.join(SRC, f), path.join(OUT, f), { recursive: true });
+  for (const f of srcFiles) {
+    if (f.endsWith('.html')) {
+      let html = await readFile(path.join(SRC, f), 'utf8');
+      // salt などの設定は手紙のページだけに入れる
+      if (f !== 'index.html' && html.includes('{{SITE_CONFIG}}')) throw new Error(`${f} に {{SITE_CONFIG}} は使えません`);
+      for (const [k, v] of Object.entries(replacements)) html = html.split(k).join(v);
+      if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error(`${f} に置換されていないプレースホルダがあります`);
+      await writeFile(path.join(OUT, f), html);
+    } else {
+      await cp(path.join(SRC, f), path.join(OUT, f), { recursive: true });
+    }
   }
-  await writeFile(path.join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
-  await writeFile(path.join(OUT, 'vercel.json'), JSON.stringify({
-    headers: [
-      { source: '/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
-      { source: '/data/(.*)', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
-    ],
-  }, null, 2));
+  await writeSiteFiles();
 
   // ---- 自己チェック: 秘密の平文が漏れていたらビルドを失敗させる ----
   // パスワードはどのファイルにも出てはいけない。
@@ -127,12 +170,17 @@ async function main() {
   }
   await scan(OUT, passwords);
   await scan(path.join(OUT, 'data'), names);
+  // 公開物に出してはいけない言葉（サークル名など）。一覧は input/ng-words.txt に置き、Git には入れない
+  const ngFile = path.join(IN, 'ng-words.txt');
+  const ngWords = (await readFile(ngFile, 'utf8').catch(() => ''))
+    .split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+  if (ngWords.length) await scan(OUT, ngWords);
   if (leaks.length) {
     console.error('✗ 平文の秘密が見つかりました。dist を公開しないでください:\n- ' + leaks.join('\n- '));
     await rm(OUT, { recursive: true, force: true });
     process.exit(1);
   }
-  console.log('✓ パスワード・宛名の平文はありません');
+  console.log(`✓ パスワード・宛名${ngWords.length ? `・NG語（${ngWords.length}件）` : ''}の平文はありません`);
   console.log(`完了: ${OUT}`);
 }
 
