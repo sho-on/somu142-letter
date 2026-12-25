@@ -111,6 +111,22 @@ const renderer = createRenderer(els.view, { hud: els.hud });
 addEventListener('resize', renderer.resize);
 window.visualViewport?.addEventListener('resize', renderer.resize);
 
+// スマホが横向きのときだけ「縦にして」と出す。
+// 高さだけで決めると、縦のまま名前の入力でキーボードが出て低くなったときに横向きと見てしまう。
+// キーボードが出ても幅は変わらないので、幅が広く（スマホの縦の幅より広い）、高さが低いときだけ横向きと見る。
+// 文字を入力している間は出さない
+const PHONE_SHORT_SIDE = 520; // スマホの短いほうの辺は、これより短い
+function checkRotate() {
+  const w = innerWidth, h = innerHeight;
+  const landscape = w > h && w > PHONE_SHORT_SIDE && h <= PHONE_SHORT_SIDE;
+  const typing = !!document.activeElement?.matches('input, textarea');
+  document.documentElement.classList.toggle('is-landscape', landscape && !typing);
+}
+checkRotate();
+addEventListener('resize', checkRotate);
+addEventListener('focusin', checkRotate);
+addEventListener('focusout', checkRotate);
+
 // ---------------------------------------------------------------- 状態
 const game = {
   started: false,

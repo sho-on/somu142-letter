@@ -90,6 +90,17 @@ await page.reload();
 await page.evaluate(() => document.fonts.ready);
 await wait(800);
 await shot('01-title');
+{
+  // 縦のまま名前の入力でキーボードが出て低くなっても「縦にして」は出さず、本当に横向きのときだけ出す
+  const size = page.viewportSize();
+  const rotate = () => page.evaluate(() => getComputedStyle(document.querySelector('.rotate')).display !== 'none');
+  await page.setViewportSize({ width: size.width, height: 300 }); await wait(150);
+  const short = await rotate();
+  await page.setViewportSize({ width: size.height, height: size.width }); await wait(150);
+  const land = await rotate();
+  await page.setViewportSize(size); await wait(150);
+  check(!short && land, '縦のままキーボードで画面が低くなっても「縦にして」は出ず、横向きのときだけ出る');
+}
 check(await page.isVisible('#btn-day'), 'タイトル画面が出る');
 check(!(await page.isVisible('#btn-continue')), '保存がないときは「つづきから」が出ない');
 
